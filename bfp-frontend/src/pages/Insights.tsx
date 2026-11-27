@@ -234,10 +234,19 @@ type ViewMode =
   | "best_day"
   | "pbs"
   | "confidence"
-  | "techniques";
+  | "techniques"
+  | "distribution";
+
+type WeightBucket = {
+  label: string;
+  min: number;
+  max: number;
+  count: number;
+};
 
 type StatCalculation = {
   totalCount: number;
+  totalWeight: number;
   lakes: {
     name: string;
     count: number;
@@ -255,17 +264,49 @@ type StatCalculation = {
   } | null;
   topTechniques: { category: string; count: number }[];
   topLures: { lure: string; count: number }[];
+  weightDistribution: WeightBucket[];
+  uniqueLures: string[];
+  uniqueTechniques: string[];
 };
+
+// Weight distribution buckets
+const WEIGHT_BUCKETS = [
+  { label: "0 - 1 lb", min: 0, max: 1 },
+  { label: "1 - 1.5 lb", min: 1, max: 1.5 },
+  { label: "1.5 - 2 lb", min: 1.5, max: 2 },
+  { label: "2 - 2.5 lb", min: 2, max: 2.5 },
+  { label: "2.5 - 3 lb", min: 2.5, max: 3 },
+  { label: "3 - 4 lb", min: 3, max: 4 },
+  { label: "4 - 5 lb", min: 4, max: 5 },
+  { label: "5+ lb", min: 5, max: Infinity },
+];
+
+function calculateWeightDistribution(entries: CatchEntry[]): WeightBucket[] {
+  const buckets = WEIGHT_BUCKETS.map(b => ({ ...b, count: 0 }));
+
+  entries.forEach(e => {
+    if (e.weight && e.weight > 0) {
+      const bucket = buckets.find(b => e.weight! >= b.min && e.weight! < b.max);
+      if (bucket) bucket.count++;
+    }
+  });
+
+  return buckets;
+}
 
 function calculateStats(entries: CatchEntry[]): StatCalculation {
   if (!entries.length) {
     return {
       totalCount: 0,
+      totalWeight: 0,
       lakes: [],
       pbs: { largemouth: null, smallmouth: null, spotted: null },
       bestDay: null,
       topTechniques: [],
       topLures: [],
+      weightDistribution: WEIGHT_BUCKETS.map(b => ({ ...b, count: 0 })),
+      uniqueLures: [],
+      uniqueTechniques: [],
     };
   }
 
@@ -360,8 +401,16 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
     };
   }
 
+  // Calculate total weight
+  const totalWeight = entries.reduce((sum, e) => sum + (e.weight || 0), 0);
+
+  // Get unique lures and techniques for filters
+  const uniqueLures = Object.keys(lureMap).sort();
+  const uniqueTechniques = Object.keys(techMap).sort();
+
   return {
     totalCount: entries.length,
+    totalWeight,
     lakes,
     pbs: pbMap,
     bestDay,
@@ -371,6 +420,9 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
     topLures: Object.entries(lureMap)
       .map(([l, n]) => ({ lure: l, count: n }))
       .sort((a, b) => b.count - a.count),
+    weightDistribution: calculateWeightDistribution(entries),
+    uniqueLures,
+    uniqueTechniques,
   };
 }
 
@@ -600,6 +652,12 @@ export function Insights() {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState("");
 
+  // DISTRIBUTION FILTER
+  const [distributionFilter, setDistributionFilter] = useState<{
+    type: "all" | "lake" | "lure" | "technique";
+    value?: string;
+  }>({ type: "all" });
+
   const triggerUpgrade = (msg: string) => {
     setUpgradeMessage(msg);
     setShowUpgradeModal(true);
@@ -649,6 +707,28 @@ export function Insights() {
   const animatedTrips = useCountUp(tripCount, 1800, 600);
   const animatedLures = useCountUp(lureCount, 1800, 700);
 
+  // Filtered weight distribution based on selected filter
+  const filteredDistribution = useMemo(() => {
+    let filteredEntries = entries;
+
+    if (distributionFilter.type === "lake" && distributionFilter.value) {
+      filteredEntries = entries.filter(e => e.lakeName === distributionFilter.value);
+    } else if (distributionFilter.type === "lure" && distributionFilter.value) {
+      filteredEntries = entries.filter(e => e.lure === distributionFilter.value);
+    } else if (distributionFilter.type === "technique" && distributionFilter.value) {
+      filteredEntries = entries.filter(e => {
+        const opt = LURE_OPTIONS.find(o => o.value === e.lure);
+        return opt?.category === distributionFilter.value;
+      });
+    }
+
+    return {
+      buckets: calculateWeightDistribution(filteredEntries),
+      totalCount: filteredEntries.length,
+      totalWeight: filteredEntries.reduce((sum, e) => sum + (e.weight || 0), 0),
+    };
+  }, [entries, distributionFilter]);
+
   // --- ACTIONS ---
 
   const handleDeleteCatch = async (id: string) => {
@@ -689,6 +769,10 @@ export function Insights() {
 
     setActiveView(view);
     setActiveFilter(null);
+    // Reset distribution filter when leaving distribution view
+    if (view !== "distribution") {
+      setDistributionFilter({ type: "all" });
+    }
   };
 
   // --- FILTER LOGIC ---
@@ -778,6 +862,7 @@ export function Insights() {
       <div className="pills-scroll">
         {[
           { id: "total", label: "Total Logged" },
+          { id: "distribution", label: "Weight Distribution" },
           { id: "lakes", label: "Productive Lakes" },
           { id: "best_day", label: "Best Day" },
           { id: "pbs", label: "Personal Bests" },
@@ -809,6 +894,10 @@ export function Insights() {
             <div className="hero-total-primary">
               <div className="hero-total-number">{animatedTotal}</div>
               <div className="hero-total-label">Catches</div>
+            </div>
+            <div className="hero-total-weight">
+              <span className="weight-value">{stats.totalWeight.toFixed(1)}</span>
+              <span className="weight-unit">lbs total</span>
             </div>
             <div className="hero-total-secondary">
               <span>{animatedLakes} Lakes</span>
@@ -947,6 +1036,121 @@ export function Insights() {
           </div>
         )}
 
+        {/* WEIGHT DISTRIBUTION */}
+        {activeView === "distribution" && (
+          <div className="hero-distribution">
+            {/* Filter chips */}
+            <div className="distribution-filters">
+              <button
+                className={`dist-filter-chip ${distributionFilter.type === "all" ? "active" : ""}`}
+                onClick={() => setDistributionFilter({ type: "all" })}
+              >
+                All Catches
+              </button>
+              <div className="dist-filter-group">
+                <span className="dist-filter-label">Lake</span>
+                <select
+                  value={distributionFilter.type === "lake" ? distributionFilter.value : ""}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setDistributionFilter({ type: "lake", value: e.target.value });
+                    }
+                  }}
+                  className="dist-filter-select"
+                >
+                  <option value="">Select...</option>
+                  {stats.lakes.map(lake => (
+                    <option key={lake.name} value={lake.name}>{lake.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="dist-filter-group">
+                <span className="dist-filter-label">Lure</span>
+                <select
+                  value={distributionFilter.type === "lure" ? distributionFilter.value : ""}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setDistributionFilter({ type: "lure", value: e.target.value });
+                    }
+                  }}
+                  className="dist-filter-select"
+                >
+                  <option value="">Select...</option>
+                  {stats.uniqueLures.map(lure => (
+                    <option key={lure} value={lure}>{capitalize(lure)}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="dist-filter-group">
+                <span className="dist-filter-label">Technique</span>
+                <select
+                  value={distributionFilter.type === "technique" ? distributionFilter.value : ""}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      setDistributionFilter({ type: "technique", value: e.target.value });
+                    }
+                  }}
+                  className="dist-filter-select"
+                >
+                  <option value="">Select...</option>
+                  {stats.uniqueTechniques.map(tech => (
+                    <option key={tech} value={tech}>{tech}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Summary stats */}
+            <div className="distribution-summary">
+              <div className="dist-stat">
+                <span className="dist-stat-value">{filteredDistribution.totalCount}</span>
+                <span className="dist-stat-label">Fish</span>
+              </div>
+              <div className="dist-stat">
+                <span className="dist-stat-value">{filteredDistribution.totalWeight.toFixed(1)}</span>
+                <span className="dist-stat-label">Total lbs</span>
+              </div>
+              <div className="dist-stat">
+                <span className="dist-stat-value">
+                  {filteredDistribution.totalCount > 0
+                    ? (filteredDistribution.totalWeight / filteredDistribution.totalCount).toFixed(2)
+                    : "0"}
+                </span>
+                <span className="dist-stat-label">Avg lbs</span>
+              </div>
+            </div>
+
+            {/* Histogram */}
+            <div className="distribution-chart">
+              {filteredDistribution.buckets.map((bucket) => {
+                const maxCount = Math.max(...filteredDistribution.buckets.map(b => b.count), 1);
+                const percent = (bucket.count / maxCount) * 100;
+                return (
+                  <div key={bucket.label} className="dist-bar-row">
+                    <span className="dist-bar-label">{bucket.label}</span>
+                    <div className="dist-bar-track">
+                      <div
+                        className="dist-bar-fill"
+                        style={{ width: `${percent}%` }}
+                      />
+                    </div>
+                    <span className="dist-bar-count">{bucket.count}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {distributionFilter.type !== "all" && (
+              <button
+                className="dist-clear-btn"
+                onClick={() => setDistributionFilter({ type: "all" })}
+              >
+                Clear Filter
+              </button>
+            )}
+          </div>
+        )}
+
         {/* CONFIDENCE / TECHNIQUES */}
         {(activeView === "confidence" || activeView === "techniques") && (
           <div className="hero-chart-area">
@@ -988,8 +1192,8 @@ export function Insights() {
         )}
       </div>
 
-      {/* PHOTO WALL (Hidden for PBs) */}
-      {activeView !== "pbs" && (
+      {/* PHOTO WALL (Hidden for PBs and Distribution) */}
+      {activeView !== "pbs" && activeView !== "distribution" && (
         <div className="photo-wall">
           <div className="wall-header">
             <span className="wall-count">{filteredEntries.length} Catches</span>
@@ -1132,6 +1336,9 @@ export function Insights() {
         .hero-total-primary { display: flex; align-items: baseline; gap: 12px; justify-content: center; }
         .hero-total-number { font-size: 4rem; font-weight: 800; background: linear-gradient(135deg, #fff 0%, #94a3b8 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; line-height: 1; }
         .hero-total-label { font-size: 1.4rem; font-weight: 600; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.05em; }
+        .hero-total-weight { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+        .hero-total-weight .weight-value { font-size: 1.8rem; font-weight: 700; color: #FBBF24; }
+        .hero-total-weight .weight-unit { font-size: 0.95rem; color: rgba(255,255,255,0.5); }
         .hero-total-secondary { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1.1rem; color: rgba(255,255,255,0.5); font-weight: 500; margin-top: 8px; }
         .hero-total-secondary .stat-divider { opacity: 0.4; }
 
@@ -1218,6 +1425,32 @@ export function Insights() {
 
         .stats-modal-overlay { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 12px; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
         .stats-modal-content { width: 100%; max-width: 360px; max-height: 90vh; background: #0a0a0a; border-radius: 20px; border: 1px solid rgba(255,255,255,0.08); overflow: hidden; display: flex; flex-direction: column; }
+
+        /* Weight Distribution Styles */
+        .hero-distribution { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+
+        .distribution-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .dist-filter-chip { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: rgba(255,255,255,0.7); padding: 8px 14px; border-radius: 20px; font-size: 0.85rem; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .dist-filter-chip.active { background: #4A90E2; border-color: #4A90E2; color: #fff; }
+        .dist-filter-group { display: flex; flex-direction: column; gap: 4px; }
+        .dist-filter-label { font-size: 0.7rem; color: rgba(255,255,255,0.5); text-transform: uppercase; letter-spacing: 0.05em; }
+        .dist-filter-select { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #fff; padding: 8px 12px; border-radius: 10px; font-size: 0.85rem; min-width: 120px; cursor: pointer; }
+        .dist-filter-select option { background: #1a1a1a; color: #fff; }
+
+        .distribution-summary { display: flex; justify-content: space-around; padding: 16px; background: rgba(255,255,255,0.03); border-radius: 12px; }
+        .dist-stat { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .dist-stat-value { font-size: 1.5rem; font-weight: 700; color: #fff; }
+        .dist-stat-label { font-size: 0.75rem; color: rgba(255,255,255,0.5); text-transform: uppercase; }
+
+        .distribution-chart { display: flex; flex-direction: column; gap: 10px; }
+        .dist-bar-row { display: flex; align-items: center; gap: 12px; }
+        .dist-bar-label { font-size: 0.8rem; color: rgba(255,255,255,0.7); width: 80px; flex-shrink: 0; text-align: right; }
+        .dist-bar-track { flex: 1; height: 24px; background: rgba(255,255,255,0.08); border-radius: 6px; overflow: hidden; }
+        .dist-bar-fill { height: 100%; background: linear-gradient(90deg, #4A90E2 0%, #63B3ED 100%); border-radius: 6px; transition: width 0.5s ease; min-width: 2px; }
+        .dist-bar-count { font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.9); width: 36px; text-align: right; }
+
+        .dist-clear-btn { align-self: center; background: transparent; border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); padding: 8px 20px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; }
+        .dist-clear-btn:hover { border-color: rgba(255,255,255,0.4); color: #fff; }
       `}</style>
     </div>
   );
