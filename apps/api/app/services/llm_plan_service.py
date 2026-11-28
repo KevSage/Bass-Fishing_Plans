@@ -2438,12 +2438,17 @@ async def generate_llm_plan_with_retries(
                     p["targets"] = list(ep["targets"])  # engine owns targets
                 if ep.get("soft_plastic") and p.get("soft_plastic") not in _TPM.get(ep["lure"], set()):
                     p["soft_plastic"] = ep["soft_plastic"]
+                elif ep["lure"] not in _TPM and p.get("soft_plastic"):
+                    p["soft_plastic"] = None  # e.g. jighead minnow: the body is the lure itself
+                    if "soft_plastic_why" in p:
+                        p["soft_plastic_why"] = None
+                allowed_tr = set(getattr(_pools, _TBL.get(ep["lure"], ""), []) or [])
                 if ep.get("trailer"):
-                    allowed_tr = set(getattr(_pools, _TBL.get(ep["lure"], ""), []) or [])
                     if p.get("trailer") not in allowed_tr:
                         p["trailer"] = ep["trailer"]
-                elif _pools.TRAILER_REQUIREMENT.get(ep["lure"]) == "none" and p.get("trailer"):
-                    p["trailer"] = None  # e.g. underspin: no trailer field
+                elif p.get("trailer") and p.get("trailer") not in allowed_tr:
+                    # optional/no trailer and the LLM wrote something invalid (often a color): drop it
+                    p["trailer"] = None
                     if "trailer_why" in p:
                         p["trailer_why"] = None
         is_valid, errors = validate_llm_plan(
