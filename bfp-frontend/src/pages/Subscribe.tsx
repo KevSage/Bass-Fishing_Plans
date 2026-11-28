@@ -3,7 +3,7 @@ import { useAuth, useUser, useSignUp } from "@clerk/clerk-react";
 import { Link, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { useNativeAuth } from "@/context/NativeAuthContext";
-import * as AppleSignInModule from "@capacitor-community/apple-sign-in";
+import { AppleSignIn, SignInScope, ErrorCode as AppleErrorCode } from "@capawesome/capacitor-apple-sign-in";
 import AppleIcon from "@/components/AppleIcon";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -55,17 +55,14 @@ function NativeSubscribePage({ navigate }: { navigate: (path: string) => void })
     setError("");
 
     try {
-      const options = {
-        clientId: "com.bassclarity.app",
-        redirectURI: "https://bassclarity.com",
-        scopes: "email name",
-      };
-      const { response } = await AppleSignInModule.SignInWithApple.authorize(options);
+      const response = await AppleSignIn.signIn({
+        scopes: [SignInScope.Email, SignInScope.FullName],
+      });
 
-      if (response && response.identityToken) {
+      if (response && response.idToken) {
         console.log("[Subscribe] Apple Sign-In successful, calling backend...");
         const result = await nativeAuth.signInWithApple(
-          response.identityToken,
+          response.idToken,
           response.email || "",
           response.givenName || "",
           response.familyName || ""
@@ -79,7 +76,7 @@ function NativeSubscribePage({ navigate }: { navigate: (path: string) => void })
         setError("Sign in failed. Please try again.");
       }
     } catch (err: any) {
-      if (err.message === "Canceled" || err.message?.includes("cancel")) {
+      if (err?.code === AppleErrorCode.SignInCanceled || err.message === "Canceled" || err.message?.includes("cancel")) {
         console.log("[Subscribe] Apple Sign-In cancelled by user");
       } else {
         console.error("[Subscribe] Apple Sign-In error:", err);
