@@ -178,15 +178,21 @@ async def fetch_water_temp_at(lat: float, lng: float, when_utc: datetime, accept
     return best[1] if best else None
 
 
-async def conditions_for_catch(c, email: Optional[str] = None) -> Dict:
-    """Fields to write for one catch: air weather (if not trusted) + measured water temp."""
+async def conditions_for_catch(c, email: Optional[str] = None, water_only: bool = False) -> Dict:
+    """Fields to write for one catch: air weather (if not trusted) + measured water temp.
+
+    water_only: retry just the water temp on catches already processed, e.g. after
+    a lake gets an accurate (USGS) outline so its gauge now counts as same water."""
     updates: Dict = {}
-    if c.weather_source == "backfill" or (
+    if water_only:
+        if c.water_temp is not None:
+            return updates
+    elif c.weather_source == "backfill" or (
         c.weather_source in TRUSTED_SOURCES and c.temp is not None and c.water_temp is not None
     ):
-        return updates  # already done (no-gauge catches stay done); don't re-spend API calls  # nothing missing; don't spend API calls on plain edits
+        return updates  # already done (no-gauge catches stay done); don't re-spend API calls
     weather = await fetch_weather_at(float(c.lat), float(c.lng), c.date, c.time)
-    if weather and (c.weather_source not in TRUSTED_SOURCES or c.temp is None):
+    if weather and not water_only and (c.weather_source not in TRUSTED_SOURCES or c.temp is None):
         updates.update({k: weather[k] for k in ("temp", "wind_speed", "wind_direction", "pressure", "sky_condition")})
         updates["weather_source"] = "backfill"
     when = weather["utc"] if weather else None
@@ -213,7 +219,8 @@ async def fill_catch_conditions(catch_id: str, email: str) -> None:
         print(f"[CatchWeather] fill skipped for {catch_id}: {e}")
 
 
-async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int = 15, offset: int = 0) -> Dict:
+async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int = 15, offset: int = 0,
+                                    water_only: bool = False, lake: Optional[str] = None) -> Dict:
     """Re-fetch weather for every catch without trusted weather; add measured water temps.
 
     Dry run reports how far the stored (legacy) weather is from the historical record,
@@ -224,15 +231,20 @@ async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int
     catches = store.list_by_user(email, limit=10_000)
     # 'backfill' rows are finished (incl. ones with no same-water gauge), so a
     # non-dry run shrinks this list; call repeatedly until remaining == 0.
-    pending = [c for c in catches if c.lat is not None and c.weather_source != "backfill" and
-               (c.weather_source not in TRUSTED_SOURCES or c.temp is None or c.water_temp is None)]
+    if water_only:
+        # No "done" marker for water: page with offset (dry run or not), optionally one lake.
+        pending = [c for c in catches if c.lat is not None and c.water_temp is None and
+                   (not lake or (c.lake_name or "").lower() == lake.lower())]
+    else:
+        pending = [c for c in catches if c.lat is not None and c.weather_source != "backfill" and
+                   (c.weather_source not in TRUSTED_SOURCES or c.temp is None or c.water_temp is None)]
     todo = pending[offset:offset + limit]
 
     sem = asyncio.Semaphore(8)
 
     async def one(c):
         async with sem:
-            return c, await conditions_for_catch(c, email)
+            return c, await conditions_for_catch(c, email, water_only=water_only)
 
     results = await asyncio.gather(*[one(c) for c in todo])
 
@@ -262,7 +274,12 @@ async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int
         "dry_run": dry_run,
         "catches": len(catches),
         "checked": len(todo),
-        "remaining": max(0, len(pending) - offset - len(todo)) if dry_run else len(pending) - len(todo),
+        "remaining": (max(0, len(pending) - offset - len(todo)) if (dry_run or water_only)
+                      else len(pending) - len(todo)),
+        # Applying water_only removes matched catches from the list, so only the
+        # unmatched ones in this batch shift the next page.
+        "next_offset": (offset + len(todo) if dry_run
+                        else offset + len(todo) - len(changes) if water_only else 0),
         "updated": len(changes),
         "stored_temp_off_by_5f_or_more": wrong_weather,
         "measured_water_temps": water_found,
