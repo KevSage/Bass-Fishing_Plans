@@ -213,12 +213,20 @@ class NotificationService:
 
     def __init__(self) -> None:
         self._token_cache: Optional[Dict] = None
+        self.last_error: Optional[str] = None
         self._notification_store = NotificationStore()
 
     def _get_apns_key(self) -> Optional[str]:
         """Get APNs private key from file or environment."""
         if APNS_KEY_CONTENT:
-            return APNS_KEY_CONTENT
+            # Env vars often store the .p8's line breaks as literal "\n"
+            key = APNS_KEY_CONTENT.replace("\\n", "\n").strip()
+            # Accept the bare base64 body (BEGIN/END lines omitted when pasting)
+            if "BEGIN" not in key:
+                body = "".join(key.split())
+                lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+                key = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----"
+            return key
 
         if APNS_KEY_PATH and os.path.exists(APNS_KEY_PATH):
             with open(APNS_KEY_PATH, "r") as f:
@@ -277,6 +285,7 @@ class NotificationService:
         apns_token = self._get_apns_token()
         if not apns_token:
             print("[NotificationService] No APNs token available")
+            self.last_error = "no_apns_token (check APNS_KEY_ID / APNS_TEAM_ID / APNS_KEY_CONTENT)"
             return False
 
         host = APNS_SANDBOX_HOST if APNS_USE_SANDBOX else APNS_PRODUCTION_HOST
@@ -319,6 +328,7 @@ class NotificationService:
                 error_data = response.json() if response.content else {}
                 reason = error_data.get("reason", "Unknown")
                 print(f"[NotificationService] APNs error: {response.status_code} - {reason}")
+                self.last_error = f"apns_{response.status_code}: {reason}"
 
                 # Mark token as invalid if APNs says so
                 if reason in ["BadDeviceToken", "Unregistered", "DeviceTokenNotForTopic"]:
@@ -329,6 +339,7 @@ class NotificationService:
 
         except Exception as e:
             print(f"[NotificationService] Failed to send notification: {e}")
+            self.last_error = f"{type(e).__name__}: {e}"
             return False
 
     async def send_to_user(

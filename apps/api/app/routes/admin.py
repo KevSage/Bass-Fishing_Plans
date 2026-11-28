@@ -175,3 +175,55 @@ def save_lakes(
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to save lakes: {str(e)}")
+
+
+class TestPushRequest(BaseModel):
+    email: EmailStr
+
+
+@router.post("/test-push")
+async def test_push(
+    request: TestPushRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Send a test push to every registered device for a user and report
+    APNs config completeness (booleans only, no secrets) plus per-device results."""
+    verify_admin(password)
+
+    from app.services import notifications as n
+    from app.services.device_tokens import DeviceTokenStore
+
+    try:
+        import h2  # noqa: F401
+        h2_ok = True
+    except ImportError:
+        h2_ok = False
+
+    service = n.NotificationService()
+    config = {
+        "key_id_set": bool(n.APNS_KEY_ID),
+        "team_id_set": bool(n.APNS_TEAM_ID),
+        "key_present": bool(service._get_apns_key()),
+        "bundle_id": n.APNS_BUNDLE_ID,
+        "sandbox": n.APNS_USE_SANDBOX,
+        "h2_installed": h2_ok,
+        "jwt_signs": bool(service._get_apns_token()),
+    }
+
+    tokens = DeviceTokenStore().get_tokens_by_email(request.email)
+    results = []
+    for token in tokens:
+        service.last_error = None
+        ok = await service.send_push_notification(
+            device_token=token,
+            title="Clarity test",
+            body="Push notifications are working.",
+            data={"type": "test"},
+        )
+        results.append({
+            "token": token[:8] + "…",
+            "sent": ok,
+            "error": None if ok else service.last_error,
+        })
+
+    return {"config": config, "devices": len(tokens), "results": results}
