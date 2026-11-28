@@ -278,3 +278,40 @@ def reresolve_catches(
         "catches_attached": total_attached,
         "users": users,
     }
+
+
+class BackfillCatchWeatherRequest(BaseModel):
+    email: Optional[str] = None       # one user; omit for every subscriber
+    dry_run: bool = True              # preview by default; set false to apply
+    limit: int = 15                   # catches per call: keep each request under the proxy timeout
+    offset: int = 0                   # dry runs: page through with offset
+
+
+@router.post("/backfill-catch-weather")
+async def backfill_catch_weather(
+    request: BackfillCatchWeatherRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Re-fetch weather at each catch's own date/time for catches without trusted
+    weather (legacy rows may hold the day-of-import weather), and add USGS-measured
+    water temps where a gauge is within 5 km. Costs ~2 OpenWeather calls per catch."""
+    verify_admin(password)
+
+    from app.services.catch_weather import backfill_catch_conditions
+
+    if request.email:
+        emails = [request.email]
+    else:
+        emails = [s.email for s in SubscriberStore().list_all(limit=100_000, offset=0, search=None)]
+
+    users = []
+    for email in emails:
+        try:
+            result = await backfill_catch_conditions(email, dry_run=request.dry_run, limit=request.limit, offset=request.offset)
+        except Exception as e:
+            users.append({"email": email, "error": str(e)})
+            continue
+        if result["checked"]:
+            users.append({"email": email, **result})
+
+    return {"dry_run": request.dry_run, "users_checked": len(emails), "users": users}

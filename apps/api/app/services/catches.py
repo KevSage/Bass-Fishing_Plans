@@ -43,6 +43,11 @@ class Catch:
     wind_direction: Optional[str]
     pressure: Optional[float]
     sky_condition: Optional[str]
+    # Provenance: 'live' | 'history' | 'backfill' | None (legacy, untrusted).
+    # See app/services/catch_weather.py.
+    weather_source: Optional[str] = None
+    water_temp: Optional[float] = None          # °F, measured only
+    water_temp_source: Optional[str] = None     # e.g. 'usgs:02335777'
 
 
 class CatchStore:
@@ -102,6 +107,12 @@ class CatchStore:
                 );
                 """
             )
+            for ddl in (
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS weather_source TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp DECIMAL(5,2)",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp_source TEXT",
+            ):
+                conn.execute(ddl)
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_catches_email ON catches(email);"
             )
@@ -138,6 +149,9 @@ class CatchStore:
             wind_direction=row.get("wind_direction"),
             pressure=float(row["pressure"]) if row.get("pressure") is not None else None,
             sky_condition=row.get("sky_condition"),
+            weather_source=row.get("weather_source"),
+            water_temp=float(row["water_temp"]) if row.get("water_temp") is not None else None,
+            water_temp_source=row.get("water_temp_source"),
         )
 
     # -------------------------
@@ -196,6 +210,15 @@ class CatchStore:
                 conn.execute("ALTER TABLE catches ADD COLUMN sky_condition TEXT")
             except sqlite3.OperationalError:
                 pass # Columns already exist
+            for ddl in (
+                "ALTER TABLE catches ADD COLUMN weather_source TEXT",
+                "ALTER TABLE catches ADD COLUMN water_temp REAL",
+                "ALTER TABLE catches ADD COLUMN water_temp_source TEXT",
+            ):
+                try:
+                    conn.execute(ddl)
+                except sqlite3.OperationalError:
+                    pass  # already exists
             
             conn.commit()
 
@@ -312,6 +335,7 @@ class CatchStore:
         wind_direction: Optional[str] = None,
         pressure: Optional[float] = None,
         sky_condition: Optional[str] = None,
+        weather_source: Optional[str] = None,
     ) -> str:
         """Create a new catch record. Returns the catch ID.
 
@@ -336,19 +360,21 @@ class CatchStore:
                         id, email, date, time, species, weight, length,
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
-                        temp, wind_speed, wind_direction, pressure, sky_condition
+                        temp, wind_speed, wind_direction, pressure, sky_condition,
+                        weather_source
                     ) VALUES (
                         %s, %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s, %s
                     )
                     """,
                     (
                         catch_id, email_norm, date, time, species, weight, length,
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
-                        temp, wind_speed, wind_direction, pressure, sky_condition
+                        temp, wind_speed, wind_direction, pressure, sky_condition,
+                        weather_source if weather_source in ("live", "history", "manual") else None,
                     ),
                 )
                 conn.commit()
@@ -360,14 +386,16 @@ class CatchStore:
                         id, email, date, time, species, weight, length,
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
-                        temp, wind_speed, wind_direction, pressure, sky_condition
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        temp, wind_speed, wind_direction, pressure, sky_condition,
+                        weather_source
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         catch_id, email_norm, date, time, species, weight, length,
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
-                        temp, wind_speed, wind_direction, pressure, sky_condition
+                        temp, wind_speed, wind_direction, pressure, sky_condition,
+                        weather_source if weather_source in ("live", "history", "manual") else None,
                     ),
                 )
                 conn.commit()
@@ -484,7 +512,8 @@ class CatchStore:
             "date", "time", "species", "weight", "length", "lure", "color",
             "notes", "photo_url", "lat", "lng", "lake_id", "lake_type",
             "lake_name", "city", "state", "source",
-            "temp", "wind_speed", "wind_direction", "pressure", "sky_condition"
+            "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
+            "weather_source", "water_temp", "water_temp_source",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
 
