@@ -60,7 +60,12 @@ import { compressImage } from "@/lib/image-utils";
 import { getLakesSync } from "@/hooks/useLakes";
 import type { LakeEntry } from "@/lib/lakes-cache";
 import { setUserLakes } from "@/lib/user-lakes-store";
-import { fetchOfficialWater, officialWaterGeoJSON } from "@/lib/official-water";
+import {
+  fetchOfficialWater,
+  fetchOfficialWaterById,
+  officialWaterGeoJSON,
+  type OfficialWater,
+} from "@/lib/official-water";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -434,14 +439,7 @@ function clearWaterFocus(map: mapboxgl.Map | null) {
   }
 }
 
-async function focusOfficialWater(
-  map: mapboxgl.Map,
-  lat: number,
-  lng: number,
-  isCurrent: () => boolean,
-) {
-  const w = await fetchOfficialWater(lat, lng);
-  if (!w || !isCurrent()) return;
+function showWaterFocus(map: mapboxgl.Map, w: OfficialWater): boolean {
   clearWaterFocus(map);
   try {
     map.addSource(FOCUS_SOURCE, { type: "geojson", data: officialWaterGeoJSON(w) });
@@ -458,8 +456,20 @@ async function focusOfficialWater(
       paint: { "line-color": "#38BDF8", "line-width": 2.5, "line-opacity": 0.9 },
     });
   } catch {
-    return; // style not ready; highlighting is optional
+    return false; // style not ready; highlighting is optional
   }
+  return true;
+}
+
+async function focusOfficialWater(
+  map: mapboxgl.Map,
+  lat: number,
+  lng: number,
+  isCurrent: () => boolean,
+) {
+  const w = await fetchOfficialWater(lat, lng);
+  if (!w || !isCurrent()) return;
+  if (!showWaterFocus(map, w)) return;
   const [a, b, c, d] = w.bbox;
   const cam = map.cameraForBounds([[a, b], [c, d]], {
     padding: { top: 90, bottom: 220, left: 30, right: 30 },
@@ -2159,6 +2169,8 @@ export function Members() {
       city?: string;
       state?: string;
       acres?: number;
+      gnisId?: string;
+      bbox?: [number, number, number, number];
     }) => {
       setShowModal(false);
       setWaterName(location.name);
@@ -2185,11 +2197,31 @@ export function Members() {
         );
         const acres = location.acres || dbLake?.acres;
         const zoom = getZoomForLake(acres);
-        mapRef.current.flyTo({
-          center: [location.longitude, location.latitude],
-          zoom,
-          duration: 3000,
-          essential: true,
+        if (location.bbox) {
+          // Official USGS lake: frame the whole shoreline (capped for tiny ponds)
+          const [a, b, c, d] = location.bbox;
+          mapRef.current.fitBounds([[a, b], [c, d]], {
+            padding: { top: 90, bottom: 220, left: 30, right: 30 },
+            maxZoom: FOCUS_MAX_ZOOM,
+            duration: 2500,
+            essential: true,
+          });
+        } else {
+          mapRef.current.flyTo({
+            center: [location.longitude, location.latitude],
+            zoom,
+            duration: 3000,
+            essential: true,
+          });
+        }
+        // Highlight the official shoreline (search result by id, otherwise by point)
+        const focusSeq = ++focusSeqRef.current;
+        const map = mapRef.current;
+        const pending = location.gnisId
+          ? fetchOfficialWaterById(location.gnisId)
+          : fetchOfficialWater(location.latitude, location.longitude);
+        void pending.then((w) => {
+          if (w && focusSeqRef.current === focusSeq) showWaterFocus(map, w);
         });
         if (markerRef.current) markerRef.current.remove();
         const markerEl = createOrbMarker();
