@@ -29,7 +29,9 @@ REQUEST_TIMEOUT_S = 4.0      # never let USGS slow down plan generation
 CACHE_TTL_S = 20 * 60
 CACHE_GRID_DEG = 0.02        # ~2 km cells
 
-_cache: Dict[tuple, tuple] = {}  # (lat_cell, lon_cell) -> (expires_at, result_or_None)
+# (lat_cell, lon_cell) -> (expires_at, raw NWIS payload). The payload, not a picked
+# result, is cached so distance and the 5 km limit are always from the caller's point.
+_cache: Dict[tuple, tuple] = {}
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -100,31 +102,36 @@ def pick_nearest_reading(payload: Dict[str, Any], lat: float, lon: float,
 async def get_measured_water_temp(lat: float, lon: float) -> Optional[Dict[str, Any]]:
     """Nearest live USGS water temperature within MAX_DISTANCE_KM, or None.
     Never raises: any failure means 'no measurement', and callers keep the estimate."""
-    key = (round(lat / CACHE_GRID_DEG), round(lon / CACHE_GRID_DEG))
+    lat_cell, lon_cell = round(lat / CACHE_GRID_DEG), round(lon / CACHE_GRID_DEG)
+    key = (lat_cell, lon_cell)
     cached = _cache.get(key)
     if cached and cached[0] > time.time():
-        return cached[1]
+        return pick_nearest_reading(cached[1], lat, lon)
 
+    # Query around the cell center (box half-width 0.1° >> cell size 0.02°), so any
+    # caller in this cell is covered out to MAX_DISTANCE_KM.
+    c_lat, c_lon = lat_cell * CACHE_GRID_DEG, lon_cell * CACHE_GRID_DEG
     bbox = ",".join(f"{v:.4f}" for v in (
-        lon - SEARCH_RADIUS_DEG, lat - SEARCH_RADIUS_DEG,
-        lon + SEARCH_RADIUS_DEG, lat + SEARCH_RADIUS_DEG,
+        c_lon - SEARCH_RADIUS_DEG, c_lat - SEARCH_RADIUS_DEG,
+        c_lon + SEARCH_RADIUS_DEG, c_lat + SEARCH_RADIUS_DEG,
     ))
     params = {"format": "json", "bBox": bbox, "parameterCd": "00010", "siteStatus": "active"}
 
-    result: Optional[Dict[str, Any]] = None
+    payload: Dict[str, Any] = {}
     try:
         async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
             resp = await client.get(NWIS_IV_URL, params=params)
         if resp.status_code == 200:
-            result = pick_nearest_reading(resp.json(), lat, lon)
+            payload = resp.json()
         elif resp.status_code != 404:  # 404 = no sites in the box
             print(f"[USGS] water temp lookup HTTP {resp.status_code}")
+            return None  # don't cache unexpected errors
     except Exception as e:
         print(f"[USGS] water temp lookup failed: {type(e).__name__}: {e}")
         return None  # don't cache transient failures
 
-    _cache[key] = (time.time() + CACHE_TTL_S, result)
-    return result
+    _cache[key] = (time.time() + CACHE_TTL_S, payload)
+    return pick_nearest_reading(payload, lat, lon)
 
 
 async def apply_measured_water_temp(snapshot: Dict[str, Any], lat: float, lon: float) -> Dict[str, Any]:
