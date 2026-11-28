@@ -283,7 +283,8 @@ def reresolve_catches(
 class BackfillCatchWeatherRequest(BaseModel):
     email: Optional[str] = None       # one user; omit for every subscriber
     dry_run: bool = True              # preview by default; set false to apply
-    limit: int = 500                  # max catches per user per run
+    limit: int = 15                   # catches per call: keep each request under the proxy timeout
+    offset: int = 0                   # dry runs: page through with offset
 
 
 @router.post("/backfill-catch-weather")
@@ -306,7 +307,7 @@ async def backfill_catch_weather(
     users = []
     for email in emails:
         try:
-            result = await backfill_catch_conditions(email, dry_run=request.dry_run, limit=request.limit)
+            result = await backfill_catch_conditions(email, dry_run=request.dry_run, limit=request.limit, offset=request.offset)
         except Exception as e:
             users.append({"email": email, "error": str(e)})
             continue

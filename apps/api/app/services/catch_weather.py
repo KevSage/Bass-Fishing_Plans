@@ -13,8 +13,12 @@ Now every catch says where its weather came from (`weather_source`):
   'live' / 'history'  reserved for app-fetched values (accepted, trusted)
   NULL        legacy row or not yet filled: unknown, may be wrong
 
-Water temperature is only stored when a USGS gauge measured it near the
-catch (`water_temp_source='usgs:<site id>'`); it is never estimated here.
+Water temperature is only stored when a USGS gauge measured it ON THE SAME
+WATER as the catch (`water_temp_source='usgs:<site id>'`); never estimated.
+Distance alone is not enough: Browns Mill Lake's nearest gauge (≤ 5 km) is on
+Pole Bridge Creek, whose temperature says little about the lake. A gauge counts
+only if its own location matches the catch's lake (catalog or the angler's
+custom lake), using the same matching that assigns catches to lakes.
 
 The catch's date/time are the angler's local wall clock. OpenWeather returns
 the location's UTC offset for the requested day (DST-aware), so the first call
@@ -101,8 +105,32 @@ async def fetch_weather_at(lat: float, lng: float, date: str, time: Optional[str
     }
 
 
-async def fetch_water_temp_at(lat: float, lng: float, when_utc: datetime) -> Optional[Dict]:
-    """USGS-measured water temp at a nearby gauge (≤ 5 km) near the catch time, or None."""
+def _lake_name_at(email: str, lat: float, lng: float) -> Optional[str]:
+    from app.services.catch_reresolve import _resolve
+    from app.services.custom_lakes import CustomLakeStore
+    match = _resolve(email, lat, lng, CustomLakeStore())
+    return (match or {}).get("lake_name")
+
+
+def same_water(email: str, lake_name: Optional[str]):
+    """Predicate: does a gauge at (lat, lng) sit on the catch's lake?"""
+    want = (lake_name or "").strip().lower()
+    cache: Dict = {}
+
+    def ok(glat: float, glng: float) -> bool:
+        if not want or want == "unknown water":
+            return False  # catch not on a known lake: can't verify the gauge
+        key = (round(glat, 4), round(glng, 4))
+        if key not in cache:
+            name = _lake_name_at(email, glat, glng)
+            cache[key] = (name or "").strip().lower() == want
+        return cache[key]
+    return ok
+
+
+async def fetch_water_temp_at(lat: float, lng: float, when_utc: datetime, accept=None) -> Optional[Dict]:
+    """USGS-measured water temp near the catch time from a gauge ≤ 5 km away that
+    `accept(gauge_lat, gauge_lng)` approves (same water), or None."""
     start = (when_utc - timedelta(hours=WATER_MAX_GAP_H)).strftime("%Y-%m-%dT%H:%MZ")
     end = (when_utc + timedelta(hours=WATER_MAX_GAP_H)).strftime("%Y-%m-%dT%H:%MZ")
     bbox = f"{lng - 0.06:.4f},{lat - 0.06:.4f},{lng + 0.06:.4f},{lat + 0.06:.4f}"
@@ -124,12 +152,15 @@ async def fetch_water_temp_at(lat: float, lng: float, when_utc: datetime) -> Opt
         try:
             info = series["sourceInfo"]
             geo = info["geoLocation"]["geogLocation"]
-            dist = _haversine_km(lat, lng, float(geo["latitude"]), float(geo["longitude"]))
+            glat, glng = float(geo["latitude"]), float(geo["longitude"])
+            dist = _haversine_km(lat, lng, glat, glng)
             no_data = (series.get("variable") or {}).get("noDataValue")
             values = (series.get("values") or [{}])[0].get("value") or []
         except (KeyError, TypeError, ValueError, IndexError):
             continue
         if dist > MAX_DISTANCE_KM:
+            continue
+        if accept is not None and not accept(glat, glng):
             continue
         for v in values:
             try:
@@ -147,18 +178,21 @@ async def fetch_water_temp_at(lat: float, lng: float, when_utc: datetime) -> Opt
     return best[1] if best else None
 
 
-async def conditions_for_catch(c) -> Dict:
+async def conditions_for_catch(c, email: Optional[str] = None) -> Dict:
     """Fields to write for one catch: air weather (if not trusted) + measured water temp."""
     updates: Dict = {}
-    if c.weather_source in TRUSTED_SOURCES and c.temp is not None and c.water_temp is not None:
-        return updates  # nothing missing; don't spend API calls on plain edits
+    if c.weather_source == "backfill" or (
+        c.weather_source in TRUSTED_SOURCES and c.temp is not None and c.water_temp is not None
+    ):
+        return updates  # already done (no-gauge catches stay done); don't re-spend API calls  # nothing missing; don't spend API calls on plain edits
     weather = await fetch_weather_at(float(c.lat), float(c.lng), c.date, c.time)
     if weather and (c.weather_source not in TRUSTED_SOURCES or c.temp is None):
         updates.update({k: weather[k] for k in ("temp", "wind_speed", "wind_direction", "pressure", "sky_condition")})
         updates["weather_source"] = "backfill"
     when = weather["utc"] if weather else None
     if when is not None and c.water_temp is None:
-        water = await fetch_water_temp_at(float(c.lat), float(c.lng), when)
+        water = await fetch_water_temp_at(
+            float(c.lat), float(c.lng), when, accept=same_water(email or c.email, c.lake_name))
         if water:
             updates.update(water)
     return updates
@@ -172,14 +206,14 @@ async def fill_catch_conditions(catch_id: str, email: str) -> None:
         c = store.get(catch_id, email)
         if not c or c.lat is None:
             return
-        updates = await conditions_for_catch(c)
+        updates = await conditions_for_catch(c, email)
         if updates:
             store.update(catch_id, email, **updates)
     except Exception as e:
         print(f"[CatchWeather] fill skipped for {catch_id}: {e}")
 
 
-async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int = 500) -> Dict:
+async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int = 15, offset: int = 0) -> Dict:
     """Re-fetch weather for every catch without trusted weather; add measured water temps.
 
     Dry run reports how far the stored (legacy) weather is from the historical record,
@@ -188,14 +222,17 @@ async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int
 
     store = CatchStore()
     catches = store.list_by_user(email, limit=10_000)
-    todo = [c for c in catches if c.lat is not None and
-            (c.weather_source not in TRUSTED_SOURCES or c.temp is None or c.water_temp is None)][:limit]
+    # 'backfill' rows are finished (incl. ones with no same-water gauge), so a
+    # non-dry run shrinks this list; call repeatedly until remaining == 0.
+    pending = [c for c in catches if c.lat is not None and c.weather_source != "backfill" and
+               (c.weather_source not in TRUSTED_SOURCES or c.temp is None or c.water_temp is None)]
+    todo = pending[offset:offset + limit]
 
-    sem = asyncio.Semaphore(4)
+    sem = asyncio.Semaphore(8)
 
     async def one(c):
         async with sem:
-            return c, await conditions_for_catch(c)
+            return c, await conditions_for_catch(c, email)
 
     results = await asyncio.gather(*[one(c) for c in todo])
 
@@ -225,6 +262,7 @@ async def backfill_catch_conditions(email: str, dry_run: bool = True, limit: int
         "dry_run": dry_run,
         "catches": len(catches),
         "checked": len(todo),
+        "remaining": max(0, len(pending) - offset - len(todo)) if dry_run else len(pending) - len(todo),
         "updated": len(changes),
         "stored_temp_off_by_5f_or_more": wrong_weather,
         "measured_water_temps": water_found,
