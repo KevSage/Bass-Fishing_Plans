@@ -647,3 +647,38 @@ async def get_all_known_lakes(
 async def get_known_lakes_version():
     """Get just the version hash - lightweight check for updates."""
     return {"version": get_lakes_version()}
+
+# =============================================================================
+# USGS OFFICIAL LAKE OUTLINES (public domain; no user data → no auth required)
+# =============================================================================
+MAX_OUTLINE_POINTS = 600
+
+
+@router.get("/lakes/usgs-waterbody")
+async def usgs_waterbody(lat: float, lng: float, buffer_m: float = 300):
+    """
+    Official USGS (NHD) outline for the waterbody at — or within buffer_m of — a point.
+    Used for Lake Builder "Use official outline" and map tap-to-focus.
+
+    `anchors` is the shoreline in the same [{lat, lng}] format as drawn pins, so it
+    can be saved through the existing custom-lake geometry endpoints unchanged.
+    """
+    from app.services.usgs_lakes import find_waterbody, outer_ring
+
+    wb = await find_waterbody(lat, lng, buffer_m=max(0.0, min(buffer_m, 1000.0)))
+    if not wb:
+        return {"found": False}
+
+    shore = outer_ring(wb["rings"])
+    step = max(1, len(shore) // MAX_OUTLINE_POINTS)
+    anchors = [{"lat": y, "lng": x} for x, y in shore[::step]]
+    return {
+        "found": True,
+        "usgs_id": wb["usgs_id"],
+        "name": wb.get("name"),
+        "area_acres": wb.get("area_acres"),
+        "normal_pool_ft": wb.get("elevation_ft"),
+        "bbox": wb["bbox"],                       # [minLng, minLat, maxLng, maxLat] for fitBounds
+        "anchors": anchors,                       # shoreline, pin-compatible
+        "islands": [[{"lat": y, "lng": x} for x, y in r] for r in wb["rings"] if r is not shore],
+    }
