@@ -5,12 +5,13 @@ Catch logging endpoints.
 from __future__ import annotations
 
 from typing import Dict, List, Optional
-from fastapi import APIRouter, HTTPException, Header
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Header
 from pydantic import BaseModel
 
 from app.routes.members import verify_clerk_session
 from app.services.catches import CatchStore
 from app.services.custom_lakes import CustomLakeStore
+from app.services.catch_weather import schedule_fill, provenance_for_update
 
 router = APIRouter()
 catch_store = CatchStore()
@@ -44,6 +45,7 @@ class CreateCatchRequest(BaseModel):
     wind_direction: Optional[str] = None
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
+    weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
 
 
 class CatchResponse(BaseModel):
@@ -71,6 +73,9 @@ class CatchResponse(BaseModel):
     wind_direction: Optional[str] = None
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
+    weather_source: Optional[str] = None
+    water_temp: Optional[float] = None
+    water_temp_source: Optional[str] = None
 
 
 # =============================================================================
@@ -80,6 +85,7 @@ class CatchResponse(BaseModel):
 @router.post("/catches")
 async def create_catch(
     request: CreateCatchRequest,
+    background_tasks: BackgroundTasks,
     authorization: Optional[str] = Header(None),
 ) -> Dict:
     """
@@ -112,8 +118,10 @@ async def create_catch(
         wind_direction=request.wind_direction,
         pressure=request.pressure,
         sky_condition=request.sky_condition,
+        weather_source=request.weather_source,
     )
-    
+    schedule_fill(background_tasks, catch_id, email)  # historical weather + USGS water temp
+
     # If this is a custom lake, increment catch count
     if request.lake_type == "custom" and request.lake_id:
         custom_lake_store.increment_catch_count(request.lake_id, email)
@@ -176,6 +184,9 @@ async def list_catches(
                 wind_direction=c.wind_direction,
                 pressure=c.pressure,
                 sky_condition=c.sky_condition,
+                weather_source=c.weather_source,
+                water_temp=c.water_temp,
+                water_temp_source=c.water_temp_source,
             ).model_dump()
             for c in catches
         ],
@@ -226,6 +237,9 @@ async def get_catch(
             wind_direction=catch.wind_direction,
             pressure=catch.pressure,
             sky_condition=catch.sky_condition,
+            weather_source=catch.weather_source,
+            water_temp=catch.water_temp,
+            water_temp_source=catch.water_temp_source,
         ).model_dump()
     }
 
@@ -234,6 +248,7 @@ async def get_catch(
 async def update_catch(
     catch_id: str,
     request: CreateCatchRequest, # We reuse the creation model for updates
+    background_tasks: BackgroundTasks,
     authorization: Optional[str] = Header(None),
 ) -> Dict:
     """
@@ -272,10 +287,12 @@ async def update_catch(
         wind_direction=request.wind_direction,
         pressure=request.pressure,
         sky_condition=request.sky_condition,
+        **provenance_for_update(existing, request),
     )
-    
+
     if not updated_catch:
         raise HTTPException(status_code=500, detail="Failed to update catch")
+    schedule_fill(background_tasks, catch_id, email)
 
     return {
         "success": True,
@@ -305,6 +322,9 @@ async def update_catch(
             wind_direction=updated_catch.wind_direction,
             pressure=updated_catch.pressure,
             sky_condition=updated_catch.sky_condition,
+            weather_source=updated_catch.weather_source,
+            water_temp=updated_catch.water_temp,
+            water_temp_source=updated_catch.water_temp_source,
         ).model_dump()
     }
 
@@ -383,6 +403,9 @@ async def list_catches_by_lake(
                 wind_direction=c.wind_direction,
                 pressure=c.pressure,
                 sky_condition=c.sky_condition,
+                weather_source=c.weather_source,
+                water_temp=c.water_temp,
+                water_temp_source=c.water_temp_source,
             ).model_dump()
             for c in catches
         ],

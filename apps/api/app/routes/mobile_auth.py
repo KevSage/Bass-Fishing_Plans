@@ -7,9 +7,10 @@ import os
 import httpx
 import jwt # NEW: Import jwt library
 from app.services.catch_reresolve import reresolve_quietly
+from app.services.catch_weather import schedule_fill, provenance_for_update
 from datetime import datetime, timedelta # NEW: Import datetime for JWT expiration
 from typing import Optional, Dict, Any # NEW: Add Dict, Any for JWKS
-from fastapi import APIRouter, HTTPException, status # NEW: Add status for HTTP errors
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status # NEW: Add status for HTTP errors
 from pydantic import BaseModel, EmailStr
 
 # NEW: Import SubscriberStore for user management
@@ -1418,10 +1419,11 @@ class MobileCreateCatchRequest(BaseModel):
     wind_direction: Optional[str] = None
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
+    weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
 
 
 @router.post("/create-catch")
-async def mobile_create_catch(request: MobileCreateCatchRequest):
+async def mobile_create_catch(request: MobileCreateCatchRequest, background_tasks: BackgroundTasks):
     """
     Create a catch for mobile app using email instead of JWT.
     """
@@ -1454,7 +1456,9 @@ async def mobile_create_catch(request: MobileCreateCatchRequest):
             wind_direction=request.wind_direction,
             pressure=request.pressure,
             sky_condition=request.sky_condition,
+            weather_source=request.weather_source,
         )
+        schedule_fill(background_tasks, catch_id, request.email)  # historical weather + USGS water temp
         return {"success": True, "catch_id": catch_id}
     except Exception as e:
         print(f"[mobile_auth] create catch error: {e}")
@@ -1523,10 +1527,11 @@ class MobileUpdateCatchRequest(BaseModel):
     wind_direction: Optional[str] = None
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
+    weather_source: Optional[str] = None
 
 
 @router.post("/update-catch")
-async def mobile_update_catch(request: MobileUpdateCatchRequest):
+async def mobile_update_catch(request: MobileUpdateCatchRequest, background_tasks: BackgroundTasks):
     """
     Update a catch for mobile app using email instead of JWT.
     """
@@ -1571,10 +1576,12 @@ async def mobile_update_catch(request: MobileUpdateCatchRequest):
             wind_direction=request.wind_direction,
             pressure=request.pressure,
             sky_condition=request.sky_condition,
+            **provenance_for_update(existing, request),
         )
 
         if not updated_catch:
             return {"success": False, "error": "Failed to update catch"}
+        schedule_fill(background_tasks, request.catch_id, request.email)
 
         print(f"[mobile_auth] updated catch: lat={updated_catch.lat}, lng={updated_catch.lng}")
         return {"success": True, "catch_id": request.catch_id}
