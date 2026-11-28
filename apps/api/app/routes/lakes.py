@@ -49,6 +49,17 @@ def get_known_lakes() -> List[Dict]:
     if _known_lakes_cache is not None:
         return _known_lakes_cache
 
+    # Admin-edited catalog persisted in Postgres takes precedence (Render)
+    try:
+        from app.services.lake_catalog import LakeCatalogStore
+        saved = LakeCatalogStore().load()
+        if saved:
+            _known_lakes_cache = saved
+            print(f"[Lakes] Loaded {len(saved)} known lakes from Postgres")
+            return _known_lakes_cache
+    except Exception as e:
+        print(f"[Lakes] Postgres lake catalog unavailable, using file: {e}")
+
     lakes_path = get_lakes_path()
 
     # Fallback paths to try

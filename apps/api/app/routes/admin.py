@@ -165,6 +165,11 @@ def save_lakes(
     lakes_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
+        # Durable store on Render (the server's disk is wiped on every deploy)
+        from app.services.lake_catalog import LakeCatalogStore
+        saved_to_db = LakeCatalogStore().save(request.lakes)
+
+        # Also write the file: the only store locally, and a same-instance fallback
         with open(lakes_path, "w") as f:
             json.dump(request.lakes, f, indent=2)
 
@@ -174,6 +179,7 @@ def save_lakes(
         return {
             "success": True,
             "count": len(request.lakes),
+            "storage": "postgres" if saved_to_db else "file",
             "path": str(lakes_path),
             "message": "Lakes saved. Frontend will sync on next load.",
         }
