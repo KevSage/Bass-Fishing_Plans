@@ -2380,9 +2380,52 @@ export function CatchFormView({
     autoFetchWeather(catchLat, catchLng, caughtAt);
   };
 
+  // Fields a photo can auto-fill. Snapshot them before applying a photo so that
+  // removing the photo restores exactly what was there before.
+  const prePhotoSnapshot = useRef<{
+    lakeName: string;
+    catchLat: number;
+    catchLng: number;
+    locationStatus: LocationStatus;
+    caughtAt: string;
+    temp: string;
+    windSpeed: string;
+    pressure: string;
+    sky: string;
+    source: "camera" | "library" | "manual";
+    showManualDateTime: boolean;
+  } | null>(null);
+
+  const snapshotBeforePhoto = () => {
+    // Keep the original snapshot if a photo is replaced without being removed first
+    if (prePhotoSnapshot.current) return;
+    prePhotoSnapshot.current = {
+      lakeName, catchLat, catchLng, locationStatus, caughtAt,
+      temp, windSpeed, pressure, sky, source, showManualDateTime,
+    };
+  };
+
+  const restoreBeforePhoto = () => {
+    const snap = prePhotoSnapshot.current;
+    prePhotoSnapshot.current = null;
+    if (!snap) return;
+    setLakeName(snap.lakeName);
+    setCatchLat(snap.catchLat);
+    setCatchLng(snap.catchLng);
+    setLocationStatus(snap.locationStatus);
+    setCaughtAt(snap.caughtAt);
+    setTemp(snap.temp);
+    setWindSpeed(snap.windSpeed);
+    setPressure(snap.pressure);
+    setSky(snap.sky);
+    setSource(snap.source);
+    setShowManualDateTime(snap.showManualDateTime);
+  };
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    snapshotBeforePhoto();
     setExifStatus("extracting");
     setSource((entry?.source as any) || initialSource);
     try {
@@ -2493,6 +2536,7 @@ export function CatchFormView({
       // If galleryOnly, force library selection; otherwise show camera+library prompt
       const result = await capturePhoto(galleryOnly ? 'library' : undefined);
       if (!result) return; // User cancelled
+      snapshotBeforePhoto();
 
       const { file, source: photoSource } = result;
       setExifStatus("extracting");
@@ -2878,6 +2922,8 @@ export function CatchFormView({
                   setPendingPhotoBase64("");
                   setUploadFailed(false);
                   setExifStatus("idle");
+                  // Undo the location/lake/time/weather this photo filled in
+                  restoreBeforePhoto();
                 }}
                 className="catch-image-remove"
               >
