@@ -20,3 +20,9 @@ sources:
   academy-muddy-vs-clear: https://www.academy.com/expert-advice/lure-color-muddy-vs-clear-water
   wired2fish-soft-plastic-colors: https://wired2fish.com/news/choosing-soft-plastic-colors-for-bass
   tacklevillage-chart: https://tacklevillage.com/fishing-lure-color-selection-chart/
+
+# Mapping to the engine's existing color tags (pools.py COLOR_DETECTABILITY_TAGS)
+tag_by_clarity:
+  clear: REALISM        # natural / translucent / forage-matching
+  stained: SIGNAL       # bright: chartreuse, firetiger, red
+  muddy: SILHOUETTE     # dark: black/blue, junebug (plus chartreuse SIGNAL)

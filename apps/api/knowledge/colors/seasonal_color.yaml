@@ -1,0 +1,14 @@
+rule: seasonal_color
+summary: "Craw/darker colors early in the year; shift to shad/lighter colors as water warms and shad move shallow."
+confidence: pro
+early_spring:
+  prefer: [red craw, green pumpkin orange, craw]
+  note: "Orange/red craw patterns in the earliest part of spring regardless of clarity."
+switch_to_shad_at_water_f: 58      # 'once the water warms (~58–59°F) shad get shallower'
+warming_trend: "Darker baits in winter/early year, graduating to lighter colors as water temperature warms (Zell)."
+fall: { prefer: [shad, sexy shad, ghost shad, chrome], note: "Fall bass key on shad — match size and flash." }
+sources:
+  wired2fish-shallow-crank-colors: https://www.wired2fish.com/spring-fishing-tips/5-shallow-bass-fishing-crankbait-colors-you-need
+  bassmaster-kvd-crank-colors: https://develop.bassmaster.com/how-to/news/vandams-6-best-crankbait-colors/
+  wired2fish-crank-color-guide: https://www.wired2fish.com/fishing-tips/a-guide-to-choosing-the-best-crankbait-color
+  basspro-fall-crank-colors: https://1source.basspro.com/news-tips/bass/36279/fall-bass-fishing-choosing-crankbait-colors

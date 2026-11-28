@@ -231,7 +231,8 @@ RIG_COLORS = [
     "peanut butter & jelly",
     "watermelon",
     "morning dawn",  # <--- Keep this (Worm color)
-    "green pumpkin orange", # <--- ADDED: Fixes football jig validation error
+    "smoke",         # clear-water staple (dropshot / finesse)
+    "motor oil",     # clear-water staple (dropshot / finesse)
 ]
 
 # Group 2: Bladed/Skirted (Jigs/Chatterbaits)
@@ -262,6 +263,10 @@ SOFT_SWIMBAIT_COLORS = [
     "pearl",
     "bluegill",
     "green pumpkin",
+    "smoke",            # translucent clear-water options (none existed)
+    "ghost shad",
+    "tennessee shad",
+    "electric shad",    # stained water
 ]
 
 # Group 4: Crankbaits (11 colors)
@@ -278,6 +283,7 @@ CRANKBAIT_COLORS = [
     "black/blue",
     "chrome",
     "gold",
+    "chartreuse shad",  # KVD: brighter as water gets dirtier
 ]
 
 # Group 5: Jerkbaits (10 colors)
@@ -314,6 +320,17 @@ FROG_COLORS = [
     "bluegill",
 ]
 
+# Group 8: Bottom jigs (football / casting) — crawfish imitations on the bottom.
+# Previously these used BLADED_SKIRTED_COLORS, which allowed 'sexy shad'/'chartreuse'.
+JIG_COLORS = [
+    "green pumpkin",
+    "black/blue",
+    "peanut butter & jelly",
+    "green pumpkin orange",
+    "brown",
+    "watermelon",
+]
+
 # Map lures to their color pools
 LURE_COLOR_POOL_MAP = {
     # Rigs
@@ -330,8 +347,8 @@ LURE_COLOR_POOL_MAP = {
     "spinnerbait": BLADED_SKIRTED_COLORS,
     "buzzbait": BLADED_SKIRTED_COLORS,
     "swim jig": BLADED_SKIRTED_COLORS,
-    "football jig": BLADED_SKIRTED_COLORS,
-    "casting jig": BLADED_SKIRTED_COLORS,
+    "football jig": JIG_COLORS,
+    "casting jig": JIG_COLORS,
     
     # Soft Swimbaits
     "underspin": SOFT_SWIMBAIT_COLORS,
@@ -374,6 +391,11 @@ LURE_COLOR_POOL_MAP = {
 # - "chartreuse/white" is REFLECTIVE (flash/edge definition), NOT SIGNAL.
 # - Dark colors (e.g., "black/blue") can be natural via SILHOUETTE, especially for bottom-contact.
 COLOR_DETECTABILITY_TAGS = {
+    "smoke": "REALISM",
+    "motor oil": "REALISM",
+    "tennessee shad": "REALISM",
+    "electric shad": "SIGNAL",
+    "chartreuse shad": "SIGNAL",
     "baby bass": "REALISM",
     "black": "SILHOUETTE",
     "black/blue": "SILHOUETTE",
@@ -424,6 +446,7 @@ POOL_DETECTABILITY_PREFERENCE = {
     "JERKBAIT_COLORS": ['REALISM', 'REFLECTIVE', 'SILHOUETTE', 'SIGNAL'],
     "TOPWATER_COLORS": ['SILHOUETTE', 'REFLECTIVE', 'REALISM', 'SIGNAL'],
     "FROG_COLORS": ['SILHOUETTE', 'REALISM', 'REFLECTIVE', 'SIGNAL'],
+    "JIG_COLORS": ['SILHOUETTE', 'REALISM', 'SIGNAL', 'REFLECTIVE'],
 }
 
 def get_color_pool_for_lure(lure: str, soft_plastic: Optional[str] = None) -> List[str]:
@@ -469,6 +492,12 @@ def get_color_pool_for_lure(lure: str, soft_plastic: Optional[str] = None) -> Li
 # Format: "Choose [Color] if [conditions] — [bass behavior/why it works]"
 
 COLOR_DESCRIPTIONS = {
+    "morning dawn": "Choose Morning Dawn for finesse worms in clear-to-stained water — a proven dropshot/shaky head staple",
+    "smoke": "Choose Smoke in clear water and bright sun — translucent, low-key look for wary fish",
+    "motor oil": "Choose Motor Oil in clear water — subtle natural tone for finesse presentations",
+    "tennessee shad": "Choose Tennessee Shad in clear water around shad — realistic baitfish flash",
+    "electric shad": "Choose Electric Shad in stained water — chartreuse-tinted shad that stays visible",
+    "chartreuse shad": "Choose Chartreuse Shad as water gets dirtier — brighter shad pattern bass can track",
     # Rig Colors
     "green pumpkin": "Natural crawfish/creature imitation, works in most water clarities, standard choice for bottom contact",
     "black/blue": "High contrast for stained water or low light, triggers reaction strikes from aggressive bass",
@@ -524,6 +553,10 @@ COLOR_DESCRIPTIONS = {
 # When LLM suggests a color not in the allowed pool, map to similar valid color
 # Key = invalid color, Value = fallback color (must be universal/common)
 COLOR_FALLBACKS = {
+    "tennessee shad": "shad",
+    "electric shad": "chartreuse",
+    "chartreuse shad": "chartreuse",
+    "motor oil": "green pumpkin",
     # Translucent baitfish colors -> shad/pearl
     "ghost minnow": "shad",
     "ghost shad": "shad",
