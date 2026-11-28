@@ -41,6 +41,11 @@ export type CatchRecord = {
   wind_direction?: string;
   pressure?: number;
   sky_condition?: string;
+  // Where the weather came from: 'backfill' (server, catch's own time),
+  // 'manual' (typed by the angler), null (legacy / not yet filled).
+  weather_source?: string | null;
+  water_temp?: number | null; // °F, USGS-measured only
+  water_temp_source?: string | null; // e.g. 'usgs:02335777'
 };
 
 export type CreateCatchInput = {
@@ -66,6 +71,7 @@ export type CreateCatchInput = {
   wind_direction?: string;
   pressure?: number;
   sky_condition?: string;
+  weather_source?: "manual"; // only sent when the angler typed the conditions
 };
 
 export type CustomLake = {

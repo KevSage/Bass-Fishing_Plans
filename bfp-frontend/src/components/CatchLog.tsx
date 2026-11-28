@@ -158,6 +158,9 @@ export type CatchEntry = {
   windDir?: string;
   pressure?: number;
   skyCondition?: string;
+  weatherSource?: string; // 'backfill' | 'manual' | legacy undefined
+  waterTemp?: number; // °F, measured by a nearby USGS gauge
+  waterTempSource?: string;
 };
 
 export type ActiveLake = {
@@ -211,6 +214,9 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     windDir: record.wind_direction,
     pressure: record.pressure,
     skyCondition: record.sky_condition,
+    weatherSource: record.weather_source || undefined,
+    waterTemp: record.water_temp ?? undefined,
+    waterTempSource: record.water_temp_source || undefined,
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {
@@ -261,6 +267,8 @@ function entryToApiInput(
     wind_direction: entry.windDir,
     pressure: entry.pressure,
     sky_condition: entry.skyCondition,
+    // The server fills weather at the catch's own time unless the angler typed it.
+    weather_source: entry.weatherSource === "manual" ? "manual" : undefined,
   };
 }
 
@@ -299,22 +307,9 @@ async function fetchWeatherForLocation(
 
     const res = await fetch(url);
     if (!res.ok) {
+      // Never substitute today's weather for a past catch. Leave the fields
+      // empty; the server fills the catch-time weather after saving.
       console.warn('[Weather] API returned:', res.status);
-      // Fall back to current weather if historical fails
-      if (isHistorical) {
-        console.log('[Weather] Falling back to current weather');
-        const fallbackUrl = `${apiBase}/weather/current?lat=${cleanLat}&lon=${cleanLng}`;
-        const fallbackRes = await fetch(fallbackUrl);
-        if (!fallbackRes.ok) return null;
-        const fallbackJson = await fallbackRes.json();
-        return {
-          temp: fallbackJson.temp_f,
-          windSpeed: fallbackJson.wind_mph,
-          windDir: fallbackJson.wind_direction,
-          pressure: fallbackJson.pressure_mb,
-          skyCondition: fallbackJson.sky_condition,
-        };
-      }
       return null;
     }
 
@@ -2124,6 +2119,9 @@ export function CatchFormView({
   );
   const [pressure, setPressure] = useState(entry?.pressure?.toString() || "");
   const [sky, setSky] = useState(entry?.skyCondition || "");
+  // True once the angler types in a Conditions field: saved as 'manual' and
+  // never overwritten by the server's catch-time weather.
+  const [weatherEdited, setWeatherEdited] = useState(entry?.weatherSource === "manual");
 
   type LocationStatus = "idle" | "loading" | "success" | "error" | "exif";
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(
@@ -2822,6 +2820,7 @@ export function CatchFormView({
         windSpeed: windSpeed ? parseFloat(windSpeed) : undefined,
         pressure: pressure ? parseFloat(pressure) : undefined,
         skyCondition: sky || undefined,
+        weatherSource: weatherEdited ? "manual" : undefined,
       };
       // DEBUG: Log exact coordinates being saved
       console.log('[CatchForm] SAVING with coordinates:', {
@@ -3170,7 +3169,7 @@ export function CatchFormView({
             <input
               type="number"
               value={temp}
-              onChange={(e) => setTemp(e.target.value)}
+              onChange={(e) => { setTemp(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3180,7 +3179,7 @@ export function CatchFormView({
             <input
               type="number"
               value={windSpeed}
-              onChange={(e) => setWindSpeed(e.target.value)}
+              onChange={(e) => { setWindSpeed(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3190,7 +3189,7 @@ export function CatchFormView({
             <input
               type="number"
               value={pressure}
-              onChange={(e) => setPressure(e.target.value)}
+              onChange={(e) => { setPressure(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3202,7 +3201,7 @@ export function CatchFormView({
           <input
             type="text"
             value={sky}
-            onChange={(e) => setSky(e.target.value)}
+            onChange={(e) => { setSky(e.target.value); setWeatherEdited(true); }}
             className="catch-form-input"
             placeholder={
               isFetchingWeather ? "Fetching history..." : "e.g. Sunny, Overcast"
