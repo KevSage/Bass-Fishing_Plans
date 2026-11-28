@@ -1,0 +1,149 @@
+# apps/api/app/services/usgs_water.py
+"""
+Measured water temperature from nearby USGS gauges.
+
+Plans pick their temperature band from water temperature, which was only ever
+estimated from air temperatures. Where a USGS gauge on nearby water reports a
+live reading, use that instead and say where it came from.
+
+Data: USGS NWIS instantaneous values, parameter 00010 (water temperature, °C).
+USGS data is U.S. public domain (credit appreciated, not required).
+API: https://waterservices.usgs.gov/nwis/iv/
+"""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime, timezone
+from math import asin, cos, radians, sin, sqrt
+from typing import Any, Dict, List, Optional
+
+import httpx
+
+NWIS_IV_URL = "https://waterservices.usgs.gov/nwis/iv/"
+
+MAX_DISTANCE_KM = 5.0        # farther gauges are too likely to be on different water
+MAX_AGE_HOURS = 3.0          # gauges report every 15-60 min; older means offline
+SEARCH_RADIUS_DEG = 0.1      # bounding box half-width (~11 km) for the NWIS query
+REQUEST_TIMEOUT_S = 4.0      # never let USGS slow down plan generation
+CACHE_TTL_S = 20 * 60
+CACHE_GRID_DEG = 0.02        # ~2 km cells
+
+_cache: Dict[tuple, tuple] = {}  # (lat_cell, lon_cell) -> (expires_at, result_or_None)
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    lat1, lon1, lat2, lon2 = map(radians, (lat1, lon1, lat2, lon2))
+    a = sin((lat2 - lat1) / 2) ** 2 + cos(lat1) * cos(lat2) * sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * asin(sqrt(a))
+
+
+def _parse_time(value: str) -> Optional[datetime]:
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def pick_nearest_reading(payload: Dict[str, Any], lat: float, lon: float,
+                         now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
+    """Choose the closest fresh, valid water-temperature reading from an NWIS response."""
+    now = now or datetime.now(timezone.utc)
+    best: Optional[Dict[str, Any]] = None
+
+    series_list: List[Dict[str, Any]] = (payload.get("value") or {}).get("timeSeries") or []
+    for series in series_list:
+        try:
+            info = series["sourceInfo"]
+            geo = info["geoLocation"]["geogLocation"]
+            site_lat, site_lon = float(geo["latitude"]), float(geo["longitude"])
+            variable = series.get("variable") or {}
+            no_data = (variable.get("noDataValue"))
+            values = (series.get("values") or [{}])[0].get("value") or []
+        except (KeyError, TypeError, ValueError, IndexError):
+            continue
+        if not values:
+            continue
+
+        latest = values[-1]
+        observed = _parse_time(latest.get("dateTime"))
+        try:
+            temp_c = float(latest.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if observed is None or (no_data is not None and temp_c == float(no_data)):
+            continue
+        if not (-1.0 <= temp_c <= 40.0):  # sensor glitch / not water
+            continue
+        age_h = (now - observed).total_seconds() / 3600
+        if age_h < 0 or age_h > MAX_AGE_HOURS:
+            continue
+
+        distance_km = _haversine_km(lat, lon, site_lat, site_lon)
+        if distance_km > MAX_DISTANCE_KM:
+            continue
+
+        if best is None or distance_km < best["distance_km"]:
+            site_code = (info.get("siteCode") or [{}])[0].get("value")
+            best = {
+                "water_temp_c": round(temp_c, 1),
+                "water_temp_f": round(temp_c * 9 / 5 + 32, 1),
+                "site_id": site_code,
+                "site_name": (info.get("siteName") or "").title(),
+                "distance_km": round(distance_km, 2),
+                "observed_at": observed.isoformat(),
+                "age_minutes": int(age_h * 60),
+            }
+    return best
+
+
+async def get_measured_water_temp(lat: float, lon: float) -> Optional[Dict[str, Any]]:
+    """Nearest live USGS water temperature within MAX_DISTANCE_KM, or None.
+    Never raises: any failure means 'no measurement', and callers keep the estimate."""
+    key = (round(lat / CACHE_GRID_DEG), round(lon / CACHE_GRID_DEG))
+    cached = _cache.get(key)
+    if cached and cached[0] > time.time():
+        return cached[1]
+
+    bbox = ",".join(f"{v:.4f}" for v in (
+        lon - SEARCH_RADIUS_DEG, lat - SEARCH_RADIUS_DEG,
+        lon + SEARCH_RADIUS_DEG, lat + SEARCH_RADIUS_DEG,
+    ))
+    params = {"format": "json", "bBox": bbox, "parameterCd": "00010", "siteStatus": "active"}
+
+    result: Optional[Dict[str, Any]] = None
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
+            resp = await client.get(NWIS_IV_URL, params=params)
+        if resp.status_code == 200:
+            result = pick_nearest_reading(resp.json(), lat, lon)
+        elif resp.status_code != 404:  # 404 = no sites in the box
+            print(f"[USGS] water temp lookup HTTP {resp.status_code}")
+    except Exception as e:
+        print(f"[USGS] water temp lookup failed: {type(e).__name__}: {e}")
+        return None  # don't cache transient failures
+
+    _cache[key] = (time.time() + CACHE_TTL_S, result)
+    return result
+
+
+async def apply_measured_water_temp(snapshot: Dict[str, Any], lat: float, lon: float) -> Dict[str, Any]:
+    """Add water_temp_f (measured if available, else the estimate) and its source."""
+    estimate = snapshot.get("estimated_water_temp_f")
+    measured = await get_measured_water_temp(lat, lon)
+
+    if measured:
+        snapshot["water_temp_f"] = measured["water_temp_f"]
+        snapshot["water_temp_source"] = {"type": "usgs", **measured}
+        old = snapshot.get("forecast_narrative")
+        if isinstance(old, str) and estimate is not None:
+            snapshot["forecast_narrative"] = old.replace(
+                f"ESTIMATED WATER TEMP: {estimate}°F (based on 5-day air temp trend).",
+                f"MEASURED WATER TEMP: {measured['water_temp_f']}°F "
+                f"(USGS gauge {measured['distance_km']} km away, {measured['age_minutes']} min ago; "
+                f"air-based estimate was {estimate}°F).",
+            )
+    else:
+        snapshot["water_temp_f"] = estimate
+        snapshot["water_temp_source"] = {"type": "estimate", "basis": "5-day air temperature trend"}
+    return snapshot
