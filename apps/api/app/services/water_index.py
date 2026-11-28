@@ -206,6 +206,8 @@ async def import_state(st: str) -> Dict[str, Any]:
                     "rings": (f.get("geometry") or {}).get("rings") or [],
                 })
 
+    aliased, by_point_found = await _attach_unmatched(names, pieces)
+
     rows = []
     for gid, ps in pieces.items():
         if gid not in names:
@@ -219,7 +221,65 @@ async def import_state(st: str) -> Dict[str, Any]:
     WaterIndexStore().upsert_many(rows)
     invalidate()
     return {"state": st, "gnis_lakes": len(names), "with_outline": len(pieces),
+            "aliased_same_point": aliased, "matched_by_point": by_point_found,
             "indexed": len(rows), "seconds": round(time.time() - t0, 1)}
+
+
+async def _attach_unmatched(names: Dict[str, Dict[str, Any]],
+                            pieces: Dict[str, List[Dict[str, Any]]]) -> tuple:
+    """Second pass for lake names NHD doesn't carry by GNIS id.
+
+    Renamed reservoirs are the big case: NHD labels Chickamauga Lake's polygon
+    with its pre-dam name "Dallas Lake" (a different GNIS id, same point).
+      a) identical point as a matched name (~10 m) -> share that polygon
+      b) otherwise look up an UNNAMED NHD polygon at the point (or within 300 m).
+         Named polygons are never taken: a pond's point inside a big lake is a
+         sub-feature or an old pre-impoundment name, and it must not inherit
+         the whole lake ("Fellowship Lake" inside West Point Lake)."""
+    import asyncio
+
+    unmatched = [g for g in names if g not in pieces and "(historical)" not in names[g]["name"].lower()]
+    key = lambda n: (round(n["lat"], 4), round(n["lng"], 4))  # ~10 m: GNIS puts renamed lakes at the identical point
+    at_point = {key(names[g]): g for g in pieces if g in names}
+    aliased = 0
+    for g in unmatched:
+        src = at_point.get(key(names[g]))
+        if src:
+            pieces[g] = pieces[src]
+            aliased += 1
+
+    remaining = [g for g in unmatched if g not in pieces]
+    sem = asyncio.Semaphore(8)
+    found = 0
+
+    async def lookup(client: httpx.AsyncClient, g: str):
+        n = names[g]
+        base = {"geometry": f"{n['lng']},{n['lat']}", "geometryType": "esriGeometryPoint", "inSR": 4326,
+                "spatialRel": "esriSpatialRelIntersects", "where": "FTYPE IN (390,436)",
+                "outFields": "GNIS_ID,PERMANENT_IDENTIFIER,AREASQKM", "returnGeometry": "true",
+                "outSR": 4326, "maxAllowableOffset": FRAME_SIMPLIFY_DEG, "geometryPrecision": 5, "f": "json"}
+        async with sem:
+            for near in (False, True):
+                params = dict(base, **({"distance": 300, "units": "esriSRUnit_Meter"} if near else {}))
+                try:
+                    r = await client.get(NHD_QUERY, params=params)
+                    feats = r.json().get("features") or [] if r.status_code == 200 else []
+                except Exception:
+                    return None
+                feats = [f for f in feats if not (f.get("attributes") or {}).get("GNIS_ID")]
+                if feats:
+                    return [{"id": str(f["attributes"].get("PERMANENT_IDENTIFIER")),
+                             "acres": float(f["attributes"].get("AREASQKM") or 0) * 1_000_000 / SQM_PER_ACRE,
+                             "rings": (f.get("geometry") or {}).get("rings") or []} for f in feats]
+        return None
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        results = await asyncio.gather(*[lookup(client, g) for g in remaining])
+    for g, ps in zip(remaining, results):
+        if ps:
+            pieces[g] = ps
+            found += 1
+    return aliased, found
 
 
 # ---------------------------------------------------------------- search
@@ -281,6 +341,15 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
             score += max(0.0, 250 * (1 - dist / 80))               # nearby lakes first
         out.append((score, dist, r))
     out.sort(key=lambda x: -x[0])
+    # Several names can share one polygon (old + current reservoir names): keep the best match.
+    seen, unique = set(), []
+    for item in out:
+        first = (item[2].get("nhd_ids") or [item[2]["gnis_id"]])[0]
+        if first in seen:
+            continue
+        seen.add(first)
+        unique.append(item)
+    out = unique
     return [{
         "gnis_id": r["gnis_id"], "name": r["name"], "kind": r["kind"], "state": r["state"],
         "county": r["county"], "lat": r["lat"], "lng": r["lng"], "acres": r["acres"],
