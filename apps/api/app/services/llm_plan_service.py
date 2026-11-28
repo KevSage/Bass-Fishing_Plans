@@ -1324,6 +1324,35 @@ def expand_plan_color_zones(plan: Dict[str, Any], is_member: bool) -> Dict[str, 
 
     return plan
 
+def _engine_selection_note(pick: Dict[str, Any]) -> str:
+    """Prompt block for Decision Engine 2.0 picks: the engine decides, the LLM explains."""
+    c = pick["conditions"]
+    def block(label: str, p: Dict[str, Any]) -> str:
+        reasons = "; ".join(p.get("reasons") or []) or "best overall fit for today's conditions"
+        return (f"{label} LURE (LOCKED): {p['lure']}\n"
+                f"- {label.lower()}.base_lure MUST be exactly '{p['lure']}'\n"
+                f"- {label.lower()}.targets MUST be exactly {p['targets']}\n"
+                + (f"- {label.lower()}.soft_plastic MUST be exactly '{p['soft_plastic']}' (a plastic TYPE, never a color)\n" if p.get("soft_plastic") else "")
+                + (f"- {label.lower()}.trailer MUST be exactly '{p['trailer']}'\n" if p.get("trailer") else "")
+                + f"- Choose 2 color_recommendations from this ranked shortlist (best first): {p['colors']}\n"
+                f"- WHY the engine chose it: {reasons}\n")
+    water = (f"{c['water_temp_f']:.0f}°F ({'measured' if c['water_temp_measured'] else 'estimated'})"
+             if c.get("water_temp_f") is not None else "unknown")
+    return (
+        "\n\n🧭 CLARITY ENGINE SELECTION (LOCKED — HIGHEST PRIORITY) 🧭\n"
+        "Clarity's decision engine already chose the lures and targets from today's conditions using a sourced\n"
+        "knowledge base. You MUST use them exactly. Your job is to EXPLAIN and COACH, not to choose.\n"
+        f"Conditions read by the engine: season {c['phase']}, water {water}, {c['clarity']} water, "
+        f"{c['light'].replace('_', ' ')}, {c['wind']} wind ({c['wind_mph']:.0f} mph), {c['front'].replace('_', '-')}.\n\n"
+        + block("PRIMARY", pick["primary"]) + "\n" + block("SECONDARY", pick["secondary"]) +
+        "\nWRITING RULES:\n"
+        "- why_this_works: explain in plain angler language why this lure fits TODAY, using the engine's reasons.\n"
+        "- Do not claim the user picked these lures. Do not suggest different lures.\n"
+        "- STILL follow terminal tackle and trailer rules (TERMINAL_PLASTIC_MAP, TRAILER_REQUIREMENT).\n"
+        "- Assign each lure its natural presentation from LURE_TO_PRESENTATION.\n"
+    )
+
+
 async def call_openai_plan(
     weather: dict,
     phase: str,
@@ -1341,6 +1370,7 @@ async def call_openai_plan(
     secondary_targets: Optional[List[str]] = None,
     user_primary_lure: Optional[str] = None,
     user_secondary_lure: Optional[str] = None,
+    engine_pick: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """
     Generate LLM plan with access filtering and variety system.
@@ -1774,6 +1804,16 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
         user_input["user_selected_primary_lure"] = user_primary_lure
         user_input["user_selected_secondary_lure"] = user_secondary_lure
 
+    engine_note = ""
+    if engine_pick:
+        engine_note = _engine_selection_note(engine_pick)
+        regeneration_note = ""  # engine applies soft recency penalties instead of bans
+        user_input["engine_selection"] = {
+            "conditions": engine_pick["conditions"],
+            "primary": {k: engine_pick["primary"][k] for k in ("lure", "targets", "colors", "reasons")},
+            "secondary": {k: engine_pick["secondary"][k] for k in ("lure", "targets", "colors", "reasons")},
+        }
+
     # We use += to append this to the Trend/Boat instructions we just added above.
     user_input["instructions"] += (
         "\n" +
@@ -1787,6 +1827,7 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
         LURE_SELECTION_POLICY_PROMPT +
         "\n" +
         user_lure_override_note +  # User-selected lures (if any) - highest priority
+        engine_note +  # Decision Engine 2.0 picks (ENGINE_V2=1)
         regeneration_note  # Burn list enforcement (if no user override)
     )
     system_prompt = build_system_prompt(include_pattern_2=True)
@@ -2308,6 +2349,29 @@ async def generate_llm_plan_with_retries(
     primary_targets = None
     secondary_targets = None
 
+    # Decision Engine 2.0: code picks lures/targets/colors from the knowledge base;
+    # the LLM only explains. User-selected lures still take precedence.
+    engine_pick = None
+    if os.getenv("ENGINE_V2") == "1" and not (user_primary_lure or user_secondary_lure):
+        try:
+            from app.engine.conditions import derive as _derive_conditions
+            from app.engine.score import select as _engine_select
+            _cond = _derive_conditions(weather, phase, access_type)
+            engine_pick = _engine_select(
+                _cond, latitude, longitude,
+                recent_primary=recent_primary_lures, recent_secondary=recent_secondary_lures,
+                allowed_targets=accessible_targets,
+            )
+            primary_targets = engine_pick["primary"]["targets"]
+            secondary_targets = engine_pick["secondary"]["targets"]
+            print(f"ENGINE_V2: {engine_pick['primary']['lure']} / {engine_pick['secondary']['lure']} "
+                  f"({_cond.clarity}, {_cond.light}, {_cond.wind}, {_cond.front}, {_cond.water_temp_f}F)")
+        except Exception as e:
+            print(f"ENGINE_V2 failed, falling back to LLM selection: {type(e).__name__}: {e}")
+            engine_pick = None
+    v_user_p = user_primary_lure or (engine_pick and engine_pick["primary"]["lure"]) or None
+    v_user_s = user_secondary_lure or (engine_pick and engine_pick["secondary"]["lure"]) or None
+
     # ❌ PREVIOUSLY COMMENTED OUT BLOCK (Kept commented for reference)
     # targets_pool = _select_diverse_targets(...)
     # primary_targets = targets_pool[:3]
@@ -2331,6 +2395,7 @@ async def generate_llm_plan_with_retries(
             secondary_targets=secondary_targets,
             user_primary_lure=user_primary_lure,
             user_secondary_lure=user_secondary_lure,
+            engine_pick=engine_pick,
         )
 
         if plan is not None:
@@ -2342,9 +2407,26 @@ async def generate_llm_plan_with_retries(
             continue
         
         # Validate plan (user-selected lures bypass some constraints)
+        if engine_pick:  # repair drift deterministically instead of burning a retry
+            from app.canon.pools import TERMINAL_PLASTIC_MAP as _TPM, TRAILER_BUCKET_BY_LURE as _TBL
+            from app.canon import pools as _pools
+            for key in ("primary", "secondary"):
+                p, ep = plan.get(key) or {}, engine_pick[key]
+                if isinstance(p, dict) and set(p.get("targets") or []) != set(ep["targets"]):
+                    p["targets"] = list(ep["targets"])  # engine owns targets
+                if ep.get("soft_plastic") and p.get("soft_plastic") not in _TPM.get(ep["lure"], set()):
+                    p["soft_plastic"] = ep["soft_plastic"]
+                if ep.get("trailer"):
+                    allowed_tr = set(getattr(_pools, _TBL.get(ep["lure"], ""), []) or [])
+                    if p.get("trailer") not in allowed_tr:
+                        p["trailer"] = ep["trailer"]
+                elif _pools.TRAILER_REQUIREMENT.get(ep["lure"]) == "none" and p.get("trailer"):
+                    p["trailer"] = None  # e.g. underspin: no trailer field
+                    if "trailer_why" in p:
+                        p["trailer_why"] = None
         is_valid, errors = validate_llm_plan(
             plan, is_member=is_member,
-            user_primary_lure=user_primary_lure, user_secondary_lure=user_secondary_lure
+            user_primary_lure=v_user_p, user_secondary_lure=v_user_s
         )
         
         # ✅ FIX: Now this line works because primary_targets is defined (as None)
@@ -2352,14 +2434,26 @@ async def generate_llm_plan_with_retries(
         # User-selected lures bypass seasonal policy validation.
         extra_errors = _validate_policy_constraints(
             plan, seasonal_policy, primary_targets, secondary_targets,
-            user_primary_lure=user_primary_lure, user_secondary_lure=user_secondary_lure
+            user_primary_lure=v_user_p, user_secondary_lure=v_user_s
         )
+        if engine_pick:  # the LLM must not swap the engine's lures
+            for key in ("primary", "secondary"):
+                got = (plan.get(key) or {}).get("base_lure")
+                if got != engine_pick[key]["lure"]:
+                    extra_errors.append(f"{key}.base_lure '{got}' != engine pick '{engine_pick[key]['lure']}'")
         
         if extra_errors:
             is_valid = False
             errors.extend(extra_errors)
 
         if is_valid:
+            if engine_pick:
+                plan["engine"] = {
+                    "version": 2,
+                    "conditions": engine_pick["conditions"],
+                    "primary_reasons": engine_pick["primary"]["reasons"],
+                    "secondary_reasons": engine_pick["secondary"]["reasons"],
+                }
             try:
                 plan = expand_plan_color_zones(plan, is_member=is_member)
             except Exception as e:

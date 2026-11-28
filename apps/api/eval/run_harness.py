@@ -84,7 +84,7 @@ async def run_one(scn: Dict[str, Any], recent_p=None, recent_s=None, regen=None)
     except Exception as e:  # record, don't abort the whole run
         error = f"{type(e).__name__}: {e}"
     return {"scenario": scn["id"], "seconds": round(time.time() - t0, 1),
-            "error": error, **_summary(plan)}
+            "error": error, "engine": bool(plan and plan.get("engine")), **_summary(plan)}
 
 
 async def independent(scenarios, runs: int, concurrency: int) -> List[Dict[str, Any]]:
@@ -181,6 +181,15 @@ def write_report(outdir: Path, scenarios, results: List[Dict[str, Any]], model: 
         for sid in dict.fromkeys(r["scenario"] for r in ch):
             seq = [f"{(r.get('primary') or {}).get('lure') or 'FAIL'}" for r in ch if r["scenario"] == sid]
             lines.append(f"- **{sid}** ({by_id[sid]['label']}): " + " → ".join(seq))
+
+    from eval.compliance import summarize as _compliance
+    comp = _compliance(results)
+    lines += ["", "## Rule compliance (knowledge base hard rules)", "",
+              f"- **{comp['plans_with_violation']}/{comp['plans']}** plans break at least one rule "
+              f"({comp['total_violations']} violations)"]
+    lines += [f"  - {n}× {v}" for v, n in comp["top"]]
+    engine_on = any((r.get("engine") for r in results))
+    lines += ["", f"Engine: {'Decision Engine 2.0 (ENGINE_V2=1)' if engine_on else 'LLM selection (baseline)'}"]
 
     errs = Counter((r.get("error") or "no plan returned") for r in results if not r.get("ok"))
     if errs:
