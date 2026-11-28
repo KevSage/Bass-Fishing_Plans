@@ -439,7 +439,7 @@ export function WeatherOverlay({
       tempHigh: weatherData.temp_high ?? null,
       tempLow: weatherData.temp_low ?? null,
       feelsLike: weatherData.feels_like_f ?? weatherData.temp_f ?? null,
-      waterTemp: weatherData.estimated_water_temp_f ?? null,
+      waterTemp: weatherData.water_temp_f ?? weatherData.estimated_water_temp_f ?? null,
       condition: weatherData.sky_condition ?? "Unknown",
       pressure: weatherData.pressure_mb ?? null,
       windSpeed: weatherData.wind_mph ?? null,

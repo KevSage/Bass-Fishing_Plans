@@ -511,18 +511,29 @@ const PressureArcGauge = ({ pressureMb }: { pressureMb: number | null }) => {
 };
 
 // --- PREMIUM TEMPERATURE DISPLAY ---
+type WaterTempSource = {
+  type: "usgs" | "estimate";
+  site_name?: string;
+  distance_km?: number;
+  age_minutes?: number;
+} | null | undefined;
+
+const kmToMi = (km?: number) => (km == null ? "" : `${(km * 0.621371).toFixed(1)} mi`);
+
 const TemperatureDisplay = ({
   temp,
   high,
   low,
   feelsLike,
   waterTemp,
+  waterSource,
 }: {
   temp: number | null;
   high: number | null;
   low: number | null;
   feelsLike: number | null;
   waterTemp: number | null;
+  waterSource?: WaterTempSource;
 }) => {
   const [showWaterTooltip, setShowWaterTooltip] = React.useState(false);
 
@@ -617,7 +628,7 @@ const TemperatureDisplay = ({
               fontWeight: 700,
               color: waterColor,
             }}>
-              ~{Math.round(waterTemp)}°
+              {waterSource?.type === "usgs" ? "" : "~"}{Math.round(waterTemp)}°
             </span>
             {/* Info icon */}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2">
@@ -647,7 +658,9 @@ const TemperatureDisplay = ({
                 lineHeight: 1.4,
                 textAlign: "center",
               }}>
-                Water temp is estimated based on the past 5 days of air temperature trends
+                {waterSource?.type === "usgs"
+                  ? `Measured by USGS gauge ${waterSource.site_name ?? ""} (${kmToMi(waterSource.distance_km)} away), ${waterSource.age_minutes ?? "?"} min ago`
+                  : "Water temp is estimated based on the past 5 days of air temperature trends"}
               </div>
               {/* Tooltip arrow */}
               <div style={{
@@ -710,6 +723,9 @@ export type PlanConditions = {
   past_temp_f?: number | null;
   // Water Temperature (estimated from 5-day air temp history)
   estimated_water_temp_f?: number | null;
+  // Measured (USGS) when a gauge is nearby, else the estimate
+  water_temp_f?: number | null;
+  water_temp_source?: WaterTempSource;
   // Hourly Forecast (next 12 hours)
   hourly_forecast?: {
     time: string;
@@ -905,6 +921,8 @@ export function WeatherSection({
               liveData.visibility_miles ?? prev.visibility_miles,
             estimated_water_temp_f:
               liveData.estimated_water_temp_f ?? prev.estimated_water_temp_f,
+            water_temp_f: liveData.water_temp_f ?? prev.water_temp_f,
+            water_temp_source: liveData.water_temp_source ?? prev.water_temp_source,
             hourly_forecast:
               liveData.hourly_forecast ?? prev.hourly_forecast,
           }));
@@ -1257,7 +1275,8 @@ export function WeatherSection({
                 high={numOrNull(liveConditions.temp_high)}
                 low={numOrNull(liveConditions.temp_low)}
                 feelsLike={numOrNull(liveConditions.feels_like_f)}
-                waterTemp={numOrNull(liveConditions.estimated_water_temp_f)}
+                waterTemp={numOrNull(liveConditions.water_temp_f ?? liveConditions.estimated_water_temp_f)}
+                waterSource={liveConditions.water_temp_source}
               />
             </div>
 
@@ -1831,7 +1850,8 @@ function buildExpansion(card: CardId, conditions: PlanConditions): ExpansionData
 
   if (card === "temp") {
     const tempTrend = raw.temp_trend || "Stable";
-    const waterTemp = numOrNull(raw.estimated_water_temp_f);
+    const waterTemp = numOrNull(raw.water_temp_f ?? raw.estimated_water_temp_f);
+    const waterMeasured = raw.water_temp_source?.type === "usgs";
     const pastTemp = numOrNull(raw.past_temp_f);
     let trendDir: "up" | "down" | "stable" = "stable";
     if (tempTrend.toLowerCase().includes("warming")) trendDir = "up";
@@ -1842,7 +1862,11 @@ function buildExpansion(card: CardId, conditions: PlanConditions): ExpansionData
     const feelsVal = feelsLike != null ? `${Math.round(feelsLike)}°` : "--";
     const highVal = high != null ? `${Math.round(high)}°` : "--";
     const lowVal = low != null ? `${Math.round(low)}°` : "--";
-    const waterVal = waterTemp != null ? `~${Math.round(waterTemp)}°F` : "--";
+    const waterVal = waterTemp != null
+      ? waterMeasured
+        ? `${Math.round(waterTemp)}°F · USGS ${kmToMi(raw.water_temp_source?.distance_km)}`
+        : `~${Math.round(waterTemp)}°F`
+      : "--";
 
     // Build trend label from actual temp change
     let trendLabel = tempTrend; // "Warming", "Cooling", "Stable", etc.
@@ -1858,7 +1882,7 @@ function buildExpansion(card: CardId, conditions: PlanConditions): ExpansionData
       metrics: [
         { label: "Current", value: `${currentVal} · Feels ${feelsVal}`, highlight: true },
         { label: "High / Low", value: `${highVal} / ${lowVal}` },
-        { label: "Est. Water Temp", value: waterVal },
+        { label: waterMeasured ? "Water Temp (measured)" : "Est. Water Temp", value: waterVal },
       ],
       trend: { label: trendLabel, direction: trendDir },
       insight,
