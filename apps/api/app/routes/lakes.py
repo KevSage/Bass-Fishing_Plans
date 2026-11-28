@@ -349,6 +349,13 @@ async def rename_custom_lake(
     email = await verify_clerk_session(authorization)
     
     updated = custom_lake_store.rename(lake_id, email, request.name)
+    if updated:
+        # Catches carry the lake name; keep them in step so Insights doesn't split
+        try:
+            from app.services.catches import CatchStore
+            CatchStore().rename_lake(email, lake_id, request.name)
+        except Exception as e:
+            print(f"[Lakes] catch rename sync failed for {lake_id}: {e}")
     
     if not updated:
         raise HTTPException(status_code=404, detail="Custom lake not found")

@@ -534,6 +534,25 @@ class CatchStore:
         
         return None
    
+    def rename_lake(self, email: str, lake_id: str, new_name: str) -> int:
+        """Keep catches in step when a custom lake is renamed (Insights groups by name).
+        Returns the number of catches updated."""
+        email_norm = email.lower().strip()
+        if self._use_pg:
+            with self._pg_conn() as conn:
+                cur = conn.execute(
+                    "UPDATE catches SET lake_name = %s WHERE email = %s AND lake_id = %s AND lake_type = 'custom'",
+                    (new_name, email_norm, lake_id),
+                )
+                return cur.rowcount or 0
+        with self._sqlite_conn() as conn:
+            cur = conn.execute(
+                "UPDATE catches SET lake_name = ? WHERE email = ? AND lake_id = ? AND lake_type = 'custom'",
+                (new_name, email_norm, lake_id),
+            )
+            conn.commit()
+            return cur.rowcount or 0
+
     def list_by_lake(
         self,
         email: str,
