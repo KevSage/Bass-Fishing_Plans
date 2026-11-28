@@ -15,6 +15,7 @@ import {
 } from "@/components/UnifiedIcons";
 
 import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { WeatherExplorer, useWeatherFilter } from "@/components/insights/WeatherExplorer";
 
 import {
   useCatchLog,
@@ -235,7 +236,8 @@ type ViewMode =
   | "pbs"
   | "confidence"
   | "techniques"
-  | "distribution";
+  | "distribution"
+  | "weather";
 
 type WeightBucket = {
   label: string;
@@ -816,6 +818,7 @@ export function Insights() {
   }, [routeLocation.state]);
 
   const stats = useMemo(() => calculateStats(entries), [entries]);
+  const weatherFilter = useWeatherFilter(entries);
   const animatedTotal = useCountUp(stats.totalCount, 2000, 400);
 
   // Additional summary stats with animations
@@ -920,8 +923,10 @@ export function Insights() {
 
     let data = [...entries];
 
-    if (activeView === "distribution") {
-      data = filteredDistribution.entries;
+    if (activeView === "weather") {
+      data = [...weatherFilter.scoped];
+    } else if (activeView === "distribution") {
+      data = [...filteredDistribution.entries];
       const b = WEIGHT_BUCKETS.find((x) => x.label === distBucket);
       if (b) {
         data = data.filter((e) => {
@@ -950,7 +955,7 @@ export function Insights() {
     return data.sort(
       (a, b) => new Date(b.caughtAt).getTime() - new Date(a.caughtAt).getTime(),
     );
-  }, [entries, activeView, selectedLake, activeFilter, stats, filteredDistribution, distBucket]);
+  }, [entries, activeView, selectedLake, activeFilter, stats, filteredDistribution, distBucket, weatherFilter.scoped]);
 
   const getLakeImage = (lakeName: string) => {
     const lake = stats.lakes.find((l) => l.name === lakeName);
@@ -1004,6 +1009,7 @@ export function Insights() {
         {[
           { id: "total", label: "Total Logged" },
           { id: "distribution", label: "Weight Distribution" },
+          { id: "weather", label: "Weather" },
           { id: "lakes", label: "Productive Lakes" },
           { id: "best_day", label: "Best Day" },
           { id: "pbs", label: "Personal Bests" },
@@ -1183,6 +1189,16 @@ export function Insights() {
               ))}
             </div>
           </div>
+        )}
+
+        {/* WEATHER EXPLORER */}
+        {activeView === "weather" && (
+          <WeatherExplorer
+            entries={entries}
+            wf={weatherFilter}
+            activeFilter={activeFilter}
+            setActiveFilter={setActiveFilter}
+          />
         )}
 
         {/* WEIGHT DISTRIBUTION */}
