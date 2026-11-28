@@ -1,0 +1,44 @@
+# neko rig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: neko rig
+family: hovering_finesse
+confidence: pro
+water_temp_f:
+  ideal:
+  - 60
+  - 85
+  workable:
+  - 45
+  - 90
+  note: 'Weight follows temperature: heavier when cold, lighter when hot.'
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 3
+- 25
+targets:
+- depth breaks
+- docks
+- grass edges
+- transitions
+- offshore points
+clarity:
+  clear: 2
+  stained: 1
+  muddy: -1
+wind:
+  calm: 0
+  breezy: 0
+  windy: -1
+fronts:
+  post_front: 1
+notes: Clear/lightly stained, pressured fish; postspawn prime. Wind is the main limiter (light weights).
+sources:
+  outdoorlife-neko: https://www.outdoorlife.com/fishing/how-to-fish-neko-rig/
+  wired2fish-neko: https://wired2fish.com/neko-rig-tips/fishing-a-neko-rig-beginner-to-advanced
+  wired2fish-neko-late-summer: https://www.wired2fish.com/neko-rig-tips/4-neko-rig-tricks-for-tough-late-summer-bass
+  mudhole-neko: https://mudhole.com/blogs/product-reviews/finesse-bottom-contact-neko-rig-a-subtle-approach-for-pressured-bass

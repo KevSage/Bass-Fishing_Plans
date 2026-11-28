@@ -1,0 +1,20 @@
+# Target: offshore points — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: offshore points
+confidence: consensus
+seasons:
+  winter: strong
+  prespawn: conditional
+  spawn: avoid
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 8
+- 28
+notes: "Winter: deep points/roadbeds 15\u201328 ft. Postspawn: move out to secondary then main-lake points. Summer:\
+  \ main-lake point edges. Early fall: main-lake points and creek mouths."
+sources:
+  mtb-points-channels: https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings
+  bassmaster-winter-patterns: https://www.bassmaster.com/how-to/news/winter-patterns/
+  dobyns-postspawn-channels: https://dobynsrods.com/blog/2018-6-12-finding-bass-post-spawnearly-summer-channels/
+  bassresource-fall-migration: https://bassresource.com/fishing/fall-migration-bass.html

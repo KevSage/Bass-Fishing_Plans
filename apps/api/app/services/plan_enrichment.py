@@ -2,7 +2,7 @@
 """
 Post-LLM enrichment: Add gear recommendations and strategy tips deterministically.
 """
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import hashlib
 import json
 
@@ -762,23 +762,75 @@ GEAR_SPECS = {
 }
 
 
-def build_gear_for_lure(lure: str, presentation: str) -> Dict[str, str]:
+def _kb_gear_specs() -> Dict[str, Dict[str, str]]:
+    """Sourced gear specs from knowledge/gear/gear_specs.yaml; falls back to GEAR_SPECS."""
+    global _KB_GEAR_CACHE
+    try:
+        return _KB_GEAR_CACHE
+    except NameError:
+        pass
+    try:
+        import yaml
+        from pathlib import Path
+        path = Path(__file__).resolve().parents[2] / "knowledge" / "gear" / "gear_specs.yaml"
+        _KB_GEAR_CACHE = yaml.safe_load(path.read_text()) or GEAR_SPECS
+    except Exception as e:
+        print(f"[gear] knowledge base unavailable, using built-in specs: {e}")
+        _KB_GEAR_CACHE = GEAR_SPECS
+    return _KB_GEAR_CACHE
+
+
+def line_tip_for_conditions(lure: str, gear: Dict[str, str], conditions: Optional[Dict[str, Any]]) -> Optional[str]:
+    """First matching condition rule from knowledge/gear/line_rules.yaml, or None."""
+    if not conditions:
+        return None
+    try:
+        import yaml
+        from pathlib import Path
+        rules = yaml.safe_load((Path(__file__).resolve().parents[2] / "knowledge" / "gear" / "line_rules.yaml").read_text())["rules"]
+    except Exception:
+        return None
+    temp = conditions.get("water_temp_f")
+    for r in rules:
+        w = r.get("when") or {}
+        if "clarity" in w and conditions.get("clarity") != w["clarity"]:
+            continue
+        if "technique" in w and gear.get("technique") != w["technique"]:
+            continue
+        if "line_contains" in w and w["line_contains"].lower() not in (gear.get("line") or "").lower():
+            continue
+        if "lures" in w and lure.lower() not in w["lures"]:
+            continue
+        if "water_temp_max" in w and (temp is None or temp > w["water_temp_max"]):
+            continue
+        if "water_temp_min" in w and (temp is None or temp < w["water_temp_min"]):
+            continue
+        return r["tip"]
+    return None
+
+
+def build_gear_for_lure(lure: str, presentation: str, conditions: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
     """
     Generate robust gear recommendations based on specific lure type.
     Falls back to family-based logic if lure not found in GEAR_SPECS.
     """
     lure_lower = lure.lower()
 
-    # 1. Direct Lookup (The Robust Path)
-    if lure_lower in GEAR_SPECS:
-        spec = GEAR_SPECS[lure_lower]
-        return {
+    # 1. Direct Lookup (The Robust Path) — sourced knowledge base first
+    specs = _kb_gear_specs()
+    if lure_lower in specs:
+        spec = specs[lure_lower]
+        gear = {
             "rod": spec["rod"],
             "reel": spec["reel"],
             "line": spec["line"],
-            "technique": "spinning" if "Spinning" in spec["reel"] or "Spinning" in spec["rod"] else "casting",
+            "technique": "spinning" if "Spinning" in spec["reel"].split("(")[0] or "Spinning" in spec["rod"].split("(")[-1] else "casting",
             "note": spec.get("note", "")
         }
+        tip = line_tip_for_conditions(lure_lower, gear, conditions)
+        if tip:
+            gear["note"] = (gear["note"] + " Today: " + tip).strip()
+        return gear
 
     # 2. Fallback Logic (The "Safety Net" for unknown lures)
     family = get_presentation_family(presentation)
@@ -841,14 +893,16 @@ def enrich_member_plan(plan: Dict[str, Any], weather: Dict[str, Any], phase: str
     if "primary" in plan and "base_lure" in plan["primary"]:
         plan["primary"]["gear"] = build_gear_for_lure(
             plan["primary"]["base_lure"],
-            plan["primary"]["presentation"]
+            plan["primary"]["presentation"],
+            (plan.get("engine") or {}).get("conditions"),
         )
     
     # Add gear to secondary (strategy and pattern_summary come from LLM now)
     if "secondary" in plan and "base_lure" in plan["secondary"]:
         plan["secondary"]["gear"] = build_gear_for_lure(
             plan["secondary"]["base_lure"],
-            plan["secondary"]["presentation"]
+            plan["secondary"]["presentation"],
+            (plan.get("engine") or {}).get("conditions"),
         )
     
     return plan

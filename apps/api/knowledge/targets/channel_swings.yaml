@@ -1,0 +1,21 @@
+# Target: channel swings — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: channel swings
+confidence: consensus
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: strong
+  fall: strong
+depth_ft:
+- 6
+- 25
+fronts:
+  post_front: 2
+notes: Flat inside, steep outside. Cold-front refuge in spring and fall (fish retreat from flats). Late-fall staging
+  when bass return to the main lake.
+sources:
+  bassmaster-channel-swings: https://www.bassmaster.com/blog/fishing-channel-swings
+  mtb-points-channels: https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings
+  bassmaster-migration: https://www.bassmaster.com/tips/finding-bass-migration-routes

@@ -1,0 +1,26 @@
+# Target: flats — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: flats
+confidence: consensus
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: strong
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 10
+light:
+  low_light: 1
+  bright_sun: 0
+fronts:
+  post_front: -2
+notes: "Spawn: shallow flats with direct sun, protected from rough water, backs of creeks/bays. Prespawn: stage\
+  \ on the outside edge, not on the flat. Fall: low-60s water \u2192 8\u201310 ft flats/backs of creeks. Cold fronts\
+  \ push fish off flats into channel swings."
+sources:
+  humminbird-spawn-phases: https://humminbird.johnsonoutdoors.com/us/blog/how-find-bass-during-pre-spawn-spawn-and-post-spawn
+  fieldandstream-prespawn: https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn
+  bassresource-fall-migration: https://bassresource.com/fishing/fall-migration-bass.html
+  mtb-points-channels: https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings

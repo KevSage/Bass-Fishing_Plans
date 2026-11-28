@@ -1,0 +1,41 @@
+# swim jig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: swim jig
+family: horizontal_reaction
+confidence: pro
+water_temp_f:
+  ideal:
+  - 50
+  - 70
+  workable:
+  - 39
+  - 80
+  note: 'Grass flats; caught as cold as 39°F with small jigs. Swindle: 55–58°F after rain.'
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 6
+targets:
+- grass edges
+- laydowns
+- docks
+- flats
+clarity:
+  clear: 0
+  stained: 2
+  muddy: -1
+cover:
+- green grass
+- shallow wood
+notes: '12–18 in visibility ideal. Clear water: tone down, swimming trailer. Green grass beats dead grass.'
+sources:
+  bassmaster-cold-grass-swimjig: https://m.bassmaster.com/blog/cold-water-grass-and-swim-jigs
+  bassresource-swindle: https://bassresource.com/fishing/swim-jigs-swindle.html
+  gameandfish-swim-lessons: https://www.gameandfishmag.com/editorial/swim-lessons-swim-jig-presentations-for-shallow-bass/474388
+  outdoorlife-swim-jig: https://outdoorlife.com/fishing/how-to-fish-a-swim-jig
+  realtree-swim-jigs: https://realtree.com/articles/fishing/how-to-catch-bass-with-swim-jigs

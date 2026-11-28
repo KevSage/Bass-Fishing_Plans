@@ -1,0 +1,41 @@
+# soft jerkbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: soft jerkbait
+family: hovering_finesse
+confidence: pro
+water_temp_f:
+  ideal:
+  - 60
+  - 75
+  workable:
+  - 55
+  - 80
+  note: Postspawn starts ~65–68°F; threadfin shad spawn mid-60s to mid-70s.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 0
+- 6
+targets:
+- flats
+- grass edges
+- docks
+- isolated cover
+clarity:
+  clear: 1
+  stained: 0
+  muddy: -1
+wind:
+  calm: 1
+  breezy: 0
+  windy: -1
+retrieve: Twitch-twitch-pause, let it sink out of sight in calm clear water (Wenners).
+notes: Fluttering glide provokes fry-guarding bass and imitates spawning shad.
+sources:
+  tacklewarehouse-fluke: https://www.tacklewarehouse.com/bass-fishing/fluke-patterns-techniques.html
+  wired2fish-no-fluke: https://wired2fish.com/spring-fishing-tips/why-soft-jerkbaits-are-no-fluke
+  bassresource-postspawn-summer: https://www.bassresource.com/fishing/postspawn-bass-early-summer.html

@@ -1,0 +1,19 @@
+# Target: hard-bottom transitions — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: hard-bottom transitions
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: conditional
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 4
+- 25
+notes: Hard bottom forms where current is strongest; shell beds near old river channels and on bars/humps near current.
+gaps: Spawn on hard bottom not yet sourced.
+sources:
+  mtb-bottom-composition: https://mysterytacklebox.com/blogs/fish-tales/5-types-of-bottom-composition
+  mlf-current: https://majorleaguefishing.com/tips/2003-10-17-go-with-the-flow/
+  infisherman-ledges: https://www.in-fisherman.com/editorial/ledge-fishing-secrets/154345

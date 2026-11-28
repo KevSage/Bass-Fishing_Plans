@@ -1,0 +1,41 @@
+# paddle tail swimbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: paddle tail swimbait
+family: horizontal_reaction
+confidence: contested
+water_temp_f:
+  ideal:
+  - 50
+  - 75
+  workable:
+  - 40
+  - 85
+  note: Year-round baitfish imitator; 'even deadlier' as water cools late fall/winter.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 2
+- 20
+targets:
+- grass edges
+- offshore points
+- channel swings
+- transitions
+clarity:
+  clear: 1
+  stained: 1
+  muddy: 0
+notes: 'Round body (more kick) for stained/warming water; slim body deeper and clear. Tennessee shad clear, pearl stained.
+  Tactical Bassin: paddle tails catch cold-water fish but effectiveness is lake-dependent; bottom-contact and mid-column setups.'
+gaps: 'Improved: Tactical Bassin added; still few numeric temperature thresholds in sources.'
+sources:
+  tacklewarehouse-paddletail: https://www.tacklewarehouse.com/bass-fishing/paddle-tail-swimbait-patterns-techniques.html
+  bassmaster-spring-swimbait: https://www.bassmaster.com/blog/springtime-swimbait-time
+  bassresource-paddletail: https://www.bassresource.com/fishing/paddletail-swimbait-tactics.html
+  kvd-finesse-swimbait: https://kevinvandam.com/finesse-swim-baiting-ideal-for-clear-cool-water/
+  tacticalbassin-choose-swimbait: https://www.tacticalbassin.com/blog/how-to-choose-the-right-swimbait-underwater-swimbait-footage
+  tacticalbassin-spring-rigging: https://www.tacticalbassin.com/blog/rigging-soft-swimbaits-and-paddle-tails-for-spring-bass-fishing

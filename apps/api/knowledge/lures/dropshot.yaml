@@ -1,0 +1,41 @@
+# dropshot — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: dropshot
+family: hovering_finesse
+confidence: consensus
+water_temp_f:
+  ideal:
+  - - 38
+    - 55
+  - - 72
+    - 90
+  workable:
+  - 35
+  - 92
+  note: Cold clear water and deep summer fish; ineffective in deep muddy water.
+seasons:
+  winter: strong
+  prespawn: conditional
+  spawn: conditional
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 10
+- 40
+targets:
+- deep offshore structure
+- depth breaks
+- brush piles
+- offshore points
+- creek channels
+clarity:
+  clear: 2
+  stained: 0
+  muddy: -2
+notes: Steady producer on clear highland reservoirs; Blaylock's favorite summer deep technique. Lighter colors clear/sunny,
+  darker cloudy/stained.
+sources:
+  bassmaster-cold-dropshot: https://www.bassmaster.com/news/cold-water-drop-shotting/
+  gameandfish-prespawn-flexible: https://www.gameandfishmag.com/editorial/be-flexible-for-pre-spawn-bass/357640
+  realtree-summer-blaylock: https://realtree.com/fishing/articles/5-top-lures-for-summertime-bass-fishing
+  wired2fish-temp-chart: https://www.wired2fish.com/bass-fishing/temperature-based-bass-lure-selector-chart

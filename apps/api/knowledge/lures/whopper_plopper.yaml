@@ -1,0 +1,52 @@
+# whopper plopper — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: whopper plopper
+family: topwater_horizontal
+confidence: pro
+water_temp_f:
+  ideal:
+  - 60
+  - 75
+  workable:
+  - 50
+  - 90
+  note: Tackle guide range 60–75°F; topwater generally from 50°F.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 0
+targets:
+- offshore points
+- wind-blown banks
+- grass edges
+- flats
+light:
+  low_light: 2
+  bright_sun: -1
+wind:
+  calm: -1
+  breezy: 2
+  windy: 1
+notes: 'Choppy-water bait — loud commotion when subtle baits can''t be found. Switch to a walking bait when glassy. Tactical
+  Bassin: early/late in warm-not-hot water, strong in low-light shad-spawn windows; worked in high muddy water when fish were
+  hard to find; early-spring bite keys on fresh grass, shallow baitfish and warm afternoons more than water temp; biggest
+  fish often sit below surface activity. Colors: bone, phantom shad.'
+gaps: Resolved with Tactical Bassin sources.
+sources:
+  tacklewarehouse-plopper: https://www.tacklewarehouse.com/bass-fishing/gear-guides/topwater-plopper-gear-guide-for-bass-fishing.html
+  tacklewarehouse-plopper-breakdown: https://www.tacklewarehouse.com/bass-fishing/best-of/topwater-plopper-breakdown-for-bass-fishing.html
+  wired2fish-fall-topwater: https://www.wired2fish.com/bass-fishing/why-you-need-to-fish-topwater-in-the-fall
+  bassmaster-rojas-topwater: https://www.bassmaster.com/tips/dean-rojas-topwater-temperature
+  tacticalbassin-early-summer-topwater: https://www.tacticalbassin.com/blog/early-summer-topwater-tips-for-bigger-bass
+  tacticalbassin-plopper-oklahoma: https://www.tacticalbassin.com/blog/whopper-plopper-fishing-in-oklahoma
+  tacticalbassin-early-spring-topwater: https://www.tacticalbassin.com/blog/best-tricks-to-catch-early-spring-topwater-fish
+  tacticalbassin-summer-morning-plopper: https://www.tacticalbassin.com/blog/summer-fishing-tricks-early-morning-bite-whopper-plopper-and-crankbait
+clarity:
+  clear: 0
+  stained: 1
+  muddy: 1

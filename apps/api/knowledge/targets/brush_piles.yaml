@@ -1,0 +1,19 @@
+# Target: brush piles — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: brush piles
+confidence: consensus
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: conditional
+depth_ft:
+- 6
+- 30
+notes: 'Spring: manmade brush around docks, points and creek channels is the first wood bass reach. Summer: deep
+  brush. Winter: bass suspend over offshore brush (Damiki).'
+sources:
+  mtb-cover-seasons: https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons
+  bassresource-wood: https://bassresource.com/fishing/wood_bass_fishing.html
+  gameandfish-spring-docks: https://www.gameandfishmag.com/editorial/spring-bass-patterns-docks-boathouse-more/360773

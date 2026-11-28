@@ -1,0 +1,26 @@
+# Target: wind-blown banks — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: wind-blown banks
+confidence: consensus
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 10
+requires:
+  wind_mph_min: 8
+wind:
+  calm: -2
+  breezy: 2
+  windy: 1
+notes: "Wind pushes plankton \u2192 baitfish \u2192 bass. Prespawn warming: wind-blown banks get mixed, warmer water\
+  \ (Hackney, 10\u201315 mph). Too much wind hinders; avoid clay banks churned to 'chocolate milk'. Spawning needs\
+  \ protection from rough water."
+sources:
+  gameandfish-wind: https://www.gameandfishmag.com/editorial/breezy-bass-fishing-tips-for-windy-day-success/192716
+  bassresource-roumbanis-wind: https://www.bassresource.com/fishing/fishing-wind-roumbanis.html
+  mtb-wind: https://mysterytacklebox.com/blogs/fish-tales/bass-fishing-wind

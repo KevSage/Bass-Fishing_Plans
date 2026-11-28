@@ -105,10 +105,11 @@ def validate_colors_for_lure(base_lure: str, colors: list[str], soft_plastic: st
                 f"(silver/gold/bronze/firetiger are hardbait-only)."
             )
 
-    # black/blue not allowed for jerkbaits/hardbaits in V1 (+ soft jerkbait)
+    # black/blue: allowed on crankbaits (dark solid colors show best in dirty water — KVD/Wired2Fish,
+    # founder-approved Nov 28 2026); still not used on jerkbaits or soft jerkbaits.
     if "black/blue" in colors:
-        if base_lure in HARDBAIT_LURES or base_lure in {"soft jerkbait"}:
-            errs.append("black/blue is not allowed for jerkbaits/hardbaits in V1.")
+        if base_lure in {"jerkbait", "soft jerkbait"}:
+            errs.append("black/blue is not allowed for jerkbaits or soft jerkbaits.")
 
     # spinnerbait: color refers to skirt, so metallic labels are not valid "colors" here
     if base_lure == "spinnerbait":

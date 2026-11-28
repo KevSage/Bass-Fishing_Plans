@@ -1,0 +1,39 @@
+# wacky rig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: wacky rig
+family: hovering_finesse
+confidence: pro
+water_temp_f:
+  ideal:
+  - 62
+  - 80
+  workable:
+  - 55
+  - 88
+  note: Once fish are shallow; T-rig the stick worm in colder prespawn water.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: strong
+  postspawn: strong
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 0
+- 8
+targets:
+- docks
+- shaded banks
+- laydowns
+- isolated cover
+light:
+  low_light: 0
+  bright_sun: 1
+cover:
+- docks
+- shade
+notes: Best finesse bait for skipping into shade postspawn; Meyer skips docks when the sun is high. Exposed hook
+  = avoid heavy cover.
+sources:
+  fieldandstream-postspawn: https://fieldandstream.com/fishing/post-spawn-bass-fishing-tips
+  mlf-meyer-postspawn: https://majorleaguefishing.com/angler-columns/cody-meyer-why-i-rely-on-a-topwater-and-wacky-rig-in-early-postspawn/
+  wired2fish-stick-worms-spring: https://www.wired2fish.com/spring-fishing-tips/fishing-stick-worms-for-bass-in-the-spring

@@ -1,0 +1,54 @@
+# shaky head — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: shaky head
+family: bottom_hopping
+confidence: pro
+water_temp_f:
+  ideal:
+  - 55
+  - 85
+  workable:
+  - 45
+  - 90
+  note: Same presentation as a Texas rig (worm on the bottom) with the weight fixed to the hook — inherits the Texas rig window.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 2
+- 25
+targets:
+- depth breaks
+- riprap
+- docks
+- offshore points
+- transitions
+clarity:
+  clear: 2
+  stained: 1
+  muddy: -1
+light:
+  low_light: 0
+  bright_sun: 1
+fronts:
+  post_front: 2
+notes: 'Texas-rig family: same seasonal pattern, but a finesse version on spinning gear — better than a T-rig in clear water,
+  after fronts and for pressured fish; worse in heavy cover (exposed or Texposed hook). Post-front go-to with a small finesse
+  worm; lighter head on bluebird days. Finesse that doesn''t overpower clear-water fish. Pros reach for it when fish are less
+  active, and in clearer lakes (a flipping jig is better in stained water/heavy cover).'
+gaps: 'Resolved: season/temperature inherited from the Texas rig (founder expertise: same presentation, weight on the hook);
+  finesse modifiers from shaky-head sources.'
+sources:
+  infisherman-cold-front: https://www.in-fisherman.com/editorial/how-to-catch-cold-front-bass/155678
+  outdoorlife-clear-water: https://www.outdoorlife.com/articles/fishing/2007/09/clear-water-bass/
+  wired2fish-football-shaky: https://www.wired2fish.com/summer-fishing/football-and-shaky-head-jig-strategies-for-summer-bass
+  wired2fish-best-times: https://www.wired2fish.com/bass-fishing/best-times-to-catch-bass
+  texas-rig:fieldandstream-texas-rig: https://www.fieldandstream.com/fishing/texas-rig-fishing-bass
+  texas-rig:mtb-carolina-vs-texas: https://mysterytacklebox.com/blogs/fish-tales/when-to-throw-a-carolina-rig-vs-texas-rig
+  texas-rig:bassresource-winter-texas: https://bassresource.com/bass-fishing-videos/winter-texas-rig-tips.html
+  texas-rig:wired2fish-texas-winter: https://www.wired2fish.com/winter-fishing/a-texas-trio-for-winter-bass-fishing
+  founder: 'Kevin Sage (Clarity founder), Nov 28, 2026: shaky head = Texas rig with the weight attached to the hook'
+inherits_from: texas rig

@@ -1,0 +1,64 @@
+# Condition-based line adjustments, appended to the gear note as "Today: ...".
+# First matching rule wins, so specific (lure/temperature) rules come before general clarity rules.
+rule: line_by_conditions
+confidence: consensus
+rules:
+- id: cold_jerk_crank
+  when:
+    water_temp_max: 50
+    lures:
+    - jerkbait
+    - flat-sided crankbait
+    - mid crankbait
+    - deep crankbait
+  tip: 'Cold water: go as light as you can (8-10lb) for depth and action.'
+  sources:
+  - wired2fish-jerkbait-gear
+  - wired2fish-winter-staples
+- id: jerkbait_mono_warming
+  when:
+    water_temp_min: 48
+    lures:
+    - jerkbait
+  tip: Above the high 40s, monofilament floats and gives a livelier action.
+  sources:
+  - wired2fish-jerkbait-gear
+- id: muddy_heavy_cover
+  when:
+    clarity: muddy
+    technique: casting
+    lures:
+    - casting jig
+    - texas rig
+    - swim jig
+    - chatterbait
+    - spinnerbait
+  tip: 'Muddy water: line visibility matters less — step up in line size or use braid around cover.'
+  sources:
+  - wired2fish-choose-line
+  - gameandfish-line-crash-course
+- id: clear_finesse
+  when:
+    clarity: clear
+    technique: spinning
+  tip: 'Clear water: use a 6-8lb fluorocarbon leader.'
+  sources:
+  - fishusa-dropshot
+  - strikeking-line
+- id: clear_casting_fluoro
+  when:
+    clarity: clear
+    technique: casting
+    line_contains: Fluorocarbon
+  tip: 'Clear water: drop one line size (e.g. 12 to 10lb fluorocarbon).'
+  sources:
+  - wired2fish-choose-line
+  - bassmaster-line-workshop
+sources:
+  fishusa-dropshot: https://www.fishusa.com/learn/best-dropshot-setup-for-bass-fishing/
+  strikeking-line: https://www.strikeking.com/en/learn/fishing-line-breakdown
+  wired2fish-choose-line: https://www.wired2fish.com/bass-fishing/how-to-choose-bass-fishing-line
+  bassmaster-line-workshop: https://www.bassmaster.com/virtual-workshop/news/lesson-8-understanding-the-different-types-of-fishing-line
+  gameandfish-line-crash-course: https://www.gameandfishmag.com/editorial/bass-crash-course-mono-vs-braid-vs-fluoro/459698
+  wired2fish-jerkbait-gear: https://www.wired2fish.com/jerkbait-tips/improve-jerkbait-fishing-with-right-rod-reel-line
+  wired2fish-winter-staples: https://www.wired2fish.com/winter-fishing/winter-bass-fishing-staples-of-the-pros
