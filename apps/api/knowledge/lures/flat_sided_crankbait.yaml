@@ -1,0 +1,37 @@
+# flat-sided crankbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: flat-sided crankbait
+family: horizontal_reaction
+confidence: pro
+water_temp_f:
+  ideal:
+  - 45
+  - 56
+  workable:
+  - 40
+  - 60
+  avoid_above: 62
+  note: Tight wiggle for lethargic cold bass; switch to round bodies as water warms.
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: avoid
+  postspawn: avoid
+  summer: avoid
+  fall: conditional
+depth_ft:
+- 2
+- 10
+targets:
+- riprap
+- depth breaks
+- transitions
+- laydowns
+clarity:
+  clear: -1
+  stained: 2
+  muddy: 1
+notes: Contested in very clear water (one pro switches to a jerkbait above ~1 ft visibility).
+sources:
+  wired2fish-ott-flatside: https://www.wired2fish.com/spring-fishing-tips/otts-7-flat-sided-crankbait-tips-for-prespawn-bass
+  bassresource-flatside-cold: https://bassresource.com/fishing/Flat-Sided-Crankbaits-Cold-Water-Bass.html
+  wired2fish-flatside-spring: https://wired2fish.com/spring-fishing-tips/how-flat-sided-crankbaits-excel-for-springtime-bass

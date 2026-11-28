@@ -1,0 +1,49 @@
+# spinnerbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: spinnerbait
+family: horizontal_reaction
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 55
+  - 75
+  workable:
+  - 45
+  - 85
+  note: Bite turns on in the 50s; winter only slow-rolled (double Colorado) in dirty water.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 10
+targets:
+- grass edges
+- wind-blown banks
+- laydowns
+- docks
+- riprap
+clarity:
+  clear: -1
+  stained: 2
+  muddy: 2
+light:
+  low_light: 1
+  bright_sun: -1
+wind:
+  calm: -1
+  breezy: 1
+  windy: 2
+fronts:
+  pre_front: 1
+notes: Wind breaking the surface makes it viable even in clear water on sunny days. Colorado blades for vibration
+  in muddy water; painted blades when cloudy.
+sources:
+  monsterbass-when: https://monsterbass.com/blogs/fishing-tips/when-to-fish-a-spinnerbait
+  outdoorlife-spinnerbait: https://www.outdoorlife.com/fishing/how-to-fish-a-spinnerbait/
+  gameandfish-stained: https://www.gameandfishmag.com/editorial/how-to-spinnerbaits-for-bass-in-stained-water/335401
+  bassmaster-butcher-fall: https://www.bassmaster.com/tips/terry-butchers-fall-spinnerbait-tactics
+  spro-windy: https://www.spro.com/blogs/spro-and-gamakatsu-add-to-stable-of-bass-elite-series-pros/best-spinnerbait-fishing-tips-for-bass-in-windy-conditions

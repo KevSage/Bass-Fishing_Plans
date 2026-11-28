@@ -1,0 +1,43 @@
+# popper — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: popper
+family: topwater_precision
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 60
+  - 80
+  workable:
+  - 50
+  - 90
+  note: Bass hit topwater above 50°F; poppers 'come into their own' near 60.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 0
+- 0
+targets:
+- shaded banks
+- docks
+- flats
+- isolated cover
+clarity:
+  clear: 1
+  stained: 1
+  muddy: 0
+wind:
+  calm: 1
+  breezy: 1
+  windy: -1
+retrieve: Light touch when calm; harder pops in chop.
+notes: Postspawn bass gorge on spawning bream — 'very hard to beat a small popper' in the postspawn funk. Small
+  in clear, larger in dirty water.
+sources:
+  basspro-spring-topwater: https://1source.basspro.com/news-tips/bass/5357/topwater-tactics-spring-bass
+  bassresource-postspawn-topwater: https://bassresource.com/fishing/post-spawn-topwater.html
+  gameandfish-june-topwater: https://www.gameandfishmag.com/editorial/topwater-june-largemouths/192538
+  bassmaster-june-topwater: https://bassmaster.com/news/june-is-topwater-time

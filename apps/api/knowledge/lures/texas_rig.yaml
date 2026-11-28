@@ -1,0 +1,44 @@
+# texas rig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: texas rig
+family: bottom_dragging
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 55
+  - 85
+  workable:
+  - 45
+  - 90
+  note: Shallow cover <10 ft, prespawn through fall; slow in winter.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: strong
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 1
+- 15
+targets:
+- laydowns
+- docks
+- isolated cover
+- grass edges
+- brush piles
+light:
+  low_light: 0
+  bright_sun: 1
+fronts:
+  post_front: 1
+cover:
+- wood
+- grass
+- docks
+notes: 'Cold fronts/pressure: finesse T-rig slowly around shallow cover. Spawn: blind-cast beds (Welcher).'
+gaps: No source on high-pressure systems specifically.
+sources:
+  fieldandstream-texas-rig: https://www.fieldandstream.com/fishing/texas-rig-fishing-bass
+  mtb-carolina-vs-texas: https://mysterytacklebox.com/blogs/fish-tales/when-to-throw-a-carolina-rig-vs-texas-rig
+  bassresource-winter-texas: https://bassresource.com/bass-fishing-videos/winter-texas-rig-tips.html
+  wired2fish-texas-winter: https://www.wired2fish.com/winter-fishing/a-texas-trio-for-winter-bass-fishing

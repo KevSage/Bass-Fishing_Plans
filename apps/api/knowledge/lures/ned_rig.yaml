@@ -1,0 +1,42 @@
+# ned rig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: ned rig
+family: bottom_hopping
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 40
+  - 60
+  workable:
+  - 36
+  - 85
+  note: At its best winter/very early spring in cold clear water.
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 2
+- 25
+targets:
+- depth breaks
+- riprap
+- hard-bottom transitions
+- offshore points
+- docks
+clarity:
+  clear: 2
+  stained: 1
+  muddy: -2
+fronts:
+  post_front: 2
+retrieve: Drag and deadstick; 1/10 oz head in clear water.
+notes: 'Staple for cold weather, clear water, pressured fish. Post-front: once skies clear and pressure rises, bass
+  go deeper and tighter to cover.'
+sources:
+  tacklewarehouse-ned: https://www.tacklewarehouse.com/bass-fishing/gear-guides/ned-rig-patterns-techniques-for-bass-fishing.html
+  fieldandstream-ned: https://fieldandstream.com/gear/ned-rig-fishing-for-bass
+  wired2fish-ned-cold-fronts: https://www.wired2fish.com/fishing-videos/ned-rig-and-finesse-fishing-mastery-after-cold-fronts
+  bassresource-spring-cold-front: https://dev.bassresource.com/fishing/spring-cold-front.html

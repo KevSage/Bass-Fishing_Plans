@@ -1,51 +1,51 @@
-lure: chatterbait            # a.k.a. bladed jig / bladed swim jig
+# chatterbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: chatterbait
 family: horizontal_reaction
-
+confidence: pro
 water_temp_f:
-  ideal: [56, 74]            # spring AND fall window
+  ideal:
+  - 56
+  - 74
+  workable:
+  - 50
+  - 85
   avoid_below: 50
-  confidence: pro
-  sources: [tacklewarehouse-bladed-jig, gameandfish-chatterbait]
-  note: "Slow down in the 50s; speed up as water warms (Suggs, Montgomery)."
-
-clarity:
-  muddy: +2
-  stained: +2
-  clear: 0                   # contested: some pros throw it in clear water with natural colors
-  confidence: contested
-  sources: [outdoorlife-chatterbait, coastalangler-chatterbait]
-
-light:
-  low_light: +1              # "more productive in lower light or dirtier water"
-  bright_sun: -1
-  confidence: pro
-  sources: [gameandfish-chatterbait]
-
+  note: Best 56–74°F in spring AND fall; slow down in the 50s.
 seasons:
-  prespawn: strong           # "killer pre-spawn and immediate post-spawn option"
+  winter: avoid
+  prespawn: strong
+  spawn: conditional
   postspawn: strong
+  summer: conditional
   fall: strong
-  summer: conditional        # works around grass/low light; not a hot-clear-calm default
-  winter: avoid              # below the 50°F floor
-  confidence: consensus
-  sources: [outdoorlife-chatterbait, bassmaster-prespawn-chatter, hookedin-chatterbait]
-
-targets: [grass edges, wind-blown banks, docks, riprap, laydowns]
-sources_cover:
-  - wired2fish-shallow-grass
-  - hookedin-chatterbait
-
-colors:
-  clear: [green pumpkin, natural shad]
-  stained: [white, chartreuse/white]
-  muddy: [chartreuse, black/blue]
-  sources: [outdoorlife-chatterbait, coastalangler-chatterbait]
-
+depth_ft:
+- 1
+- 8
+targets:
+- grass edges
+- wind-blown banks
+- docks
+- riprap
+- laydowns
+clarity:
+  clear: 0
+  stained: 2
+  muddy: 2
+light:
+  low_light: 1
+  bright_sun: -1
+wind:
+  calm: 0
+  breezy: 1
+  windy: 1
+cover:
+- grass
+notes: '''Killer'' prespawn and immediate postspawn. Clear-water use contested (natural colors). Summer: grass/low
+  light, not a hot-clear-calm default.'
 sources:
   tacklewarehouse-bladed-jig: https://www.tacklewarehouse.com/bass-fishing/gear-guides/bladed-jig-patterns-techniques-for-bass-fishing.html
   gameandfish-chatterbait: https://www.gameandfishmag.com/editorial/blade-baits-bass-fall-fishing/466106
   outdoorlife-chatterbait: https://www.outdoorlife.com/fishing/how-to-fish-a-chatterbait/
   coastalangler-chatterbait: https://issuu.com/coastalanglermagazine/docs/ftm_cfc5ef7c57c36e/s/19489540
   bassmaster-prespawn-chatter: https://www.bassmaster.com/how/little-prespawn-chatter
-  hookedin-chatterbait: https://hookedinfishing.com/chatterbaits/
   wired2fish-shallow-grass: https://www.wired2fish.com/chatterbait-tips/proven-bladed-jig-bass-fishing-tips-around-shallow-grass

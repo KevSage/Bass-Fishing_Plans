@@ -1,0 +1,44 @@
+# shaky head — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: shaky head
+family: bottom_hopping
+confidence: pro
+water_temp_f:
+  ideal:
+  - 50
+  - 80
+  workable:
+  - 40
+  - 90
+  note: No sourced temperature window — clarity/pressure driven.
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 2
+- 25
+targets:
+- depth breaks
+- riprap
+- docks
+- offshore points
+- transitions
+clarity:
+  clear: 2
+  stained: 1
+  muddy: -1
+light:
+  low_light: 0
+  bright_sun: 1
+fronts:
+  post_front: 2
+notes: Post-front go-to with a small finesse worm; lighter head on bluebird days. Finesse that doesn't overpower
+  clear-water fish.
+gaps: No temperature data found.
+sources:
+  infisherman-cold-front: https://www.in-fisherman.com/editorial/how-to-catch-cold-front-bass/155678
+  outdoorlife-clear-water: https://www.outdoorlife.com/articles/fishing/2007/09/clear-water-bass/
+  wired2fish-football-shaky: https://www.wired2fish.com/summer-fishing/football-and-shaky-head-jig-strategies-for-summer-bass

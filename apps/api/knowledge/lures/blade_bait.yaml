@@ -1,0 +1,38 @@
+# blade bait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: blade bait
+family: vertical_reaction
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 38
+  - 50
+  workable:
+  - 33
+  - 55
+  note: Lethargic bass below 50°F; vertical hops over deep fish.
+seasons:
+  winter: strong
+  prespawn: conditional
+  spawn: avoid
+  postspawn: avoid
+  summer: avoid
+  fall: conditional
+depth_ft:
+- 12
+- 35
+targets:
+- deep offshore structure
+- depth breaks
+- creek channels
+- channel swings
+clarity:
+  clear: 1
+  stained: 1
+  muddy: -1
+notes: Bass suspend around bait off 45° banks and bluffs; count down to the fish, short hops. Fall = late fall once
+  below ~55°F.
+sources:
+  wired2fish-blade-basics: https://www.wired2fish.com/winter-fishing/blade-bait-basics
+  gameandfish-winter-blade: https://www.gameandfishmag.com/editorial/winter-bass-with-blade-baits/489374
+  outdoorlife-blade-spoons: https://outdoorlife.com/use-steel-and-heavy-lead-to-catch-early-season-largemouths
+  bassresource-blade-winter: https://bassresource.com/fishing/blade-baits-winter.html

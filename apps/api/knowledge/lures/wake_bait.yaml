@@ -1,0 +1,33 @@
+# wake bait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: wake bait
+family: topwater_horizontal
+confidence: contested
+water_temp_f:
+  ideal:
+  - 55
+  - 75
+  workable:
+  - 50
+  - 85
+  note: General topwater floor (~50°F, Rojas).
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 0
+- 2
+targets:
+- flats
+- grass edges
+- offshore points
+- laydowns
+light:
+  low_light: 1
+  bright_sun: -1
+gaps: NEEDS RESEARCH — no lure-specific sources yet; neutral weights until sourced.
+sources:
+  bassmaster-rojas-topwater: https://www.bassmaster.com/tips/dean-rojas-topwater-temperature

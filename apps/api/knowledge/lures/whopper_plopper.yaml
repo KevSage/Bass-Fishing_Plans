@@ -1,0 +1,41 @@
+# whopper plopper — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: whopper plopper
+family: topwater_horizontal
+confidence: contested
+water_temp_f:
+  ideal:
+  - 60
+  - 75
+  workable:
+  - 50
+  - 90
+  note: Tackle guide range 60–75°F; topwater generally from 50°F.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 0
+targets:
+- offshore points
+- wind-blown banks
+- grass edges
+- flats
+light:
+  low_light: 1
+  bright_sun: 0
+wind:
+  calm: -1
+  breezy: 2
+  windy: 1
+notes: Choppy-water bait — loud commotion when subtle baits can't be found. Switch to a walking bait when glassy.
+gaps: Much of the support is forum-based.
+sources:
+  tacklewarehouse-plopper: https://www.tacklewarehouse.com/bass-fishing/gear-guides/topwater-plopper-gear-guide-for-bass-fishing.html
+  tacklewarehouse-plopper-breakdown: https://www.tacklewarehouse.com/bass-fishing/best-of/topwater-plopper-breakdown-for-bass-fishing.html
+  wired2fish-fall-topwater: https://www.wired2fish.com/bass-fishing/why-you-need-to-fish-topwater-in-the-fall
+  bassmaster-rojas-topwater: https://www.bassmaster.com/tips/dean-rojas-topwater-temperature

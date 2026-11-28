@@ -1,0 +1,44 @@
+# deep crankbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: deep crankbait
+family: horizontal_reaction
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 65
+  - 85
+  workable:
+  - 60
+  - 88
+  avoid_below: 52
+  note: Bass move offshore when shallows overheat; not a cold-water first choice.
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: avoid
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 12
+- 25
+targets:
+- deep offshore structure
+- depth breaks
+- creek channels
+- offshore points
+- brush piles
+clarity:
+  clear: 1
+  stained: 1
+  muddy: -1
+light:
+  low_light: 0
+  bright_sun: 1
+notes: KVD's summer go-to; often the only reaction bait that reaches 20 ft. Postspawn = once fish group offshore.
+  Fall = creek ledges under shad.
+sources:
+  bassresource-summer-crank: https://www.bassresource.com/fishing/crankbait-summer-bass.html
+  wired2fish-deep-cranking: https://www.wired2fish.com/summer-fishing/deep-cranking-for-late-summer-bass
+  wired2fish-creek-ledges: https://www.wired2fish.com/fall-fishing/6-reasons-to-crank-creek-ledges-this-fall
+  gameandfish-deep-summer: https://www.gameandfishmag.com/editorial/deep-crankbaits-for-summer-bass/463093
+  outdoorlife-deep-diving: https://www.outdoorlife.com/fishing/how-to-fish-deep-diving-crankbait/

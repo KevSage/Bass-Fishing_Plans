@@ -1,0 +1,45 @@
+# shallow crankbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: shallow crankbait
+family: horizontal_reaction
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 55
+  - 80
+  workable:
+  - 45
+  - 85
+  note: Squarebill. Below mid-50s only in stained/muddy water.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 6
+targets:
+- laydowns
+- riprap
+- docks
+- isolated cover
+- brush piles
+clarity:
+  clear: -1
+  stained: 2
+  muddy: 1
+wind:
+  calm: 0
+  breezy: 1
+  windy: 1
+cover:
+- hard cover deflection
+notes: Best in 6–18 in visibility; deflect off wood, rock and docks.
+sources:
+  wired2fish-squarebills: https://www.wired2fish.com/news/where-and-when-to-throw-squarebills
+  fieldandstream-winter-crank: https://www.fieldandstream.com/fishing/winter-bass-crankbait
+  bassresource-squarebill-spring: https://bassresource.com/fishing/square-bill-spring-tips.html
+  wired2fish-summer-squarebill: https://www.wired2fish.com/summer-fishing/why-to-fish-a-square-bill-in-the-summer
+  wired2fish-defoe-squarebill: https://wired2fish.com/fishing-videos/squarebill-crankbait-year-round-success-ott-defoe

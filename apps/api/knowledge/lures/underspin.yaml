@@ -1,0 +1,37 @@
+# underspin — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: underspin
+family: horizontal_reaction
+confidence: pro
+water_temp_f:
+  ideal:
+  - 38
+  - 55
+  workable:
+  - 35
+  - 65
+  note: Winter suspended fish over shad, esp. <45°F.
+seasons:
+  winter: strong
+  prespawn: conditional
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 10
+- 25
+targets:
+- deep offshore structure
+- creek channels
+- standing timber
+- channel swings
+clarity:
+  clear: 2
+  stained: -1
+  muddy: -2
+notes: Sight-oriented, little vibration — most effective in clear water. Keep it above the fish. Summer only for
+  schooling.
+sources:
+  wired2fish-underspins: https://www.wired2fish.com/winter-fishing/how-to-fool-suspended-bass-with-underspins
+  basspro-underspin: https://1source.basspro.com/news-tips/bass/5680/understanding-underspin
+  tacklewarehouse-underspin: https://www.tacklewarehouse.com/bass-fishing/gear-guides/underspin-techniques-for-bass-fishing.html
