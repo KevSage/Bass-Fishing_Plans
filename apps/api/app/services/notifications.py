@@ -220,7 +220,13 @@ class NotificationService:
         """Get APNs private key from file or environment."""
         if APNS_KEY_CONTENT:
             # Env vars often store the .p8's line breaks as literal "\n"
-            return APNS_KEY_CONTENT.replace("\\n", "\n").strip()
+            key = APNS_KEY_CONTENT.replace("\\n", "\n").strip()
+            # Accept the bare base64 body (BEGIN/END lines omitted when pasting)
+            if "BEGIN" not in key:
+                body = "".join(key.split())
+                lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+                key = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(lines) + "\n-----END PRIVATE KEY-----"
+            return key
 
         if APNS_KEY_PATH and os.path.exists(APNS_KEY_PATH):
             with open(APNS_KEY_PATH, "r") as f:
