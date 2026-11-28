@@ -7,10 +7,11 @@ if that lookup failed, silently saved *today's* weather on a months-old catch.
 Nothing recorded which happened, so stored catch weather could not be trusted.
 
 Now every catch says where its weather came from (`weather_source`):
-  'live'      fetched on the water when the catch was logged (< 1 h old)
-  'history'   app fetched OpenWeather history for the catch time
-  'backfill'  the server fetched OpenWeather history for the catch time
-  NULL        legacy row: unknown, may be wrong; the backfill replaces it
+  'backfill'  the server fetched OpenWeather history for the catch's own time
+              (done for every new catch, and by the admin backfill)
+  'manual'    the angler typed/edited the conditions; never overwritten
+  'live' / 'history'  reserved for app-fetched values (accepted, trusted)
+  NULL        legacy row or not yet filled: unknown, may be wrong
 
 Water temperature is only stored when a USGS gauge measured it near the
 catch (`water_temp_source='usgs:<site id>'`); it is never estimated here.
@@ -34,7 +35,8 @@ from app.services.usgs_water import _haversine_km, MAX_DISTANCE_KM
 OW_TIMEMACHINE_URL = "https://api.openweathermap.org/data/3.0/onecall/timemachine"
 # Historical queries are served from the nwis host (the waterservices host 301s there).
 NWIS_HISTORY_URL = "https://nwis.waterservices.usgs.gov/nwis/iv/"
-TRUSTED_SOURCES = {"live", "history", "backfill"}
+TRUSTED_SOURCES = {"live", "history", "backfill", "manual"}
+APP_SOURCES = ("live", "history", "manual")   # values a client may claim
 WATER_MAX_GAP_H = 1.5        # use a gauge reading only if within 1.5 h of the catch
 TIMEOUT_S = 10.0
 
@@ -257,7 +259,7 @@ def provenance_for_update(existing, req) -> Dict:
       temp so the background fill replaces them.
     """
     src = getattr(req, "weather_source", None)
-    if src in ("live", "history"):
+    if src in APP_SOURCES:
         return {"weather_source": src}
     if retimed_or_moved(existing, req.date, req.time, req.lat, req.lng):
         return {"weather_source": None, "water_temp": None, "water_temp_source": None}

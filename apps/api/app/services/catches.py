@@ -374,7 +374,7 @@ class CatchStore:
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
-                        weather_source if weather_source in ("live", "history") else None,
+                        weather_source if weather_source in ("live", "history", "manual") else None,
                     ),
                 )
                 conn.commit()
@@ -395,7 +395,7 @@ class CatchStore:
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
-                        weather_source if weather_source in ("live", "history") else None,
+                        weather_source if weather_source in ("live", "history", "manual") else None,
                     ),
                 )
                 conn.commit()

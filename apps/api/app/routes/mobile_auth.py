@@ -1419,7 +1419,7 @@ class MobileCreateCatchRequest(BaseModel):
     wind_direction: Optional[str] = None
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
-    weather_source: Optional[str] = None  # 'live' | 'history' (app); else server fills
+    weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
 
 
 @router.post("/create-catch")
