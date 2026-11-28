@@ -11,7 +11,6 @@ import type { LakeEntry } from "@/lib/lakes-cache";
 
 // --- CONFIG ---
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
-const ADMIN_PASSWORD = "bass2025";
 const PROXIMITY_ALERT_MILES = 50; // Increased to catch large lakes
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
@@ -629,13 +628,23 @@ export function Admin() {
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === ADMIN_PASSWORD) {
-      setAuthed(true);
-      setLoginError("");
-    } else {
-      setLoginError("Invalid password");
+    setLoginError("");
+    // The server is the only judge of the admin password
+    try {
+      const res = await fetch(`${API_BASE}/admin/subscribers`, {
+        headers: { "X-Admin-Password": password },
+      });
+      if (res.ok) {
+        setAuthed(true);
+      } else if (res.status === 401) {
+        setLoginError("Invalid password");
+      } else {
+        setLoginError(`Admin unavailable (HTTP ${res.status})`);
+      }
+    } catch {
+      setLoginError("Could not reach the server");
     }
   };
 
@@ -780,7 +789,7 @@ export function Admin() {
       )}
       {activeTab === "lakes" && (
         <div style={{ position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 110px)", left: 0, right: 0, bottom: 0 }}>
-          <AdminWorkstation onLogout={() => setAuthed(false)} />
+          <AdminWorkstation password={password} onLogout={() => setAuthed(false)} />
         </div>
       )}
       <StyleBlock />
@@ -793,7 +802,7 @@ export function Admin() {
 // ==========================================
 type Mode = "SEARCH" | "VERIFY" | "DRAW" | "METADATA";
 
-function AdminWorkstation({ onLogout }: { onLogout: () => void }) {
+function AdminWorkstation({ password, onLogout }: { password: string; onLogout: () => void }) {
   // --- STATE ---
   const [mode, setMode] = useState<Mode>("SEARCH");
 
@@ -1118,7 +1127,7 @@ function AdminWorkstation({ onLogout }: { onLogout: () => void }) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-Admin-Password": ADMIN_PASSWORD,
+          "X-Admin-Password": password,
         },
         body: JSON.stringify({ lakes: finalArray }),
       });
