@@ -294,6 +294,14 @@ function calculateWeightDistribution(entries: CatchEntry[]): WeightBucket[] {
   return buckets;
 }
 
+function normalizeSpecies(raw?: string | null): string {
+  const s = (raw || "largemouth").toLowerCase().replace(/\s*bass$/, "").trim();
+  if (s === "spot" || s === "spotted") return "spotted";
+  if (s === "smallie" || s === "smallmouth") return "smallmouth";
+  if (s === "largemouth" || s === "") return "largemouth";
+  return s;
+}
+
 function calculateStats(entries: CatchEntry[]): StatCalculation {
   if (!entries.length) {
     return {
@@ -341,20 +349,21 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
     lakeMap[lName].lures[e.lure] = (lakeMap[lName].lures[e.lure] || 0) + 1;
 
     // Days
+    const w = Number(e.weight) || 0;
     const date = e.caughtAt.split("T")[0];
     if (!dayMap[date]) dayMap[date] = { weight: 0, count: 0, lures: new Set() };
-    dayMap[date].weight += e.weight || 0;
+    dayMap[date].weight += w;
     dayMap[date].count++;
     dayMap[date].lures.add(e.lure);
 
     // PBs
-    const species = (e.species || "largemouth").toLowerCase();
+    // Best single fish per species. Species arrive in mixed forms
+    // ("largemouth", "Largemouth Bass", "Spotted Bass", "spot"), so
+    // normalize before matching or those catches never count.
+    const species = normalizeSpecies(e.species);
     if (species in pbMap) {
       const current = pbMap[species];
-      if (
-        !current ||
-        (e.weight && (!current.weight || e.weight > current.weight))
-      ) {
+      if (!current || (w > 0 && w > (Number(current.weight) || 0))) {
         pbMap[species] = e;
       }
     }
@@ -392,7 +401,9 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
       date: bestDateKey,
       ...dayMap[bestDateKey],
       lures: Array.from(dayMap[bestDateKey].lures),
-      displayDate: new Date(bestDateKey).toLocaleDateString("en-US", {
+      // Parse as local noon: new Date("YYYY-MM-DD") is UTC midnight,
+      // which shows the previous day in US time zones.
+      displayDate: new Date(`${bestDateKey}T12:00:00`).toLocaleDateString("en-US", {
         weekday: "long",
         month: "long",
         day: "numeric",
@@ -402,7 +413,7 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
   }
 
   // Calculate total weight
-  const totalWeight = entries.reduce((sum, e) => sum + (e.weight || 0), 0);
+  const totalWeight = entries.reduce((sum, e) => sum + (Number(e.weight) || 0), 0);
 
   // Get unique lures and techniques for filters
   const uniqueLures = Object.keys(lureMap).sort();
@@ -627,6 +638,51 @@ const FullPBCard = ({
     </div>
   );
 };
+
+const BestDayPBCard = ({
+  day,
+  onClick,
+}: {
+  day: NonNullable<StatCalculation["bestDay"]>;
+  onClick: () => void;
+}) => (
+  <div className="pb-card-day" onClick={onClick}>
+    <div className="pb-header">
+      <span className="pb-badge">Best Day</span>
+    </div>
+    <div className="pb-main-stat">
+      <span className="pb-weight-val">{day.weight.toFixed(1)}</span>
+      <span className="pb-weight-unit">lbs total</span>
+    </div>
+    <div className="pb-details-grid">
+      <div className="pb-detail-item">
+        <CalendarIcon size={14} />
+        <span>{day.displayDate}</span>
+      </div>
+      <div className="pb-detail-item">
+        <FishIcon size={14} />
+        <span>
+          {day.count} fish
+          {day.lures.length > 0 && ` · ${day.lures.slice(0, 3).join(", ")}`}
+        </span>
+      </div>
+    </div>
+    <style>{`
+      .pb-card-day {
+        position: relative;
+        display: flex; flex-direction: column; gap: 16px;
+        padding: 20px;
+        border-radius: 20px;
+        border: 1px solid rgba(251,191,36,0.25);
+        background: linear-gradient(135deg, rgba(251,191,36,0.10), rgba(10,10,12,0.9));
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      .pb-card-day:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+      .pb-card-day .pb-detail-item span { text-transform: capitalize; white-space: normal; }
+    `}</style>
+  </div>
+);
 
 // =============================================================================
 // MAIN COMPONENT
@@ -994,6 +1050,14 @@ export function Insights() {
                 return <EmptyPBCard key={species} species={label} />;
               }
             })}
+            {stats.bestDay ? (
+              <BestDayPBCard
+                day={stats.bestDay}
+                onClick={() => handleTabClick("best_day", "best day")}
+              />
+            ) : (
+              <EmptyPBCard species="Best Day" />
+            )}
           </div>
         )}
 
