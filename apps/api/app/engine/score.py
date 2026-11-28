@@ -137,14 +137,26 @@ def score_target(name: str, c: Conditions, allowed: Optional[set] = None) -> Dic
 
 
 # ---------------------------------------------------------------- colors
-def color_shortlist(lure: str, c: Conditions, soft_plastic: Optional[str] = None, n: int = 4) -> List[str]:
+def forage_colors(lake_name: Optional[str]) -> List[str]:
+    """Colors matching a lake's known dominant forage (knowledge/colors/forage.yaml)."""
+    if not lake_name:
+        return []
+    name = lake_name.strip().lower()
+    for entry in (kb.colors().get("forage", {}).get("forage") or {}).values():
+        if any(name == w.lower() or w.lower() in name for w in (entry.get("waters") or [])):
+            return list(entry.get("prefer") or [])
+    return []
+
+
+def color_shortlist(lure: str, c: Conditions, soft_plastic: Optional[str] = None, n: int = 4,
+                    lake_name: Optional[str] = None) -> List[str]:
     from app.canon.pools import COLOR_DETECTABILITY_TAGS, get_color_pool_for_lure
 
     from app.canon.pools import HARDBAIT_LURES, HARDBAIT_ONLY_COLORS
 
     pool = list(get_color_pool_for_lure(lure, soft_plastic))
     # Respect validate.py's color rules so plans don't fail validation
-    if lure in HARDBAIT_LURES or lure == "soft jerkbait":
+    if lure in ("jerkbait", "soft jerkbait"):
         pool = [col for col in pool if col != "black/blue"]
     if lure not in HARDBAIT_LURES:
         pool = [col for col in pool if col not in HARDBAIT_ONLY_COLORS]
@@ -152,6 +164,7 @@ def color_shortlist(lure: str, c: Conditions, soft_plastic: Optional[str] = None
     seasonal = kb.colors().get("seasonal_color", {})
     early = set((seasonal.get("early_spring") or {}).get("prefer") or [])
     shad_at = float(seasonal.get("switch_to_shad_at_water_f") or 58)
+    forage = set(forage_colors(lake_name))
 
     def rank(color: str) -> float:
         tag = COLOR_DETECTABILITY_TAGS.get(color, "")
@@ -162,6 +175,8 @@ def color_shortlist(lure: str, c: Conditions, soft_plastic: Optional[str] = None
             r += 0.75
         if (c.water_temp_f or 0) >= shad_at and "shad" in color:
             r += 0.5
+        if color in forage:
+            r += 1.0  # match the lake's known forage within the clarity family
         return r
 
     return sorted(pool, key=lambda col: (-rank(col), pool.index(col)))[:n]
@@ -232,7 +247,8 @@ def _targets_for(lure: Dict[str, Any], ranked_targets: List[Dict[str, Any]], k: 
 
 
 def select(c: Conditions, lat: float, lon: float, recent_primary: Optional[List[str]] = None,
-           recent_secondary: Optional[List[str]] = None, allowed_targets: Optional[List[str]] = None) -> Dict[str, Any]:
+           recent_secondary: Optional[List[str]] = None, allowed_targets: Optional[List[str]] = None,
+           lake_name: Optional[str] = None) -> Dict[str, Any]:
     recent = (recent_primary or []) + (recent_secondary or [])
     scored = [score_lure(n, c, recent) for n in kb.lures()]
     viable = sorted([s for s in scored if "score" in s], key=lambda s: -s["score"])
@@ -259,9 +275,9 @@ def select(c: Conditions, lat: float, lon: float, recent_primary: Optional[List[
     return {
         "conditions": c.as_dict(),
         "primary": {**primary, **terminal_for(primary["lure"], c), "targets": _targets_for(primary, t_viable),
-                    "colors": color_shortlist(primary["lure"], c, terminal_for(primary["lure"], c).get("soft_plastic"))},
+                    "colors": color_shortlist(primary["lure"], c, terminal_for(primary["lure"], c).get("soft_plastic"), lake_name=lake_name)},
         "secondary": {**secondary, **terminal_for(secondary["lure"], c), "targets": _targets_for(secondary, t_viable),
-                      "colors": color_shortlist(secondary["lure"], c, terminal_for(secondary["lure"], c).get("soft_plastic"))},
+                      "colors": color_shortlist(secondary["lure"], c, terminal_for(secondary["lure"], c).get("soft_plastic"), lake_name=lake_name)},
         "top_lures": [(s["lure"], s["score"]) for s in viable[:8]],
         "excluded_lures": excluded,
         "excluded_targets": {t["target"]: t["excluded"] for t in t_scored if "excluded" in t},

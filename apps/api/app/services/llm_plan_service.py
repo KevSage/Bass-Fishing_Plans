@@ -619,7 +619,7 @@ def _coerce_two_colors_to_pool(
 # ----------------------------------------
 # System Prompt (LOCKED RULES) — Bass Clarity
 # ----------------------------------------
-def build_system_prompt(include_pattern_2: bool = False) -> str:
+def build_system_prompt(include_pattern_2: bool = False, engine_mode: bool = False) -> str:
     """
     Bass Clarity system prompt:
     - strict JSON
@@ -627,6 +627,14 @@ def build_system_prompt(include_pattern_2: bool = False) -> str:
     - Members return primary + secondary (complement/pivot)
     - NO dynamic lure color zones; colors are simple strings from pools only
     """
+    # Decision Engine 2.0 already chose lures/targets/plastics/trailers/colors;
+    # don't send the (very long) selection policy the LLM no longer applies.
+    policy_block = (
+        "LURE SELECTION: Already done by the Clarity engine — see CLARITY ENGINE SELECTION in the user input. "
+        "Do not re-select lures, targets, soft plastics or trailers; explain and coach around them."
+        if engine_mode else LURE_SELECTION_POLICY_PROMPT
+    )
+
 
     # ---------- deterministic, set-safe JSON dumping ----------
     def _json_default(o: Any):
@@ -959,10 +967,10 @@ NO RANKINGS (LOCKED):
 - Variety is intentional (freedom within structure), never random.
 
 ANALYSIS ORDER (NON-NEGOTIABLE):
-{LURE_SELECTION_POLICY_PROMPT}
+{policy_block}
 Season/Phase → Current Conditions → Targets → Presentation Family → Lure → Retrieves
 
-{LURE_SELECTION_POLICY_PROMPT}
+{policy_block}
 
 
 PRESENTATION
@@ -1809,6 +1817,15 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
     engine_note = ""
     if engine_pick:
         engine_note = _engine_selection_note(engine_pick)
+        # The weather service labels "season" from AIR temperature alone (e.g. "spawn window"
+        # on a mild November day). Give the LLM the engine's real phase instead.
+        _phase = engine_pick["conditions"].get("phase")
+        _w = user_input.get("weather") if isinstance(user_input.get("weather"), dict) else None
+        if _phase and _w is not None:
+            _old_label = _w.get("temp_season_context")
+            _w["temp_season_context"] = _phase
+            if _old_label and isinstance(_w.get("forecast_narrative"), str):
+                _w["forecast_narrative"] = _w["forecast_narrative"].replace(f"Season: {_old_label}", f"Season: {_phase}")
         regeneration_note = ""  # engine applies soft recency penalties instead of bans
         user_input["engine_selection"] = {
             "conditions": engine_pick["conditions"],
@@ -1819,20 +1836,20 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
     # We use += to append this to the Trend/Boat instructions we just added above.
     user_input["instructions"] += (
         "\n" +
-        seasonal_note +
+        ("" if engine_pick else seasonal_note) +
         target_lock_note +
         "\nACCESSIBLE TARGETS (based on " + access_type + " access):\n" +
         "- These are the targets the angler can realistically reach from " + access_type + "\n" +
         "- Accessible targets: " + str(accessible_targets) + "\n" +
         "- For work_it_cards definitions, use target_definitions[target_name]\n" +
         "\n" +
-        LURE_SELECTION_POLICY_PROMPT +
+        ("" if engine_pick else LURE_SELECTION_POLICY_PROMPT) +
         "\n" +
         user_lure_override_note +  # User-selected lures (if any) - highest priority
         engine_note +  # Decision Engine 2.0 picks (ENGINE_V2=1)
         regeneration_note  # Burn list enforcement (if no user override)
     )
-    system_prompt = build_system_prompt(include_pattern_2=True)
+    system_prompt = build_system_prompt(include_pattern_2=True, engine_mode=bool(engine_pick))
     max_tokens = 1700
 
     try:
@@ -2365,6 +2382,7 @@ async def generate_llm_plan_with_retries(
                 _cond, latitude, longitude,
                 recent_primary=recent_primary_lures, recent_secondary=recent_secondary_lures,
                 allowed_targets=accessible_targets,
+                lake_name=current_lake_name or location,
             )
             primary_targets = engine_pick["primary"]["targets"]
             secondary_targets = engine_pick["secondary"]["targets"]
