@@ -426,7 +426,12 @@ export async function updateCustomLakeGeometryMobile(
     throw new Error(`Failed to update lake geometry: ${response.status}`);
   }
 
-  return response.json();
+  // The endpoint reports failures as HTTP 200 + { success: false }
+  const data = await response.json();
+  if (!data?.success) {
+    throw new Error(data?.error || "Failed to update lake geometry");
+  }
+  return data;
 }
 
 export async function listCustomLakes(
