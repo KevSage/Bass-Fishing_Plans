@@ -18,6 +18,7 @@ import { MapOrb } from "../components/MapOrb";
 // We will call the backend to update geometry if it's a regular user save
 import { updateCustomLakeGeometry, updateCustomLakeGeometryMobile, createCustomLake, createCustomLakeMobile } from "@/lib/catches-api";
 import { useNativeAuth } from "@/context/NativeAuthContext";
+import { fetchOfficialWater, type OfficialWater } from "@/lib/official-water";
 
 // Icon for catch pin
 const MapPinIcon = ({ size = 24 }) => (
@@ -159,6 +160,16 @@ export function LakeBuilder() {
   const [catchPinLocation, setCatchPinLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [newLakeName, setNewLakeName] = useState(lakeName);
 
+  // Official USGS outline (optional). Drawing pins by hand still works exactly
+  // as before; this only offers a precise shoreline when USGS has one.
+  const [official, setOfficial] = useState<OfficialWater | null>(null);
+  const [officialLoading, setOfficialLoading] = useState(false);
+  const [usingOfficial, setUsingOfficial] = useState(false);
+  const usingOfficialRef = useRef(false);
+  useEffect(() => {
+    usingOfficialRef.current = usingOfficial;
+  }, [usingOfficial]);
+
   // Refs
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
@@ -194,6 +205,8 @@ export function LakeBuilder() {
 
     // Click to Add Pin
     m.on("click", (e) => {
+      // Official outline in use: taps don't edit it (Clear returns to drawing)
+      if (usingOfficialRef.current) return;
       // In catch_upload mode, first click sets catch pin
       if (isCatchUploadMode && catchUploadStep === "pin") {
         setCatchPinLocation({ lat: e.lngLat.lat, lng: e.lngLat.lng });
@@ -253,6 +266,39 @@ export function LakeBuilder() {
     map.flyTo({ center: [catchPinLocation.lng, catchPinLocation.lat], zoom: 14 });
   }, [catchPinLocation, isCatchUploadMode]);
 
+  // --- OFFICIAL OUTLINE LOOKUP ---
+  // Standard mode: at the lake's anchor. Catch upload: once the catch pin is set
+  // and the user moves to the boundary step.
+  const lookupPoint = isCatchUploadMode
+    ? catchUploadStep === "boundary" ? catchPinLocation : null
+    : anchorLat && anchorLng ? { lat: anchorLat, lng: anchorLng } : null;
+  useEffect(() => {
+    if (!lookupPoint || isKnownLake) return;
+    const ctrl = new AbortController();
+    setOfficialLoading(true);
+    fetchOfficialWater(lookupPoint.lat, lookupPoint.lng, ctrl.signal).then((w) => {
+      if (ctrl.signal.aborted) return;
+      setOfficial(w);
+      setOfficialLoading(false);
+    });
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookupPoint?.lat, lookupPoint?.lng, isKnownLake]);
+
+  const applyOfficialOutline = () => {
+    if (!official) return;
+    setPins(official.anchors);
+    setUsingOfficial(true);
+    if (isCatchUploadMode && official.name && newLakeName === lakeName) {
+      setNewLakeName(official.name);
+    }
+    const map = mapRef.current;
+    if (map && official.bbox) {
+      const [a, b, c, d] = official.bbox;
+      map.fitBounds([[a, b], [c, d]], { padding: 60, maxZoom: 16, duration: 800 });
+    }
+  };
+
   // --- RENDER PINS & LINES ---
   useEffect(() => {
     const map = mapRef.current;
@@ -272,7 +318,7 @@ export function LakeBuilder() {
     if (pins.length === 0) return;
 
     // Draw Line/Polygon
-    const coords = pins.map((p) => [p.lng, p.lat]);
+    const coords: number[][] = pins.map((p) => [p.lng, p.lat]);
     // Close the loop if 3+ points
     if (pins.length >= 3) coords.push(coords[0]);
 
@@ -308,11 +354,14 @@ export function LakeBuilder() {
         "line-cap": "round",
       },
       paint: {
-        "line-color": "#4A90E2",
-        "line-width": 3,
-        "line-dasharray": [2, 1],
+        "line-color": usingOfficial ? "#38BDF8" : "#4A90E2",
+        "line-width": usingOfficial ? 2.5 : 3,
+        ...(usingOfficial ? {} : { "line-dasharray": [2, 1] }),
       },
     });
+
+    // Official outline: hundreds of shoreline points, so no numbered markers
+    if (usingOfficial) return;
 
     // Add Pins
     pins.forEach((p, idx) => {
@@ -330,11 +379,17 @@ export function LakeBuilder() {
         .addTo(map);
       markersRef.current.push(marker);
     });
-  }, [pins]);
+  }, [pins, usingOfficial]);
 
   // --- ACTIONS ---
   const handleUndo = () => setPins((prev) => prev.slice(0, -1));
-  const handleClear = () => setPins([]);
+  const handleClear = () => {
+    setPins([]);
+    setUsingOfficial(false);
+  };
+  // USGS acreage is surveyed; the drawn-polygon estimate is the fallback.
+  const outlineAcres = () =>
+    usingOfficial && official?.acres ? official.acres : calculateAcres(pins);
 
   const handleSave = async () => {
     if (pins.length < MIN_PINS) return;
@@ -343,7 +398,7 @@ export function LakeBuilder() {
     // CATCH UPLOAD MODE: Create lake, save geometry, return with coords
     if (isCatchUploadMode) {
       try {
-        const acres = calculateAcres(pins);
+        const acres = outlineAcres();
         const catchLat = catchPinLocation?.lat || pins[0].lat;
         const catchLng = catchPinLocation?.lng || pins[0].lng;
 
@@ -442,7 +497,7 @@ export function LakeBuilder() {
 
     try {
       // Calculate acres from polygon
-      const acres = calculateAcres(pins);
+      const acres = outlineAcres();
       console.log("Calculated acres:", acres);
 
       // Use mobile auth on native platforms, Clerk JWT on web
@@ -563,20 +618,48 @@ export function LakeBuilder() {
         <div className="leash-warning">Keep outline near the center marker</div>
       )}
 
+      {/* OFFICIAL OUTLINE OFFER */}
+      {!(isCatchUploadMode && catchUploadStep === "pin") && !usingOfficial && official && (
+        <div className={`official-card ${isNativePlatform() ? "native-ios" : ""}`}>
+          <div className="official-info">
+            <div className="official-title">Official outline available</div>
+            <div className="official-sub">
+              {official.name || "USGS waterbody"}
+              {official.acres ? ` · ${official.acres.toLocaleString()} acres` : ""}
+            </div>
+          </div>
+          <button className="official-btn" onClick={applyOfficialOutline}>
+            Use it
+          </button>
+        </div>
+      )}
+      {!(isCatchUploadMode && catchUploadStep === "pin") && officialLoading && !official && pins.length === 0 && (
+        <div className={`official-card subtle ${isNativePlatform() ? "native-ios" : ""}`}>
+          <div className="official-sub">Looking for an official outline…</div>
+        </div>
+      )}
+
       {/* FOOTER CONTROLS - Only show during boundary drawing, not during pin drop */}
       {!(isCatchUploadMode && catchUploadStep === "pin") && (
         <div className={`builder-footer ${isNativePlatform() ? "native-ios" : ""}`}>
-          <div className="pin-counter">
-            <span style={{ color: pins.length >= MAX_PINS ? "#EF4444" : "#fff" }}>
-              {pins.length}
-            </span>
-            <span style={{ opacity: 0.5 }}>/{MAX_PINS} pts</span>
-          </div>
+          {usingOfficial ? (
+            <div className="pin-counter official-label">
+              USGS outline
+              {official?.acres ? <span style={{ opacity: 0.5 }}> · {official.acres.toLocaleString()} ac</span> : null}
+            </div>
+          ) : (
+            <div className="pin-counter">
+              <span style={{ color: pins.length >= MAX_PINS ? "#EF4444" : "#fff" }}>
+                {pins.length}
+              </span>
+              <span style={{ opacity: 0.5 }}>/{MAX_PINS} pts</span>
+            </div>
+          )}
 
           <div className="footer-actions">
             <button
               onClick={handleUndo}
-              disabled={pins.length === 0}
+              disabled={pins.length === 0 || usingOfficial}
               className="action-btn"
             >
               <UndoIcon /> Undo
@@ -639,6 +722,25 @@ export function LakeBuilder() {
           display: flex; align-items: center; gap: 6px; cursor: pointer;
         }
         .action-btn:disabled { opacity: 0.3; }
+
+        .official-card {
+          position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 100px); left: 50%; transform: translateX(-50%);
+          width: 90%; max-width: 400px;
+          background: rgba(20, 20, 20, 0.92); backdrop-filter: blur(16px);
+          border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 16px;
+          padding: 12px 14px 12px 18px;
+          display: flex; align-items: center; justify-content: space-between; gap: 12px;
+          z-index: 10; color: #fff;
+        }
+        .official-card.native-ios { bottom: calc(env(safe-area-inset-bottom, 0px) + 80px); }
+        .official-card.subtle { border-color: rgba(255,255,255,0.12); justify-content: center; }
+        .official-title { font-weight: 700; font-size: 0.9rem; }
+        .official-sub { font-size: 0.8rem; opacity: 0.65; }
+        .official-btn {
+          background: #38BDF8; color: #04121c; border: none; border-radius: 10px;
+          padding: 10px 16px; font-weight: 700; font-size: 0.9rem; cursor: pointer; flex-shrink: 0;
+        }
+        .official-label { font-family: inherit; font-size: 0.95rem; color: #38BDF8; }
 
         /* Map Markers */
         .orb-anchor {

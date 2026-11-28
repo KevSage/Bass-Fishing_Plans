@@ -60,6 +60,7 @@ import { compressImage } from "@/lib/image-utils";
 import { getLakesSync } from "@/hooks/useLakes";
 import type { LakeEntry } from "@/lib/lakes-cache";
 import { setUserLakes } from "@/lib/user-lakes-store";
+import { fetchOfficialWater, officialWaterGeoJSON } from "@/lib/official-water";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -414,6 +415,60 @@ type FavoriteLake = {
   tier?: number;
   anchors?: { lat: number; lng: number }[];
 };
+
+// --- TAP-TO-FOCUS (official USGS outline) ---------------------------------
+// Purely additive: the existing tap logic (lake matching, naming, catches)
+// runs first and unchanged; this only highlights the tapped water and frames it.
+const FOCUS_SOURCE = "focus-water";
+const FOCUS_MAX_ZOOM = 15;          // never zoom tighter than this on small ponds
+const FOCUS_MAX_ZOOM_OUT = 1.5;     // big reservoirs: highlight only, don't zoom way out
+
+function clearWaterFocus(map: mapboxgl.Map | null) {
+  if (!map) return;
+  try {
+    if (map.getLayer(`${FOCUS_SOURCE}-line`)) map.removeLayer(`${FOCUS_SOURCE}-line`);
+    if (map.getLayer(`${FOCUS_SOURCE}-fill`)) map.removeLayer(`${FOCUS_SOURCE}-fill`);
+    if (map.getSource(FOCUS_SOURCE)) map.removeSource(FOCUS_SOURCE);
+  } catch {
+    /* style reloading */
+  }
+}
+
+async function focusOfficialWater(
+  map: mapboxgl.Map,
+  lat: number,
+  lng: number,
+  isCurrent: () => boolean,
+) {
+  const w = await fetchOfficialWater(lat, lng);
+  if (!w || !isCurrent()) return;
+  clearWaterFocus(map);
+  try {
+    map.addSource(FOCUS_SOURCE, { type: "geojson", data: officialWaterGeoJSON(w) });
+    map.addLayer({
+      id: `${FOCUS_SOURCE}-fill`,
+      type: "fill",
+      source: FOCUS_SOURCE,
+      paint: { "fill-color": "#38BDF8", "fill-opacity": 0.12 },
+    });
+    map.addLayer({
+      id: `${FOCUS_SOURCE}-line`,
+      type: "line",
+      source: FOCUS_SOURCE,
+      paint: { "line-color": "#38BDF8", "line-width": 2.5, "line-opacity": 0.9 },
+    });
+  } catch {
+    return; // style not ready; highlighting is optional
+  }
+  const [a, b, c, d] = w.bbox;
+  const cam = map.cameraForBounds([[a, b], [c, d]], {
+    padding: { top: 90, bottom: 220, left: 30, right: 30 },
+    maxZoom: FOCUS_MAX_ZOOM,
+  });
+  if (!cam || cam.zoom === undefined) return;
+  if (cam.zoom < map.getZoom() - FOCUS_MAX_ZOOM_OUT) return; // keep the angler's view
+  map.easeTo({ ...cam, duration: 700 });
+}
 
 function isWaterFeature(f: mapboxgl.MapboxGeoJSONFeature): boolean {
   // Classic styles (dark-v11, outdoors-v12, etc.)
@@ -896,6 +951,7 @@ export function Members() {
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const markerElementRef = useRef<HTMLDivElement | null>(null);
+  const focusSeqRef = useRef(0); // latest tap-to-focus request (stale results ignored)
   const catchMarkersRef = useRef<mapboxgl.Marker[]>([]);
   const liveCameraInputRef = useRef<HTMLInputElement>(null);
 
@@ -1738,6 +1794,10 @@ export function Members() {
           setWaterName(vectorName || "Dropped Pin Location");
         }
 
+        // Tap-to-focus: highlight + frame the official outline (non-blocking)
+        const focusSeq = ++focusSeqRef.current;
+        void focusOfficialWater(mapRef.current, lat, lng, () => focusSeqRef.current === focusSeq);
+
         if (
           !polygonMatch &&
           !nearbyFavorite &&
@@ -2073,6 +2133,8 @@ export function Members() {
   };
 
   const clearActiveLake = useCallback(() => {
+    focusSeqRef.current++; // cancel any in-flight focus
+    clearWaterFocus(mapRef.current);
     setSelectedCoords(null);
     setWaterName("");
     setManualWaterName("");
