@@ -1,0 +1,20 @@
+# Target: standing timber — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: standing timber
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: avoid
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 8
+- 40
+requires:
+  cover: timber
+notes: Tall standing timber on clear reservoirs holds offshore summer bass; horizontal wood generally better than
+  vertical.
+sources:
+  bassresource-wood: https://bassresource.com/fishing/wood_bass_fishing.html
+  mtb-cover-seasons: https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons

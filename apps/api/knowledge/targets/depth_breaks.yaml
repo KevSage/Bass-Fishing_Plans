@@ -1,0 +1,19 @@
+# Target: depth breaks — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: depth breaks
+confidence: consensus
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 4
+- 30
+notes: 'Prespawn: drops near spawning banks once water hits the low 50s. Offshore anglers look for cover on or near
+  a break.'
+sources:
+  fieldandstream-prespawn: https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn
+  gameandfish-offshore: https://Gameandfishmag.Com/editorial/crash-course-offshore-bass-tactics-video/459631
+  bassresource-summer-structure: https://www.bassresource.com/fishing/summer-structure.html

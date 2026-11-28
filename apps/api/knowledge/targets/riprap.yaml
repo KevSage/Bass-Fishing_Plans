@@ -1,0 +1,27 @@
+# Target: riprap — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: riprap
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 1
+- 12
+wind:
+  calm: 0
+  breezy: 1
+  windy: 1
+light:
+  low_light: 0
+  bright_sun: 1
+notes: 'Brauer: rising water temps from the midwinter low trigger big bass on riprap near deep water; better in
+  the afternoon after sun warms the rock. Wind is good on rock (unlike clay); in clear water wind is almost required
+  for cranking.'
+sources:
+  bassmaster-brauer-riprap: https://www.bassmaster.com/tips/brauer-fish-riprap-now
+  wired2fish-riprap: https://www.wired2fish.com/fishing-tips/6-easy-ways-to-catch-more-riprap-bass/
+  bassresource-roumbanis-wind: https://www.bassresource.com/fishing/fishing-wind-roumbanis.html

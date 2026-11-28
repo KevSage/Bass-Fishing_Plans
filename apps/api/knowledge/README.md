@@ -8,4 +8,8 @@ Every claim cites a source. Unverified ideas don't go in.
 - Confidence: `consensus` (several independent sources agree), `pro` (named pro / guide),
   `contested` (sources disagree — scorer uses a smaller weight)
 
-Status: PILOT (Nov 28, 2026) — chatterbait + color-by-clarity. Not yet read by the engine.
+- `targets/<target>.yaml` — season fit, depth, wind/light/front scores, hard `requires` gates (wind, current, cover)
+- `colors/*.yaml` — clarity→tag mapping, seasonal shifts, forage matching, recommended pools per lure type
+
+Status (Nov 28, 2026): 30/30 lures, 18/18 targets, colors done. Not yet read by the engine —
+the scoring engine (next step) will load these files. Known gaps are listed in each file's `gaps:` field.
