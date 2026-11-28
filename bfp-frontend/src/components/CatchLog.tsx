@@ -2546,7 +2546,13 @@ export function CatchFormView({
       } else {
         // LIBRARY SOURCE: Use EXIF data (primary), no device GPS fallback
         try {
-          const exif = await extractExifData(file);
+          // iOS PhotoPicker reads location/time natively from the original photo;
+          // fall back to parsing the file (Android, or if native found nothing).
+          const nativeExif = result.exif;
+          const exif =
+            nativeExif && (nativeExif.latitude !== null || nativeExif.dateTime !== null)
+              ? nativeExif
+              : await extractExifData(file);
           let foundLoc = false;
           let foundTime = false;
 

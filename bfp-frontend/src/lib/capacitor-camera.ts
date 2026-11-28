@@ -2,7 +2,7 @@
  * Capacitor Camera Utility
  * Provides native camera access on iOS/Android, falls back to web on browsers
  */
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource, Photo } from '@capacitor/camera';
 
 export type PhotoSource = 'camera' | 'library';
@@ -11,6 +11,33 @@ export interface CapturedPhoto {
   file: File;
   webPath: string;
   source: PhotoSource;
+  /** Location/time read natively from the original photo (iOS library picks). */
+  exif?: {
+    latitude: number | null;
+    longitude: number | null;
+    dateTime: Date | null;
+  };
+}
+
+/**
+ * App-local iOS plugin (ios/App/App/PhotoPickerPlugin.swift).
+ * Picks the ORIGINAL library photo via PHPicker, so GPS and capture time survive
+ * even without Full Photos access or when the original is still in iCloud.
+ */
+interface PhotoPickerPlugin {
+  pickPhoto(): Promise<{
+    cancelled?: boolean;
+    webPath?: string;
+    latitude?: number;
+    longitude?: number;
+    dateTime?: string;
+  }>;
+  chooseSource(options?: { title?: string }): Promise<{ source: 'camera' | 'library' | 'cancel' }>;
+}
+const PhotoPicker = registerPlugin<PhotoPickerPlugin>('PhotoPicker');
+
+function useNativeIOSPicker(): boolean {
+  return Capacitor.getPlatform() === 'ios' && Capacitor.isPluginAvailable('PhotoPicker');
 }
 
 /**
@@ -30,12 +57,17 @@ export function isCameraAvailable(): boolean {
 /**
  * Request camera permissions (iOS requires explicit permission)
  */
-export async function requestCameraPermissions(): Promise<boolean> {
+export async function requestCameraPermissions(
+  needs: Array<'camera' | 'photos'> = ['camera', 'photos']
+): Promise<boolean> {
   if (!isNativePlatform()) return true;
 
   try {
-    const status = await Camera.requestPermissions({ permissions: ['camera', 'photos'] });
-    return status.camera === 'granted' && status.photos === 'granted';
+    const status = await Camera.requestPermissions({ permissions: needs });
+    // 'limited' photo access is enough to pick a photo
+    const cameraOk = !needs.includes('camera') || status.camera === 'granted';
+    const photosOk = !needs.includes('photos') || status.photos === 'granted' || status.photos === 'limited';
+    return cameraOk && photosOk;
   } catch (error) {
     console.error('Camera permission error:', error);
     return false;
@@ -101,7 +133,38 @@ export async function takeNativePhoto(): Promise<CapturedPhoto> {
 /**
  * Pick a photo from library using native picker
  */
-export async function pickNativePhoto(): Promise<CapturedPhoto> {
+export async function pickNativePhoto(): Promise<CapturedPhoto | null> {
+  if (useNativeIOSPicker()) {
+    // No Photos permission needed: PHPicker returns the original file.
+    const picked = await PhotoPicker.pickPhoto();
+    if (picked.cancelled || !picked.webPath) return null;
+
+    const blob = await (await fetch(picked.webPath)).blob();
+    const timestamp = Date.now();
+    const file = new File([blob], `catch_${timestamp}.jpeg`, {
+      type: 'image/jpeg',
+      lastModified: timestamp,
+    });
+    const hasGps = typeof picked.latitude === 'number' && typeof picked.longitude === 'number';
+    const date = picked.dateTime ? new Date(picked.dateTime) : null;
+
+    return {
+      file,
+      webPath: picked.webPath,
+      source: 'library',
+      exif: {
+        latitude: hasGps ? picked.latitude! : null,
+        longitude: hasGps ? picked.longitude! : null,
+        dateTime: date && !isNaN(date.getTime()) ? date : null,
+      },
+    };
+  }
+
+  const hasPermission = await requestCameraPermissions(['photos']);
+  if (!hasPermission) {
+    throw new Error('Photo library permission denied');
+  }
+
   const photo = await Camera.getPhoto({
     quality: 90,
     allowEditing: false,
@@ -131,16 +194,27 @@ export async function capturePhoto(preferredSource?: PhotoSource): Promise<Captu
   }
 
   try {
-    // Request permissions first
-    const hasPermission = await requestCameraPermissions();
-    if (!hasPermission) {
-      throw new Error('Camera permission denied');
+    // On iOS, show our own source sheet so library picks go through PhotoPicker
+    if (!preferredSource && useNativeIOSPicker()) {
+      const { source } = await PhotoPicker.chooseSource({ title: 'Add Photo' });
+      if (source === 'cancel') return null;
+      preferredSource = source;
     }
 
     if (preferredSource === 'camera') {
+      const hasPermission = await requestCameraPermissions(['camera']);
+      if (!hasPermission) {
+        throw new Error('Camera permission denied');
+      }
       return await takeNativePhoto();
     } else if (preferredSource === 'library') {
       return await pickNativePhoto();
+    }
+
+    // Android, no preference: plugin's own prompt (needs both permissions)
+    const hasPermission = await requestCameraPermissions();
+    if (!hasPermission) {
+      throw new Error('Camera permission denied');
     }
 
     // If no preference, use Camera.getPhoto with Prompt source

@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		1A4DD4442F35111200B4D789 /* CustomViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4DD4432F35111200B4D789 /* CustomViewController.swift */; };
+		1A4DD4472F35111200B4D789 /* PhotoPickerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4DD4462F35111200B4D789 /* PhotoPickerPlugin.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
@@ -20,6 +21,7 @@
 
 /* Begin PBXFileReference section */
 		1A4DD4432F35111200B4D789 /* CustomViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomViewController.swift; sourceTree = "<group>"; };
+		1A4DD4462F35111200B4D789 /* PhotoPickerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPickerPlugin.swift; sourceTree = "<group>"; };
 		1AB9BC112F3A915400BAEE5A /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
 		50379B222058CBB4000EE86E /* capacitor.config.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = capacitor.config.json; sourceTree = "<group>"; };
@@ -67,6 +69,7 @@
 			children = (
 				1AB9BC112F3A915400BAEE5A /* App.entitlements */,
 				1A4DD4432F35111200B4D789 /* CustomViewController.swift */,
+				1A4DD4462F35111200B4D789 /* PhotoPickerPlugin.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -162,6 +165,7 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				1A4DD4442F35111200B4D789 /* CustomViewController.swift in Sources */,
+				1A4DD4472F35111200B4D789 /* PhotoPickerPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
