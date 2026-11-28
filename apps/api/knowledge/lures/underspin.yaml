@@ -29,9 +29,17 @@ clarity:
   clear: 2
   stained: -1
   muddy: -2
-notes: Sight-oriented, little vibration — most effective in clear water. Keep it above the fish. Summer only for
-  schooling.
+notes: Sight-oriented, little vibration — most effective in clear water. Keep it above the fish. Summer only for schooling.
+  The soft body behind the blade is the trailer — usually a paddle tail swimbait (or a fluke).
 sources:
   wired2fish-underspins: https://www.wired2fish.com/winter-fishing/how-to-fool-suspended-bass-with-underspins
   basspro-underspin: https://1source.basspro.com/news-tips/bass/5680/understanding-underspin
   tacklewarehouse-underspin: https://www.tacklewarehouse.com/bass-fishing/gear-guides/underspin-techniques-for-bass-fishing.html
+  founder: 'Kevin Sage (Clarity founder), Nov 28, 2026: underspins use paddle tails as trailers'
+  wired2fish-paddletail-underspin: https://www.wired2fish.com/swimbait-tips/when-to-fish-paddle-tail-swimbaits-on-underspin-jigs
+trailer:
+  required: true
+  options:
+  - paddle tail swimbait
+  - soft jerkbait
+  default: paddle tail swimbait

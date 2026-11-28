@@ -754,7 +754,7 @@ TRAILER_REQUIREMENT = {
     "lipless crankbait": "none",
     "flat-sided crankbait": "none",
     "wake bait": "none",
-    "underspin": "none",
+    "underspin": "required",  # paddle tail (or fluke) body behind the blade — founder, Nov 28 2026
     "paddle tail swimbait": "none",
     "jerkbait": "none",
     "blade bait": "none",
@@ -768,6 +768,9 @@ TRAILER_REQUIREMENT = {
 }
 
 TRAILER_BUCKET_BY_LURE = {
+    # underspin: the soft swimbait body IS the trailer
+    "underspin": "UNDERSPIN_TRAILERS",
+
     # jig-style only: craw OR chunk
     "casting jig": "JIG_TRAILERS",
     "football jig": "JIG_TRAILERS",
@@ -785,6 +788,11 @@ CHATTER_SWIMJIG_TRAILERS = [
     "craw",
     "soft jerkbait",
     "paddle tail swimbait",
+]
+
+UNDERSPIN_TRAILERS = [
+    "paddle tail swimbait",
+    "soft jerkbait",
 ]
 
 SPINNER_BUZZ_TRAILERS = [

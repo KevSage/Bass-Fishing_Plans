@@ -195,6 +195,8 @@ def terminal_for(lure: str, c: Conditions) -> Dict[str, str]:
         options = list(getattr(pools, bucket))
         if bucket == "JIG_TRAILERS":
             pick = "chunk" if t < 50 else "craw"  # chunk = slower fall in cold water
+        elif bucket == "UNDERSPIN_TRAILERS":
+            pick = "paddle tail swimbait"
         else:  # chatterbait / swim jig: craw early in the year, swimbait-style once shad are the forage
             pick = "craw" if (c.phase in ("winter", "prespawn") and t < 58) else "paddle tail swimbait"
         return {"trailer": pick if pick in options else options[0]}

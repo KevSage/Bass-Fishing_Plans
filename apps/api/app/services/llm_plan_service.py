@@ -33,6 +33,7 @@ from app.canon.pools import (
     TRAILER_BUCKET_BY_LURE,
     CHATTER_SWIMJIG_TRAILERS,
     SPINNER_BUZZ_TRAILERS,
+    UNDERSPIN_TRAILERS,
     JIG_TRAILERS,
     # lure-specific color pools (ONLY colors allowed)
     get_color_pool_for_lure,
@@ -665,6 +666,7 @@ def build_system_prompt(include_pattern_2: bool = False) -> str:
         f"- chatterbait, swim jig: {sorted(list(CHATTER_SWIMJIG_TRAILERS))}",
         f"- casting jig, football jig: {sorted(list(JIG_TRAILERS))}",
         f"- spinnerbait, buzzbait: {sorted(list(SPINNER_BUZZ_TRAILERS))}",
+        f"- underspin (REQUIRED body/trailer): {sorted(list(UNDERSPIN_TRAILERS))}",
         "",
         "STRICT RULES:",
         "- If base_lure requires a trailer, you MUST include both keys trailer and trailer_why (do not omit; do not set null).",
@@ -2197,6 +2199,8 @@ def _validate_pattern(pattern: Dict[str, Any], pattern_name: str) -> List[str]:
                 allowed_trailers = CHATTER_SWIMJIG_TRAILERS
             elif bucket_name == "SPINNER_BUZZ_TRAILERS":
                 allowed_trailers = SPINNER_BUZZ_TRAILERS
+            elif bucket_name == "UNDERSPIN_TRAILERS":
+                allowed_trailers = UNDERSPIN_TRAILERS
             else:
                 allowed_trailers = []
                 errors.append(pattern_name + ": Unknown trailer bucket '" + bucket_name + "'")
