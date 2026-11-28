@@ -237,3 +237,44 @@ async def test_push(
         })
 
     return {"config": config, "devices": len(tokens), "results": results}
+
+
+class ReresolveCatchesRequest(BaseModel):
+    email: Optional[EmailStr] = None  # omit to run for every subscriber
+    dry_run: bool = True              # preview by default; set false to apply
+
+
+@router.post("/reresolve-catches")
+def reresolve_catches(
+    request: ReresolveCatchesRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Attach unresolved catches to the lake they now match (catalog or custom).
+    Preview with dry_run=true (default), then apply with dry_run=false."""
+    verify_admin(password)
+
+    from app.services.catch_reresolve import reresolve_unresolved_catches
+
+    if request.email:
+        emails = [request.email]
+    else:
+        emails = [s.email for s in SubscriberStore().list_all(limit=100_000, offset=0, search=None)]
+
+    users = []
+    total_attached = 0
+    for email in emails:
+        try:
+            result = reresolve_unresolved_catches(email, dry_run=request.dry_run)
+        except Exception as e:
+            users.append({"email": email, "error": str(e)})
+            continue
+        if result["checked"]:
+            users.append({"email": email, **result})
+            total_attached += result["attached"]
+
+    return {
+        "dry_run": request.dry_run,
+        "users_checked": len(emails),
+        "catches_attached": total_attached,
+        "users": users,
+    }

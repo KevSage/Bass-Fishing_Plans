@@ -3,6 +3,7 @@
 User lakes endpoints (custom lakes and favorites).
 """
 from __future__ import annotations
+from app.services.catch_reresolve import reresolve_quietly
 
 import json
 import os
@@ -230,6 +231,8 @@ async def create_custom_lake(
             anchors=request.anchors,
         )
         
+        reresolve_quietly(email)  # attach past catches to the new lake
+        
         return {
             "success": True,
             "lake_id": lake_id,
@@ -266,6 +269,8 @@ async def create_custom_lake(
         state=request.state,
         anchors=request.anchors,
     )
+    
+    reresolve_quietly(email)  # attach past catches to the new lake
     
     return {
         "success": True,
@@ -344,6 +349,13 @@ async def rename_custom_lake(
     email = await verify_clerk_session(authorization)
     
     updated = custom_lake_store.rename(lake_id, email, request.name)
+    if updated:
+        # Catches carry the lake name; keep them in step so Insights doesn't split
+        try:
+            from app.services.catches import CatchStore
+            CatchStore().rename_lake(email, lake_id, request.name)
+        except Exception as e:
+            print(f"[Lakes] catch rename sync failed for {lake_id}: {e}")
     
     if not updated:
         raise HTTPException(status_code=404, detail="Custom lake not found")
@@ -374,6 +386,7 @@ async def update_custom_lake_geometry(
     if not updated:
         raise HTTPException(status_code=404, detail="Custom lake not found or access denied")
     
+    reresolve_quietly(email)  # attach past catches inside the new outline
     return {
         "success": True,
         "lake_id": lake_id,
