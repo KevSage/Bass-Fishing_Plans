@@ -96,13 +96,17 @@ paddle tail swimbait:
   changed_from_previous: split by bait size
   sources: *id003
 blade bait:
-  rod: 7'0" Medium, Fast (Spinning or Casting)
-  reel: High Speed
-  line: 12-15lb Fluorocarbon or 20lb Braid
-  note: Short snaps; heavier line prevents fouling on the fall.
+  rod: 7'0" - 7'6" Medium-Heavy (Spinning or Casting)
+  reel: 2500-3000 Spinning, or 6.1:1 - 7.1:1 Baitcaster
+  line: 'Spinning: 10-20lb Braid to 8-12lb Fluoro leader / Casting: 12-15lb Fluorocarbon'
+  note: 'Iaconelli: blades perform much better on fluorocarbon (80% of the time). Short snaps; watch for the fall.'
   confidence: pro
-  gaps: No sourced setup yet (kept original).
-  sources: *id003
+  sources:
+    westernbass-blade-cold: https://storage.westernbass.com/mag_wb/wb_mag_winter_2019/page20/index.html
+    wired2fish-mcclelland-blade: https://www.wired2fish.com/fishing-videos/mcclellands-blade-bait-and-damiki-winter-bass-system
+    iaconelli-blade-tackle: https://blog.mikeiaconelli.com/?p=4063
+    tacklewarehouse-blade: https://www.tacklewarehouse.com/bass-fishing/gear-guides/blade-bait-tail-spinner-patterns-techniques-for-bass-fishing.html
+  changed_from_previous: explicit spinning vs casting setups (was 'High Speed' reel)
 jighead minnow:
   rod: 6'10" - 7'2" Medium-Light, Extra Fast (Spinning)
   reel: 2500-3000 Spinning
@@ -114,16 +118,16 @@ jighead minnow:
     bassresource-ned-outfit: https://www.bassresource.com/fishing/ned-rig-outfit.html
     tacklewarehouse-dropshot: https://www.tacklewarehouse.com/bass-fishing/drop-shot-patterns-techniques.html
 football jig:
-  rod: 7'3" - 7'6" Heavy, Fast
-  reel: 7.1:1 - 8.1:1 Baitcaster
-  line: 15-20lb Fluorocarbon
+  rod: 7'0" - 7'4" Medium-Heavy to Heavy, Fast
+  reel: 7.1:1 - 8.1:1 Baitcaster (100-200 size)
+  line: 14-17lb Fluorocarbon (12-15lb deeper than 20 ft for a faster fall)
   note: Long rod moves more line on the sweep set in deep water.
   confidence: pro
-  gaps: No football-specific source yet (kept original).
-  sources: &id004
-    tacklewarehouse-flipping: https://www.tacklewarehouse.com/bass-fishing/gear-guides/flipping-and-pitching-patterns-techniques-for-bass-fishing.html
-    fishusa-flipping: https://www.fishusa.com/learn/best-flipping-rod-reel-line-setup-for-bass/
-    wired2fish-punching-texas: https://www.wired2fish.com/tackle-tips/best-punching-and-texas-rig-setups-for-bass-in-heavy-matted-cover/
+  sources:
+    tacklewarehouse-football-gear: https://www.tacklewarehouse.com/bass-fishing/gear-guides/football-jig-patterns-techniques-for-bass-fishing.html
+    bassresource-football-setup: https://bassresource.com/fishing/football-jig-setup.html
+    omnia-football-line: https://www.omniafishing.com/st/football-jigs/best-football-jig-line
+  changed_from_previous: line 14-17 lb, lighter in deep water (was 15-20); rod MH-H 7'0-7'4
 casting jig:
   rod: 7'4" - 7'8" Heavy, Fast (Flipping Stick)
   reel: 7.5:1 - 8.1:1 Baitcaster (30+ in/turn)
@@ -131,7 +135,10 @@ casting jig:
   note: Heavy power required to extract fish from wood/docks.
   confidence: pro
   changed_from_previous: rod 7'4-7'8 flipping stick (was 7'2-7'4); faster reel; braid option for heavy cover
-  sources: *id004
+  sources: &id004
+    tacklewarehouse-flipping: https://www.tacklewarehouse.com/bass-fishing/gear-guides/flipping-and-pitching-patterns-techniques-for-bass-fishing.html
+    fishusa-flipping: https://www.fishusa.com/learn/best-flipping-rod-reel-line-setup-for-bass/
+    wired2fish-punching-texas: https://www.wired2fish.com/tackle-tips/best-punching-and-texas-rig-setups-for-bass-in-heavy-matted-cover/
 texas rig:
   rod: 7'0" - 7'3" Medium-Heavy, Fast
   reel: 7.1:1 - 8.1:1 Baitcaster
@@ -142,11 +149,15 @@ texas rig:
 carolina rig:
   rod: 7'6" Heavy, Moderate-Fast
   reel: 7.1:1 Baitcaster
-  line: 'Main: 20lb / Leader: 12-15lb Fluorocarbon'
-  note: Long rod sweeps line to set hook past the heavy weight.
+  line: 'Main: 15-20lb Fluorocarbon (or 30lb Braid) / Leader: one size lighter (e.g. 20 → 15lb)'
+  note: 7'6" rod casts the weight and leaves line behind you; 7:1+ reel takes up slack. Long leaders (up to 5-7 ft) for open
+    water.
   confidence: pro
-  gaps: No pro setup sourced yet (kept original).
-  sources: *id004
+  sources:
+    bassmaster-crig-part1: https://bassmaster.com/how-to/news/breaking-down-the-c-rig-part-1
+    tacklewarehouse-carolina: https://www.tacklewarehouse.com/bass-fishing/gear-guides/carolina-rig-patterns-techniques-for-bass-fishing.html
+    wired2fish-carolina: https://www.wired2fish.com/fishing-rigs/the-carolina-rig-how-to-rig-and-fish
+  changed_from_previous: main 15-20 lb (most pros) or braid; leader one size lighter than main
 shaky head:
   rod: 7'0" Medium, Fast (Spinning)
   reel: 2500-3000 Spinning
@@ -183,13 +194,15 @@ wacky rig:
   confidence: consensus
   sources: *id005
 soft jerkbait:
-  rod: 7'0" Medium, Fast (Spinning or Casting)
-  reel: High Speed
-  line: 10-15lb Braid (Spin) or 12lb Fluoro (Cast)
+  rod: 6'6" - 7'0" Medium/Medium-Light, Fast (Spinning) or Medium-Heavy Casting for larger baits
+  reel: 2500-3000 Spinning (or 7.1:1 Baitcaster for larger baits)
+  line: 6-10lb Fluorocarbon, or Braid to 8-10lb Fluoro leader (spinning) / 12lb Fluorocarbon (casting)
   note: Work it quickly; high speed reel picks up slack after twitches.
   confidence: pro
-  gaps: No sourced setup yet (kept original).
-  sources: *id003
+  sources:
+    tacklewarehouse-soft-jerk: https://www.tacklewarehouse.com/bass-fishing/gear-guides/soft-plastic-jerkbait-patterns-techniques-for-bass-fishing.html
+    kastking-jerkbait-101: https://kastking.com/blogs/how-to/jerkbait-fishing-101-everything-you-need-to-know
+  changed_from_previous: spinning-first setup with lighter line for depth and action
 hollow body frog:
   rod: 7'3" - 7'6" Heavy, Extra Fast
   reel: 8.1:1 Baitcaster
@@ -217,13 +230,15 @@ walking bait:
   changed_from_previous: 'line: straight braid 30-50 lb per Montgomery/Livesay (was braid with mono leader)'
   sources: *id006
 whopper plopper:
-  rod: 7'3" - 7'6" Medium-Heavy, Moderate-Fast
-  reel: 7.1:1 Baitcaster
-  line: 40-50lb Braid or 17lb Monofilament
+  rod: 7'0" - 7'3" Medium-Heavy, Moderate
+  reel: 7.1:1 Baitcaster (150-200 size)
+  line: 30-40lb Braid or 15-17lb Monofilament — not Fluorocarbon (nose-dives)
   note: Parabolic flex prevents tearing hooks out on the strike.
   confidence: pro
-  gaps: No plopper-specific source yet.
-  sources: *id006
+  sources:
+    tacklewarehouse-plopper-gear: https://www.tacklewarehouse.com/bass-fishing/gear-guides/topwater-plopper-gear-guide-for-bass-fishing.html
+    wired2fish-whopper-plopper: https://www.wired2fish.com/bass-fishing/whopper-plopper
+  changed_from_previous: line 30-40 lb braid (was 40-50); moderate action keeps trebles pinned
 buzzbait:
   rod: 7'0" - 7'3" Medium-Heavy, Fast
   reel: 7.1:1 - 8.1:1 Baitcaster
@@ -239,10 +254,13 @@ popper:
   confidence: pro
   sources: *id006
 wake bait:
-  rod: 7'0" Medium-Heavy, Moderate-Fast
+  rod: 7'2" - 7'6" Medium-Heavy, Moderate
   reel: 6.3:1 Baitcaster
-  line: 15-17lb Monofilament or Braid
-  note: Slower reel prevents overworking the wake action.
+  line: 15-17lb Monofilament (or Braid for distance) — not Fluorocarbon
+  note: 'No high-speed reel needed: you reel it, not snap it. Fluorocarbon sinks and makes it dive too deep.'
   confidence: pro
-  gaps: No sourced setup yet.
-  sources: *id006
+  sources:
+    omnia-wake-setups: https://www.omniafishing.com/a/omnia-staff-picks-best-setups-for-wake-bait-fishing
+    wired2fish-wake-grass: https://wired2fish.com/fishing-videos/how-to-target-bass-with-wake-baits-around-grass
+    tacklewarehouse-wakebait: https://www.tacklewarehouse.com/bass-fishing/gear-guides/wake-bait-patterns-techniques-for-bass-fishing.html
+  changed_from_previous: 'rod 7''2-7''6 MH moderate; line: floating mono/braid, never fluorocarbon'
