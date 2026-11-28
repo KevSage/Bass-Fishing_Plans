@@ -1,0 +1,41 @@
+# hollow body frog — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: hollow body frog
+family: topwater_precision
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 75
+  - 90
+  workable:
+  - 65
+  - 92
+  note: Rojas 65–90°F; Monroe starts at 56°F (contested).
+seasons:
+  winter: avoid
+  prespawn: avoid
+  spawn: avoid
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 0
+- 0
+targets:
+- grass edges
+- shaded banks
+- docks
+light:
+  low_light: 1
+  bright_sun: 0
+cover:
+- matted vegetation
+- hydrilla
+- milfoil
+- duckweed
+notes: Built for mats — heat and sun drive bass under them. Best early morning and the last hours before sunset.
+  Pause before the hookset.
+sources:
+  gameandfish-sloppy-summer: https://www.gameandfishmag.com/editorial/get-sloppy-to-catch-midsummer-bass/462427
+  bassresource-rojas-frog: https://www.bassresource.com/bass-fishing-videos/summer-frog-fishing-rojas.html
+  mtb-froggin-101: https://mysterytacklebox.com/blogs/dibble/froggin-101-catching-bass-with-a-frog-in-the-heavy-cover-during-the-hottest-months
+  outdoorlife-frog: https://www.outdoorlife.com/fishing/how-to-catch-bass-on-frog-baits/

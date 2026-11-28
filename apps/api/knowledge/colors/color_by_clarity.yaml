@@ -1,0 +1,28 @@
+rule: color_by_clarity
+summary: "Clarity drives the first color choice; light and forage break ties."
+confidence: consensus
+
+by_clarity:
+  clear:   { prefer: [natural, translucent, forage-matching], examples: [green pumpkin, watermelon, ghost shad, natural shad] }
+  stained: { prefer: [bright, chartreuse, red, orange], examples: [chartreuse/white, red craw, firetiger] }
+  muddy:   { prefer: [dark, fluorescent], examples: [black/blue, chartreuse, junebug] }
+
+light_tiebreak:
+  clear_and_low_light: { prefer: [darker, more opaque] }        # Wired2Fish
+  clear_and_sunny:     { prefer: [natural, translucent] }
+  contested: "Some sources say bright colors in low light (Academy); Wired2Fish says darker. Use darker/opaque for silhouette, bright only when also stained."
+
+forage_override: "If dominant forage is known (shad vs bluegill vs craw), match it within the clarity family."
+
+sources:
+  basspro-eyes-of-bass: https://1source.basspro.com/news-tips/bass/7834/how-choose-lure-colors-through-eyes-bass
+  basspro-simple-guide: https://1source.basspro.com/news-tips/fishing-tackle/7368/simple-guide-choosing-lure-colors-bass
+  academy-muddy-vs-clear: https://www.academy.com/expert-advice/lure-color-muddy-vs-clear-water
+  wired2fish-soft-plastic-colors: https://wired2fish.com/news/choosing-soft-plastic-colors-for-bass
+  tacklevillage-chart: https://tacklevillage.com/fishing-lure-color-selection-chart/
+
+# Mapping to the engine's existing color tags (pools.py COLOR_DETECTABILITY_TAGS)
+tag_by_clarity:
+  clear: REALISM        # natural / translucent / forage-matching
+  stained: SIGNAL       # bright: chartreuse, firetiger, red
+  muddy: SILHOUETTE     # dark: black/blue, junebug (plus chartreuse SIGNAL)

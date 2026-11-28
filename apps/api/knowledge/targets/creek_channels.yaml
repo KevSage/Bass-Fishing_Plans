@@ -1,0 +1,21 @@
+# Target: creek channels — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: creek channels
+confidence: consensus
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 4
+- 25
+notes: 'Migration highways between deep water and flats. Prespawn: channel turns near spawning flats. Postspawn/summer:
+  sharp bends with brush/rock. Fall: follow shad up creek channels. Winter: some bass stay in creek channels all
+  winter.'
+sources:
+  bassmaster-migration: https://www.bassmaster.com/tips/finding-bass-migration-routes
+  dobyns-postspawn-channels: https://dobynsrods.com/blog/2018-6-12-finding-bass-post-spawnearly-summer-channels/
+  bassresource-fall-migration: https://bassresource.com/fishing/fall-migration-bass.html
+  bassmaster-winter-patterns: https://www.bassmaster.com/how-to/news/winter-patterns/

@@ -1,0 +1,51 @@
+# chatterbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: chatterbait
+family: horizontal_reaction
+confidence: pro
+water_temp_f:
+  ideal:
+  - 56
+  - 74
+  workable:
+  - 50
+  - 85
+  avoid_below: 50
+  note: Best 56–74°F in spring AND fall; slow down in the 50s.
+seasons:
+  winter: avoid
+  prespawn: strong
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 8
+targets:
+- grass edges
+- wind-blown banks
+- docks
+- riprap
+- laydowns
+clarity:
+  clear: 0
+  stained: 2
+  muddy: 2
+light:
+  low_light: 1
+  bright_sun: -1
+wind:
+  calm: 0
+  breezy: 1
+  windy: 1
+cover:
+- grass
+notes: '''Killer'' prespawn and immediate postspawn. Clear-water use contested (natural colors). Summer: grass/low
+  light, not a hot-clear-calm default.'
+sources:
+  tacklewarehouse-bladed-jig: https://www.tacklewarehouse.com/bass-fishing/gear-guides/bladed-jig-patterns-techniques-for-bass-fishing.html
+  gameandfish-chatterbait: https://www.gameandfishmag.com/editorial/blade-baits-bass-fall-fishing/466106
+  outdoorlife-chatterbait: https://www.outdoorlife.com/fishing/how-to-fish-a-chatterbait/
+  coastalangler-chatterbait: https://issuu.com/coastalanglermagazine/docs/ftm_cfc5ef7c57c36e/s/19489540
+  bassmaster-prespawn-chatter: https://www.bassmaster.com/how/little-prespawn-chatter
+  wired2fish-shallow-grass: https://www.wired2fish.com/chatterbait-tips/proven-bladed-jig-bass-fishing-tips-around-shallow-grass

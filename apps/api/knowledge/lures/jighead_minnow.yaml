@@ -1,0 +1,37 @@
+# jighead minnow — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: jighead minnow
+family: hovering_finesse
+confidence: pro
+water_temp_f:
+  ideal:
+  - 38
+  - 52
+  workable:
+  - 35
+  - 60
+  note: Damiki/float-n-fly concept for the coldest water.
+seasons:
+  winter: strong
+  prespawn: conditional
+  spawn: avoid
+  postspawn: avoid
+  summer: avoid
+  fall: conditional
+depth_ft:
+- 15
+- 40
+targets:
+- deep offshore structure
+- brush piles
+- standing timber
+- creek channels
+clarity:
+  clear: 2
+  stained: -1
+  muddy: -2
+notes: Staple on clear highland reservoirs for bass suspended over offshore brush. Needs electronics; poor for covering
+  water.
+sources:
+  wired2fish-damiki: https://www.wired2fish.com/winter-fishing/fishing-the-damiki-rig-for-winter-bass
+  mlf-damiki: https://majorleaguefishing.com/tips/the-profound-simplicity-of-the-damiki-rig/
+  fieldandstream-jighead-minnow: https://fieldandstream.com/fishing/jighead-minnow-rig-bass-fishing

@@ -1,0 +1,20 @@
+# Target: current breaks — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: current breaks
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 1
+- 20
+requires:
+  current: true
+notes: 'River-run reservoirs/tailraces: current dictates where bass sit and when they eat. Bass hold behind abutments,
+  boulders, laydowns, points and ambush passing bait. Some ledges turn on only when generation starts.'
+sources:
+  mlf-current: https://majorleaguefishing.com/tips/2003-10-17-go-with-the-flow/
+  bassresource-current-river: https://bassresource.com/fishing/current-river-fishing.html

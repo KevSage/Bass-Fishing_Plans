@@ -1,0 +1,38 @@
+# mid crankbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: mid crankbait
+family: horizontal_reaction
+confidence: contested
+water_temp_f:
+  ideal:
+  - 48
+  - 62
+  workable:
+  - 45
+  - 75
+  note: Spring once upper 40s/low 50s; fall ~45–55°F. Thresholds vary by source.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 6
+- 12
+targets:
+- depth breaks
+- offshore points
+- channel swings
+- transitions
+clarity:
+  clear: 0
+  stained: 1
+  muddy: 1
+notes: Transition bait between deep and shallow fish. Wide-wobble round bodies in murky water; thin-sided faster
+  in clearer water.
+sources:
+  wired2fish-fall-cranks: https://www.wired2fish.com/fall-fishing/choosing-crankbaits-for-fall-bass
+  mtb-crankbaits: https://mysterytacklebox.com/blogs/fish-tales/everything-ever-wanted-know-crankbaits
+  tacklewarehouse-medium-diving: https://www.tacklewarehouse.com/learning-center/gear-guides/medium-diving-crankbait-patterns-techniques-for-bass-fishing.html
+  bassresource-september-crank: https://www.bassresource.com/fishing/september-crankbait.html

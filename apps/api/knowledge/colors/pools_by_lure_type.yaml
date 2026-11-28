@@ -1,0 +1,35 @@
+# Recommended color pools per lure type, with gaps found vs. pools.py (Nov 28, 2026).
+# `add` = essential colors missing today; `fix` = structural problems.
+
+bottom_jigs:            # football jig, casting/flipping jig
+  colors: [green pumpkin, black/blue, peanut butter & jelly, green pumpkin orange, brown, watermelon]
+  clarity: { clear: [green pumpkin, watermelon, brown], stained: [green pumpkin orange, peanut butter & jelly], muddy: [black/blue] }
+  fix: "Today these jigs use the bladed/skirted pool, which lets a football jig come out 'sexy shad' or 'chartreuse'. Give them their own pool."
+  sources:
+    tacklewarehouse-football-jig: https://www.tacklewarehouse.com/bass-fishing/gear-guides/football-jig-patterns-techniques-for-bass-fishing.html
+    hookedin-best-jigs: https://hookedinfishing.com/jigs/best-jigs/
+dropshot:
+  colors: [morning dawn, green pumpkin, smoke, motor oil, watermelon red, shad]
+  clarity: { clear: [smoke, motor oil, green pumpkin, shad], stained: [morning dawn, green pumpkin], muddy: [green pumpkin] }
+  add: [motor oil]
+  fix: "Dropshot has NO entry in LURE_COLOR_POOL_MAP today."
+  sources:
+    outdoorlife-dropshot-baits: https://www.outdoorlife.com/gear/best-drop-shot-baits/
+    tacklevillage-soft-colors: https://tacklevillage.com/best-soft-bait-colors-for-bass/
+soft_swimbaits_and_flukes:   # paddle tail, soft jerkbait, underspin, jighead minnow
+  colors: [white, pearl, shad, smoke, ghost shad, tennessee shad, electric shad, bluegill, green pumpkin]
+  clarity: { clear: [smoke, ghost shad, tennessee shad, shad], stained: [pearl, white, electric shad], muddy: [white, electric shad] }
+  add: [smoke, ghost shad, tennessee shad, electric shad]
+  fix: "Only 5 colors today, none translucent — no proper clear-water option."
+  sources:
+    tacklewarehouse-super-fluke: https://www.tacklewarehouse.com/Zoom_Salty_Super_Fluke/descpage-ZSF.html
+    bassresource-fluke-colors: https://www.bassresource.com/bass-fishing-forums/topic/141896-fluke-color-selection-criteria/
+    bassresource-paddletail: https://www.bassresource.com/fishing/paddletail-swimbait-tactics.html
+crankbaits:
+  colors: [sexy shad, chartreuse/black, chartreuse shad, red craw, craw, bluegill, ghost shad, citrus shad, firetiger, black/blue, chrome, gold]
+  clarity: { clear: [ghost shad, chrome, sexy shad], stained: [chartreuse shad, citrus shad, firetiger, chartreuse/black], muddy: [black/blue, chartreuse/black] }
+  add: [chartreuse shad]       # KVD: brighter chartreuse shad as water gets dirtier
+  sources:
+    bassmaster-kvd-crank-colors: https://develop.bassmaster.com/how-to/news/vandams-6-best-crankbait-colors/
+    wired2fish-crank-color-guide: https://www.wired2fish.com/fishing-tips/a-guide-to-choosing-the-best-crankbait-color
+unchanged_ok: [rigs, bladed/skirted (chatterbait, spinnerbait, buzzbait, swim jig), jerkbait, topwater, frogs]

@@ -1,0 +1,24 @@
+# Target: grass edges — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: grass edges
+confidence: consensus
+seasons:
+  winter: conditional
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: strong
+  fall: strong
+depth_ft:
+- 2
+- 15
+requires:
+  cover: grass
+light:
+  low_light: 1
+  bright_sun: 0
+notes: 'Outside edge of a deep grass line is a summer ''highway''. Low light: bass cruise emergent grass edges.
+  Winter: green grass flats (swim jig) only.'
+sources:
+  bassmaster-grass-dropping: https://bassmaster.com/news/summer-is-grass-dropping-time
+  wired2fish-grass-lines: https://wired2fish.com/summer-fishing/how-to-target-grass-lines-for-summer-bass
+  bassresource-emergent-grass: https://www.bassresource.com/fishing/emergent-grass.html

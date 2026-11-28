@@ -1,0 +1,18 @@
+# Target: transitions — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: transitions
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 2
+- 20
+notes: Transition banks (bank type/steepness changes) concentrate bass moving between seasonal locations in spring
+  and fall.
+sources:
+  bassresource-transition-banks: https://www.bassresource.com/fishing/transition-banks.html
+  bassmaster-migration: https://www.bassmaster.com/tips/finding-bass-migration-routes

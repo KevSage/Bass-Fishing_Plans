@@ -1,0 +1,43 @@
+# lipless crankbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: lipless crankbait
+family: horizontal_reaction
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 40
+  - 60
+  workable:
+  - 38
+  - 72
+  note: Top cold-water search bait; yo-yo/tick grass tops in late winter.
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: avoid
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 1
+- 12
+targets:
+- grass edges
+- flats
+- riprap
+- transitions
+clarity:
+  clear: 0
+  stained: 1
+  muddy: 1
+wind:
+  calm: 0
+  breezy: 1
+  windy: 1
+cover:
+- grass
+notes: Wired2Fish also notes a strong 65–72°F postspawn transition bite; summer use mainly for schooling fish.
+sources:
+  bassmaster-cold-lipless: https://www.bassmaster.com/blog/cold-water-and-lipless-baits-go-together
+  bassresource-prespawn-lipless: https://www.bassresource.com/fishing/lipless-crankbaits-prespawn.html
+  wired2fish-transition-lipless: https://www.wired2fish.com/spring-fishing-tips/fishing-lipless-cranks-for-transition-bass
+  mtb-cold-cranking: https://mysterytacklebox.com/blogs/fish-tales/cold-water-cranking-lipless-vs-billed-crankbaits

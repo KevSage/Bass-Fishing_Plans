@@ -1,0 +1,44 @@
+# football jig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: football jig
+family: bottom_dragging
+confidence: consensus
+water_temp_f:
+  ideal:
+  - - 40
+    - 55
+  - - 70
+    - 88
+  workable:
+  - 38
+  - 90
+  note: '''Best at temperature extremes'': slow in cold water, deep dredge in summer heat.'
+seasons:
+  winter: strong
+  prespawn: strong
+  spawn: avoid
+  postspawn: conditional
+  summer: strong
+  fall: conditional
+depth_ft:
+- 8
+- 30
+targets:
+- riprap
+- hard-bottom transitions
+- deep offshore structure
+- offshore points
+- depth breaks
+clarity:
+  clear: 1
+  stained: 1
+  muddy: 0
+cover:
+- rock
+- hard bottom
+notes: Requires rock/hard bottom. Summer ledges, humps, roadbeds 12–30 ft. Crawfish imitation on rock in winter.
+  Not a shallow spawn/postspawn default.
+sources:
+  bassmaster-football-season: https://bassmaster.com/how-to/news/its-always-football-season
+  gameandfish-football-summer: https://www.gameandfishmag.com/editorial/football-jig-go-deep-for-summer-bass/379853
+  wired2fish-prespawn-football: https://wired2fish.com/spring-fishing-tips/how-to-catch-prespawn-bass-with-football-jigs
+  wired2fish-summer-football: https://wired2fish.com/summer-fishing/summer-bass-fishing-with-football-jigs

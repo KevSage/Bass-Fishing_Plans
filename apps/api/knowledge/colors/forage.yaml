@@ -1,0 +1,17 @@
+rule: forage_color_match
+summary: "When the dominant forage is known, match it within the clarity family."
+confidence: pro
+forage:
+  threadfin_or_gizzard_shad: { prefer: [shad, sexy shad, ghost shad, pearl, white, chrome, tennessee shad] }
+  blueback_herring:
+    prefer: [chrome, pro blue, translucent, ghost shad, smoke, tennessee shad]
+    bright_sun: "Lean chrome, silver and clear when the sky is blue and the sun is bright."
+    night_or_low_light: "Darker crankbaits/spinnerbaits at night."
+    waters: [Lake Lanier]        # extend as other herring lakes are added (Hartwell, Russell, etc. — verify)
+  bluegill_bream: { prefer: [bluegill, green pumpkin, baby bass] }
+  crawfish: { prefer: [red craw, craw, green pumpkin orange, peanut butter & jelly, brown] }
+sources:
+  bassmaster-herring-lakes: https://www.bassmaster.com/column/patrick-walters/must-have-baits-for-blueback-herring-lakes
+  gainesville-bluebacks: https://www.gainesvilletimes.com/sports/outdoors/lake-lanier-fishing-report-bass-eating-blueback-herring/
+  bassmaster-lanier-top-lures: https://www.bassmaster.com/slideshow/top-lures-lake-lanier
+  bassmaster-kvd-crank-colors: https://develop.bassmaster.com/how-to/news/vandams-6-best-crankbait-colors/

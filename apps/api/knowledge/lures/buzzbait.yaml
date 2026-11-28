@@ -1,0 +1,45 @@
+# buzzbait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: buzzbait
+family: topwater_horizontal
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 50
+  - 65
+  workable:
+  - 48
+  - 90
+  note: Fall window from low 60s down to ~50°F; summer heat limits it to the first 35–40 min of light or cloudy
+    days.
+seasons:
+  winter: avoid
+  prespawn: avoid
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 4
+targets:
+- grass edges
+- laydowns
+- shaded banks
+- riprap
+- wind-blown banks
+light:
+  low_light: 2
+  bright_sun: -2
+wind:
+  calm: 0
+  breezy: 1
+  windy: 0
+fronts:
+  pre_front: 1
+notes: Low skies before/after storms; falling barometer. Clacker in chop, squealer when calmer. Darker colors in
+  low light.
+sources:
+  bassmaster-summer-buzz: https://www.bassmaster.com/tips/catch-summer-buzz
+  mlf-strader-fall-buzz: https://majorleaguefishing.com/?p=159169
+  wired2fish-buzzbait-plan: https://wired2fish.com/fall-fishing/a-buzzbait-battle-plan-for-bass
+  bassresource-cold-buzzbait: https://bassresource.com/fishing/cold-buzzbait.html

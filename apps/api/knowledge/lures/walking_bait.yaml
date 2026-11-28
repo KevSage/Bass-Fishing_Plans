@@ -1,0 +1,41 @@
+# walking bait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: walking bait
+family: topwater_horizontal
+confidence: consensus
+water_temp_f:
+  ideal:
+  - 60
+  - 85
+  workable:
+  - 50
+  - 90
+  note: 'Rojas: optimal once water crosses 50°F; early season they want walking over popping.'
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 15
+targets:
+- offshore points
+- flats
+- grass edges
+- transitions
+light:
+  low_light: 2
+  bright_sun: -1
+wind:
+  calm: 1
+  breezy: 1
+  windy: -1
+notes: Needs bass feeding on baitfish; shad migration in fall; postspawn favorite. Translucent in clear water (summer
+  pilot).
+sources:
+  bassmaster-rojas-topwater: https://www.bassmaster.com/tips/dean-rojas-topwater-temperature
+  wired2fish-walking-open-water: https://www.wired2fish.com/summer-fishing/5-tips-for-fishing-walking-topwater-lures-in-open
+  wired2fish-postspawn-topwater: https://wired2fish.com/fishing-tips/4-keys-to-topwater-bites-from-post-spawn-bass
+  mlf-lane-fall-topwater: https://majorleaguefishing.com/tips/follow-bobby-lanes-fall-topwater-approach/

@@ -1,0 +1,42 @@
+# wake bait — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: wake bait
+family: topwater_horizontal
+confidence: pro
+water_temp_f:
+  ideal:
+  - 50
+  - 68
+  workable:
+  - 48
+  - 78
+  note: '''Extremely productive'' below ~68°F; fast in the mid-60s+, slow down as water cools.'
+seasons:
+  winter: avoid
+  prespawn: conditional
+  spawn: conditional
+  postspawn: strong
+  summer: conditional
+  fall: strong
+depth_ft:
+- 0
+- 2
+targets:
+- offshore points
+- grass edges
+- flats
+- laydowns
+light:
+  low_light: 2
+  bright_sun: -1
+sources:
+  omnia-wake-technique: https://www.omniafishing.com/a/refine-your-wake-bait-technique
+  gameandfish-topwater-strategy: https://www.gameandfishmag.com/editorial/topwater-bass-fishing-strategy/529844
+  lurenet-wake-up-bass: https://www.lurenet.com/blog/wake-up-bass-now/
+  mlf-wake-up-bass: https://majorleaguefishing.com/archives/2013-04-02-how-to-wake-up-bass/
+wind:
+  calm: 0
+  breezy: 0
+  windy: -1
+retrieve: Slow, steady V-wake — just fast enough to wake without diving under the surface.
+notes: '''Notorious'' for suspended postspawn largemouth/spots/smallmouth; Suggs throws it when postspawn fish first school
+  offshore. Dawn/dusk V-wake draws big strikes. Use floating line (braid/mono), not fluorocarbon.'

@@ -1,0 +1,17 @@
+# Target: isolated cover — researched Nov 28, 2026. Scores -2..+2; requires = hard gate.
+target: isolated cover
+confidence: pro
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: conditional
+  fall: conditional
+depth_ft:
+- 1
+- 15
+notes: Prespawn bass stage on isolated cover in front of spawning banks.
+sources:
+  fieldandstream-prespawn: https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn
+  wired2fish-read-cover: https://wired2fish.com/fishing-tips/learn-to-read-cover-for-better-bass-fishing

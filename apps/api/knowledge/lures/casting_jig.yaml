@@ -1,0 +1,41 @@
+# casting jig — researched Nov 28, 2026. Scores: -2 (strongly against) .. +2 (strongly for).
+lure: casting jig
+family: bottom_hopping
+confidence: pro
+water_temp_f:
+  ideal:
+  - 45
+  - 75
+  workable:
+  - 40
+  - 90
+  note: Light (5/16–3/8 oz) in cold water, 1/2 oz as it warms; prespawn heats up at 50–55°F.
+seasons:
+  winter: conditional
+  prespawn: strong
+  spawn: conditional
+  postspawn: conditional
+  summer: strong
+  fall: strong
+depth_ft:
+- 1
+- 12
+targets:
+- laydowns
+- docks
+- isolated cover
+- brush piles
+- shaded banks
+light:
+  low_light: 0
+  bright_sun: 1
+cover:
+- wood
+- docks
+notes: 'Summer: shady side of laydowns/docks, upper reservoir. Winter: fewer but bigger bites; wood radiates warmth.
+  Stable weather helps docks.'
+sources:
+  bassmaster-jigs-by-degrees: https://www.bassmaster.com/how-to/slideshow/jigs-by-degrees/
+  wired2fish-flipping-prespawn: https://www.wired2fish.com/spring-fishing-tips/flipping-a-jig-for-prespawn-bass
+  wired2fish-docks-winter-jig: https://www.wired2fish.com/winter-fishing/how-to-fish-boat-docks-with-jigs-for-winter-bass
+  mtb-hot-water: https://mysterytacklebox.com/blogs/fish-tales/fishing-shallow-deep-hot-water-bass
