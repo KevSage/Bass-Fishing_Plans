@@ -202,7 +202,10 @@ class CustomLakeStore:
                 conn.commit()
 
         # 2. Admin Helper: Print the full updated JSON file content
-        self._print_admin_json_export(lake_id, name, city, state, lat, lng, anchors)
+        # Dev aid: dumps the full catalog + this lake to logs for manual promotion.
+        # Off by default (it prints ~0.5 MB per new custom lake).
+        if os.getenv("LAKE_ADMIN_EXPORT") == "1":
+            self._print_admin_json_export(lake_id, name, city, state, lat, lng, anchors)
 
         return lake_id
 
@@ -338,6 +341,9 @@ class CustomLakeStore:
 
         return [self._row_to_custom_lake(dict(row)) for row in rows]
 
+    # Bank anglers stand just outside a drawn outline
+    BOUNDARY_BUFFER_KM = 0.3
+
     def find_by_proximity(
         self,
         email: str,
@@ -346,63 +352,94 @@ class CustomLakeStore:
         radius_km: float = 1.0,
     ) -> Optional[CustomLake]:
         """
-        Find a custom lake within radius of coordinates.
-        Uses simple bounding box then Haversine for accuracy.
-        
-        IMPORTANT: Only matches lakes WITHOUT boundaries (no anchors).
-        Lakes with custom boundaries have their own identity and should not
-        be matched by proximity alone.
+        Find the user's custom lake for a coordinate.
+
+        - Lakes with a drawn boundary (>= 3 anchors) match when the point is
+          inside the outline, or within BOUNDARY_BUFFER_KM of its edge.
+        - Lakes without a boundary match within radius_km of their center.
+
+        Previously, outlined lakes were skipped entirely and the SQL prefilter
+        only considered lakes whose CENTER was within radius_km, so catches on
+        outlined or long/narrow lakes never resolved.
         """
         email_norm = email.lower().strip()
-        
-        # Rough bounding box (1 degree ≈ 111km)
-        lat_delta = radius_km / 111.0
-        lng_delta = radius_km / (111.0 * abs(cos(radians(lat))) + 0.001)
 
+        # A user's custom lakes are a short list: fetch all, filter in Python.
         if self._use_pg:
             with self._pg_conn() as conn:
                 rows = conn.execute(
-                    """
-                    SELECT * FROM user_custom_lakes 
-                    WHERE email = %s
-                      AND lat BETWEEN %s AND %s
-                      AND lng BETWEEN %s AND %s
-                    """,
-                    (
-                        email_norm,
-                        lat - lat_delta, lat + lat_delta,
-                        lng - lng_delta, lng + lng_delta,
-                    ),
+                    "SELECT * FROM user_custom_lakes WHERE email = %s",
+                    (email_norm,),
                 ).fetchall()
         else:
             with self._sqlite_conn() as conn:
                 rows = conn.execute(
-                    """
-                    SELECT * FROM user_custom_lakes 
-                    WHERE email = ?
-                      AND lat BETWEEN ? AND ?
-                      AND lng BETWEEN ? AND ?
-                    """,
-                    (
-                        email_norm,
-                        lat - lat_delta, lat + lat_delta,
-                        lng - lng_delta, lng + lng_delta,
-                    ),
+                    "SELECT * FROM user_custom_lakes WHERE email = ?",
+                    (email_norm,),
                 ).fetchall()
 
-        # Filter by actual distance AND skip lakes with boundaries
+        best: Optional[CustomLake] = None
+        best_score = float("inf")
         for row in rows:
             lake = self._row_to_custom_lake(dict(row))
-            
-            # Skip lakes with custom boundaries - they have their own identity
-            if lake.anchors and len(lake.anchors) >= 3:
-                continue
-            
-            dist = self._haversine(lat, lng, lake.lat, lake.lng)
-            if dist <= radius_km:
-                return lake
+            polygon = self._polygon(lake.anchors)
 
-        return None
+            if polygon:
+                if self._point_in_polygon(lat, lng, polygon):
+                    return lake  # inside an outline is a definitive match
+                edge_km = self._distance_to_polygon_km(lat, lng, polygon)
+                if edge_km <= self.BOUNDARY_BUFFER_KM and edge_km < best_score:
+                    best, best_score = lake, edge_km
+            else:
+                dist = self._haversine(lat, lng, lake.lat, lake.lng)
+                if dist <= radius_km and dist < best_score:
+                    best, best_score = lake, dist
+
+        return best
+
+    @staticmethod
+    def _polygon(anchors) -> Optional[List[tuple]]:
+        pts = []
+        for a in anchors or []:
+            try:
+                pts.append((float(a["lat"]), float(a["lng"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        return pts if len(pts) >= 3 else None
+
+    @staticmethod
+    def _point_in_polygon(lat: float, lng: float, polygon: List[tuple]) -> bool:
+        """Ray casting; polygon is [(lat, lng), ...] in drawing order."""
+        inside = False
+        n = len(polygon)
+        j = n - 1
+        for i in range(n):
+            yi, xi = polygon[i]
+            yj, xj = polygon[j]
+            if (yi > lat) != (yj > lat):
+                x_cross = xi + (lat - yi) * (xj - xi) / (yj - yi)
+                if lng < x_cross:
+                    inside = not inside
+            j = i
+        return inside
+
+    @staticmethod
+    def _distance_to_polygon_km(lat: float, lng: float, polygon: List[tuple]) -> float:
+        """Shortest distance from the point to the outline's edges (local flat approx)."""
+        kx = 111.320 * cos(radians(lat))  # km per degree longitude
+        ky = 110.574                       # km per degree latitude
+        px, py = lng * kx, lat * ky
+        best = float("inf")
+        n = len(polygon)
+        for i in range(n):
+            (ay, ax), (by, bx) = polygon[i], polygon[(i + 1) % n]
+            ax, ay, bx, by = ax * kx, ay * ky, bx * kx, by * ky
+            dx, dy = bx - ax, by - ay
+            seg = dx * dx + dy * dy
+            t = 0.0 if seg == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / seg))
+            cx, cy = ax + t * dx, ay + t * dy
+            best = min(best, ((px - cx) ** 2 + (py - cy) ** 2) ** 0.5)
+        return best
 
     def _haversine(self, lat1: float, lng1: float, lat2: float, lng2: float) -> float:
         """Calculate distance in km between two coordinates."""
