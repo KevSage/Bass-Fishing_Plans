@@ -6,6 +6,7 @@ Uses Clerk Backend API to verify credentials directly, bypassing the client-side
 import os
 import httpx
 import jwt # NEW: Import jwt library
+from app.services.catch_reresolve import reresolve_quietly
 from datetime import datetime, timedelta # NEW: Import datetime for JWT expiration
 from typing import Optional, Dict, Any # NEW: Add Dict, Any for JWKS
 from fastapi import APIRouter, HTTPException, status # NEW: Add status for HTTP errors
@@ -831,6 +832,7 @@ async def mobile_create_custom_lake(request: MobileCreateCustomLakeRequest):
                 anchors=request.anchors,
             )
 
+            reresolve_quietly(email)  # attach past catches to the new lake
             return {"success": True, "lake_id": lake_id}
 
         # No boundaries - check for nearby existing lake
@@ -862,6 +864,7 @@ async def mobile_create_custom_lake(request: MobileCreateCustomLakeRequest):
             anchors=request.anchors,
         )
 
+        reresolve_quietly(email)  # attach past catches to the new lake
         return {"success": True, "lake_id": lake_id}
 
     except Exception as e:
@@ -904,6 +907,7 @@ async def mobile_update_lake_geometry(request: MobileUpdateLakeGeometryRequest):
         if not updated:
             return {"success": False, "error": "Lake not found or access denied"}
 
+        reresolve_quietly(email)  # attach past catches inside the new outline
         return {"success": True}
 
     except Exception as e:
