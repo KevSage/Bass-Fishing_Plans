@@ -4,6 +4,7 @@
  * On web, this defers to Clerk's React SDK
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { clearUserLakes } from "@/lib/user-lakes-store";
 import { isNativePlatform } from '../lib/platform';
 import {
   signInWithPassword,
@@ -234,6 +235,7 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
       await apiSignOut(sessionId);
     }
 
+    clearUserLakes();
     await clearAuth();
 
     setSessionId(null);

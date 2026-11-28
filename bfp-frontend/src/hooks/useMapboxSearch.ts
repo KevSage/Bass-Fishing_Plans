@@ -2,6 +2,7 @@
 import { useState, useCallback } from "react";
 import { getLakesSync } from "@/hooks/useLakes";
 import type { LakeEntry } from "@/lib/lakes-cache";
+import { getUserLakesSync } from "@/lib/user-lakes-store";
 
 export type MapboxFeature = {
   id: string;
@@ -13,6 +14,8 @@ export type MapboxFeature = {
     mapbox_id?: string;
     tier?: number;
     acres?: number;
+    /** Set for the user's own custom lakes */
+    customLakeId?: string;
   };
 };
 
@@ -86,6 +89,31 @@ function searchLakesDatabase(query: string): MapboxFeature[] {
   }));
 }
 
+/**
+ * Search the signed-in user's custom lakes ("My lakes"). Ranked above the
+ * catalog: if you named it, it's almost certainly what you're looking for.
+ */
+function searchUserLakes(query: string): MapboxFeature[] {
+  const q = query.toLowerCase();
+  return getUserLakesSync()
+    .filter((l) => exactSubstringMatch(query, `${l.name} ${l.city || ""} ${l.state || ""}`))
+    .map((l) => {
+      const name = l.name.toLowerCase();
+      const score = name === q ? 3 : name.startsWith(q) ? 2 : 1;
+      return { l, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4)
+    .map(({ l }) => ({
+      id: `user-lake-${l.id}`,
+      place_name: [l.name, l.city, l.state].filter(Boolean).join(", ") + " · My lake",
+      text: l.name,
+      center: [l.lng, l.lat] as [number, number],
+      place_type: ["poi"],
+      properties: { customLakeId: l.id },
+    }));
+}
+
 export function useMapboxSearch(options?: { lakesOnly?: boolean }) {
   const [results, setResults] = useState<MapboxFeature[]>([]);
   const [loading, setLoading] = useState(false);
@@ -102,8 +130,13 @@ export function useMapboxSearch(options?: { lakesOnly?: boolean }) {
     setError(null);
 
     try {
-      // Search local lakes database first
-      const lakeResults = searchLakesDatabase(query);
+      // The user's own lakes first, then the catalog (skip catalog duplicates by name)
+      const userResults = searchUserLakes(query);
+      const userNames = new Set(userResults.map((r) => r.text.toLowerCase()));
+      const lakeResults = [
+        ...userResults,
+        ...searchLakesDatabase(query).filter((r) => !userNames.has(r.text.toLowerCase())),
+      ];
 
       // Also search Mapbox for cities/places (for navigation) - skip if lakesOnly
       let placeResults: MapboxFeature[] = [];

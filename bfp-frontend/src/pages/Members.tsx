@@ -59,6 +59,7 @@ import { compressImage } from "@/lib/image-utils";
 // --- DATA IMPORT ---
 import { getLakesSync } from "@/hooks/useLakes";
 import type { LakeEntry } from "@/lib/lakes-cache";
+import { setUserLakes } from "@/lib/user-lakes-store";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -1033,6 +1034,7 @@ export function Members() {
 
         if (!mounted) return;
         setCustomLakes((res.lakes as any) || []);
+        setUserLakes(res.lakes || []); // share with lake search
       } catch (err) {
         console.error("Error fetching custom lakes:", err);
       }
