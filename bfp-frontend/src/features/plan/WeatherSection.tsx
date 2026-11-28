@@ -648,7 +648,9 @@ const TemperatureDisplay = ({
               border: "1px solid rgba(255,255,255,0.15)",
               borderRadius: 8,
               padding: "8px 12px",
-              width: 180,
+              width: "max-content",
+              maxWidth: "min(260px, 80vw)",
+              whiteSpace: "normal",
               zIndex: 100,
               boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
             }}>
@@ -659,8 +661,8 @@ const TemperatureDisplay = ({
                 textAlign: "center",
               }}>
                 {waterSource?.type === "usgs"
-                  ? `Measured by USGS gauge ${waterSource.site_name ?? ""} (${kmToMi(waterSource.distance_km)} away), ${waterSource.age_minutes ?? "?"} min ago`
-                  : "Water temp is estimated based on the past 5 days of air temperature trends"}
+                  ? `Measured by a USGS gauge ${kmToMi(waterSource.distance_km)} away · ${waterSource.age_minutes ?? "?"} min ago`
+                  : "Estimated from the last 5 days of air temperatures (no USGS gauge nearby)"}
               </div>
               {/* Tooltip arrow */}
               <div style={{

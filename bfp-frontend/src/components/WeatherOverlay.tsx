@@ -440,6 +440,10 @@ export function WeatherOverlay({
       tempLow: weatherData.temp_low ?? null,
       feelsLike: weatherData.feels_like_f ?? weatherData.temp_f ?? null,
       waterTemp: weatherData.water_temp_f ?? weatherData.estimated_water_temp_f ?? null,
+      waterMeasured: weatherData.water_temp_source?.type === "usgs",
+      waterGaugeMi: weatherData.water_temp_source?.distance_km != null
+        ? (weatherData.water_temp_source.distance_km * 0.621371).toFixed(1) : null,
+      waterAgeMin: weatherData.water_temp_source?.age_minutes ?? null,
       condition: weatherData.sky_condition ?? "Unknown",
       pressure: weatherData.pressure_mb ?? null,
       windSpeed: weatherData.wind_mph ?? null,
@@ -561,14 +565,16 @@ export function WeatherOverlay({
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="#4A90E2">
                           <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
                         </svg>
-                        <span className="water-temp-value">~{renderValue(data.waterTemp)}°</span>
+                        <span className="water-temp-value">{data.waterMeasured ? "" : "~"}{renderValue(data.waterTemp)}°</span>
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="2">
                           <circle cx="12" cy="12" r="10" />
                           <path d="M12 16v-4M12 8h.01" />
                         </svg>
                         {showWaterTooltip && (
                           <div className="water-tooltip">
-                            Water temp is estimated based on the past 5 days of air temperature trends
+                            {data.waterMeasured
+                              ? `Measured by a USGS gauge ${data.waterGaugeMi ?? "?"} mi away · ${data.waterAgeMin ?? "?"} min ago`
+                              : "Estimated from the last 5 days of air temperatures (no USGS gauge nearby)"}
                             <div className="water-tooltip-arrow" />
                           </div>
                         )}
@@ -788,7 +794,7 @@ export function WeatherOverlay({
         .hero-temp { font-size: 3.2rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: #fff; }
         .water-temp-row { position: relative; display: flex; align-items: center; gap: 5px; background: rgba(74, 144, 226, 0.12); border: 1px solid rgba(74, 144, 226, 0.25); padding: 4px 10px; border-radius: 10px; cursor: help; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
         .water-temp-value { font-size: 0.9rem; font-weight: 700; color: #4A90E2; }
-        .water-tooltip { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.95); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 10px 14px; width: 200px; z-index: 9999; box-shadow: 0 4px 16px rgba(0,0,0,0.5); font-size: 0.7rem; color: rgba(255,255,255,0.9); line-height: 1.4; text-align: center; -webkit-user-select: none; user-select: none; }
+        .water-tooltip { position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.95); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; padding: 10px 14px; width: max-content; max-width: min(260px, 80vw); white-space: normal; z-index: 9999; box-shadow: 0 4px 16px rgba(0,0,0,0.5); font-size: 0.7rem; color: rgba(255,255,255,0.9); line-height: 1.4; text-align: center; -webkit-user-select: none; user-select: none; }
         .water-tooltip-arrow { position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 7px solid rgba(0, 0, 0, 0.95); }
         .temp-details { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
         .temp-detail { font-size: 0.85rem; font-weight: 600; color: rgba(255,255,255,0.6); }
