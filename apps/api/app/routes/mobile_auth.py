@@ -890,17 +890,19 @@ async def mobile_update_lake_geometry(request: MobileUpdateLakeGeometryRequest):
 
     try:
         # Verify the lake belongs to this user
-        lake = custom_lake_store.get_by_id(request.lake_id, email)
+        lake = custom_lake_store.get(request.lake_id, email)
         if not lake:
             return {"success": False, "error": "Lake not found or access denied"}
 
-        # Update the geometry
-        custom_lake_store.update_geometry(
+        # Update the geometry. (update_geometry takes no `acres`; passing it raised
+        # TypeError, so every mobile outline save failed while returning HTTP 200.)
+        updated = custom_lake_store.update_geometry(
             lake_id=request.lake_id,
             email=email,
             anchors=request.anchors,
-            acres=request.acres,
         )
+        if not updated:
+            return {"success": False, "error": "Lake not found or access denied"}
 
         return {"success": True}
 
