@@ -318,3 +318,23 @@ async def backfill_catch_weather(
             users.append({"email": email, **result})
 
     return {"dry_run": request.dry_run, "users_checked": len(emails), "users": users}
+
+
+class ImportWaterIndexRequest(BaseModel):
+    state: str                        # two-letter code, one state per call (~20-60 s)
+
+
+@router.post("/import-water-index")
+async def import_water_index(
+    request: ImportWaterIndexRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Import every named lake/reservoir ≥ 5 acres in a state from USGS (GNIS + NHD)
+    into the water index used by lake search. Safe to re-run (upserts)."""
+    verify_admin(password)
+    from app.services import water_index
+    try:
+        result = await water_index.import_state(request.state)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {**result, "index_by_state": water_index.stats()}

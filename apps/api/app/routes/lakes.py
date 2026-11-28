@@ -682,3 +682,63 @@ async def usgs_waterbody(lat: float, lng: float, buffer_m: float = 300):
         "anchors": anchors,                       # shoreline, pin-compatible
         "islands": [[{"lat": y, "lng": x} for x, y in r] for r in wb["rings"] if r is not shore],
     }
+
+
+# =============================================================================
+# WATER INDEX: every named public lake (USGS GNIS + NHD); see services/water_index.py
+# =============================================================================
+
+@router.get("/lakes/search")
+async def search_water_index(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
+                             limit: int = 8, state: Optional[str] = None):
+    """Named public lakes matching q, ranked by name match, then size and distance."""
+    from app.services import water_index
+    return {"results": water_index.search(q, lat=lat, lng=lng, limit=max(1, min(limit, 25)), state=state)}
+
+
+@router.get("/lakes/water/{gnis_id}")
+async def water_by_gnis(gnis_id: str):
+    """One indexed lake plus its official shoreline (all NHD pieces).
+
+    `anchors` = largest piece's shoreline in pin format (Lake Builder / custom
+    lake geometry); `pieces` = every piece's rings for drawing big split reservoirs."""
+    import httpx
+    from app.services import water_index
+    from app.services.usgs_lakes import (NHD_WATERBODY_QUERY, SIMPLIFY_DEG, USGSWaterbodyStore,
+                                         _parse, outer_ring)
+
+    lake = water_index.get(gnis_id)
+    if not lake:
+        raise HTTPException(status_code=404, detail="Lake not in index")
+
+    store = USGSWaterbodyStore()
+    pieces = [p for p in (store.get(i) for i in lake["nhd_ids"]) if p]
+    if len(pieces) < len(lake["nhd_ids"]):
+        try:
+            ids = ",".join(f"'{i}'" for i in lake["nhd_ids"])
+            async with httpx.AsyncClient(timeout=15) as client:
+                resp = await client.post(NHD_WATERBODY_QUERY, data={
+                    "where": f"PERMANENT_IDENTIFIER IN ({ids})",
+                    "outFields": "PERMANENT_IDENTIFIER,GNIS_NAME,AREASQKM,ELEVATION,FTYPE",
+                    "returnGeometry": "true", "outSR": 4326, "maxAllowableOffset": SIMPLIFY_DEG,
+                    "geometryPrecision": 6, "f": "json"})
+            resp.raise_for_status()
+            pieces = [wb for wb in (_parse(f) for f in resp.json().get("features") or []) if wb]
+            for wb in pieces:
+                store.put(wb)
+        except Exception as e:
+            print(f"[water index] outline fetch failed for {gnis_id}: {e}")
+            pieces = pieces or []
+
+    pieces.sort(key=lambda wb: -(wb.get("area_acres") or 0))
+    anchors = []
+    if pieces:
+        shore = outer_ring(pieces[0]["rings"])
+        step = max(1, len(shore) // MAX_OUTLINE_POINTS)
+        anchors = [{"lat": y, "lng": x} for x, y in shore[::step]]
+    return {
+        **{k: lake[k] for k in ("gnis_id", "name", "kind", "state", "county", "lat", "lng", "acres", "bbox")},
+        "normal_pool_ft": pieces[0].get("elevation_ft") if pieces else None,
+        "anchors": anchors,
+        "pieces": [[[{"lat": y, "lng": x} for x, y in r] for r in wb["rings"]] for wb in pieces],
+    }
