@@ -1,0 +1,14 @@
+rule: summer_hot_clear_calm
+when: { phase: summer, water_temp_f: ">= 80", sky: sunny, wind_mph: "< 6", clarity: clear }
+summary: "Bass relate to deeper offshore structure; slower/deeper presentations lead."
+favor: [deep crankbait, dropshot, football jig, carolina rig, shaky head]
+favor_early_low_light: [walking bait, popper]       # translucent in clear water
+targets: [deep offshore structure, depth breaks, creek channels, offshore points]
+depth_ft: [15, 30]
+confidence: consensus
+notes: "Football jig not confirmed by this pilot's sources — keep at current weight until sourced."
+sources:
+  bassresource-hot-weather: https://www.bassresource.com/fishing/hot_weather_fishing.html
+  realtree-summer: https://realtree.com/fishing/articles/5-top-lures-for-summertime-bass-fishing
+  bassresource-clear-water: https://www.bassresource.com/fishing/clear-water-lures.html
+  wired2fish-summer: https://www.wired2fish.com/summer-fishing/the-best-summer-bass-lures
