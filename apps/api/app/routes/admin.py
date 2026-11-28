@@ -6,6 +6,7 @@ Protected by simple password authentication.
 from __future__ import annotations
 
 import os
+import secrets
 import json
 from pathlib import Path
 from typing import Optional, List, Any
@@ -17,11 +18,14 @@ from app.services.subscribers import SubscriberStore
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 # Admin password - set via environment variable or use default
-ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "bass2025")
+# No default: if ADMIN_PASSWORD is unset, admin routes are disabled.
+ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD")
 
 def verify_admin(password: str = Header(..., alias="X-Admin-Password")):
     """Verify admin password from header."""
-    if password != ADMIN_PASSWORD:
+    if not ADMIN_PASSWORD:
+        raise HTTPException(status_code=503, detail="Admin is disabled: ADMIN_PASSWORD not configured")
+    if not secrets.compare_digest(password, ADMIN_PASSWORD):
         raise HTTPException(status_code=401, detail="Invalid admin password")
 
 
