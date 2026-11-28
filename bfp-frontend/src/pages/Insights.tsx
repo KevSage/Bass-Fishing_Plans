@@ -284,14 +284,76 @@ const WEIGHT_BUCKETS = [
 function calculateWeightDistribution(entries: CatchEntry[]): WeightBucket[] {
   const buckets = WEIGHT_BUCKETS.map(b => ({ ...b, count: 0 }));
 
+  // Bins are [min, max). Only catches with a recorded weight > 0 are binned,
+  // so the bars always sum to the "weighed" count shown above them.
   entries.forEach(e => {
-    if (e.weight && e.weight > 0) {
-      const bucket = buckets.find(b => e.weight! >= b.min && e.weight! < b.max);
+    const w = Number(e.weight);
+    if (w > 0) {
+      const bucket = buckets.find(b => w >= b.min && w < b.max);
       if (bucket) bucket.count++;
     }
   });
 
   return buckets;
+}
+
+// -----------------------------------------------------------------------------
+// FACETED FILTERS (Weight Distribution)
+// Every facet narrows the same population (AND). Each dropdown lists only the
+// values that still have catches given the OTHER active facets, with counts.
+// -----------------------------------------------------------------------------
+type FacetKey = "lake" | "lure" | "technique";
+type FacetSelection = Partial<Record<FacetKey, string>>;
+const FACET_KEYS: FacetKey[] = ["lake", "technique", "lure"];
+const FACET_LABELS: Record<FacetKey, string> = { lake: "Lake", lure: "Lure", technique: "Technique" };
+
+function techniqueOf(lure: string): string {
+  return LURE_OPTIONS.find((o) => o.value === lure)?.category || "Other";
+}
+
+function facetValue(e: CatchEntry, key: FacetKey): string {
+  if (key === "lake") return e.lakeName || "Unknown Water";
+  if (key === "lure") return e.lure || "Unknown";
+  return techniqueOf(e.lure);
+}
+
+function applyFacets(entries: CatchEntry[], sel: FacetSelection, skip?: FacetKey): CatchEntry[] {
+  return entries.filter((e) =>
+    FACET_KEYS.every((k) => k === skip || !sel[k] || facetValue(e, k) === sel[k]),
+  );
+}
+
+function facetOptions(entries: CatchEntry[], sel: FacetSelection, key: FacetKey) {
+  const counts: Record<string, number> = {};
+  applyFacets(entries, sel, key).forEach((e) => {
+    const v = facetValue(e, key);
+    counts[v] = (counts[v] || 0) + 1;
+  });
+  return Object.entries(counts)
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+}
+
+/**
+ * Set one facet. The newly changed facet wins: any other selection that no
+ * longer has matching catches is cleared (checked in FACET_KEYS order, so a
+ * compatible selection is never dropped). Returns the cleared facet labels.
+ */
+function setFacet(
+  entries: CatchEntry[],
+  sel: FacetSelection,
+  key: FacetKey,
+  value: string | undefined,
+): { next: FacetSelection; cleared: string[] } {
+  const next: FacetSelection = { [key]: value || undefined };
+  const cleared: string[] = [];
+  FACET_KEYS.forEach((k) => {
+    if (k === key || !sel[k]) return;
+    const trial = { ...next, [k]: sel[k] };
+    if (applyFacets(entries, trial).length > 0) next[k] = sel[k];
+    else cleared.push(FACET_LABELS[k]);
+  });
+  return { next, cleared };
 }
 
 function normalizeSpecies(raw?: string | null): string {
@@ -709,10 +771,15 @@ export function Insights() {
   const [upgradeMessage, setUpgradeMessage] = useState("");
 
   // DISTRIBUTION FILTER
-  const [distributionFilter, setDistributionFilter] = useState<{
-    type: "all" | "lake" | "lure" | "technique";
-    value?: string;
-  }>({ type: "all" });
+  const [distFacets, setDistFacets] = useState<FacetSelection>({});
+  const [distBucket, setDistBucket] = useState<string | null>(null);
+  const [distNotice, setDistNotice] = useState<string | null>(null);
+  const hasDistFilter = Object.values(distFacets).some(Boolean) || !!distBucket;
+  const clearDistFilters = () => {
+    setDistFacets({});
+    setDistBucket(null);
+    setDistNotice(null);
+  };
 
   const triggerUpgrade = (msg: string) => {
     setUpgradeMessage(msg);
@@ -765,25 +832,34 @@ export function Insights() {
 
   // Filtered weight distribution based on selected filter
   const filteredDistribution = useMemo(() => {
-    let filteredEntries = entries;
-
-    if (distributionFilter.type === "lake" && distributionFilter.value) {
-      filteredEntries = entries.filter(e => e.lakeName === distributionFilter.value);
-    } else if (distributionFilter.type === "lure" && distributionFilter.value) {
-      filteredEntries = entries.filter(e => e.lure === distributionFilter.value);
-    } else if (distributionFilter.type === "technique" && distributionFilter.value) {
-      filteredEntries = entries.filter(e => {
-        const opt = LURE_OPTIONS.find(o => o.value === e.lure);
-        return opt?.category === distributionFilter.value;
-      });
-    }
-
+    const scoped = applyFacets(entries, distFacets);
+    const weighed = scoped.filter((e) => Number(e.weight) > 0);
+    const weighedTotal = weighed.reduce((sum, e) => sum + Number(e.weight), 0);
     return {
-      buckets: calculateWeightDistribution(filteredEntries),
-      totalCount: filteredEntries.length,
-      totalWeight: filteredEntries.reduce((sum, e) => sum + (e.weight || 0), 0),
+      entries: scoped,
+      buckets: calculateWeightDistribution(scoped),
+      totalCount: scoped.length,
+      weighedCount: weighed.length,
+      totalWeight: weighedTotal,
+      avgWeight: weighed.length > 0 ? weighedTotal / weighed.length : 0,
+      options: {
+        lake: facetOptions(entries, distFacets, "lake"),
+        lure: facetOptions(entries, distFacets, "lure"),
+        technique: facetOptions(entries, distFacets, "technique"),
+      },
     };
-  }, [entries, distributionFilter]);
+  }, [entries, distFacets]);
+
+  const changeDistFacet = (key: FacetKey, value: string) => {
+    const { next, cleared } = setFacet(entries, distFacets, key, value);
+    setDistFacets(next);
+    setDistBucket(null);
+    setDistNotice(
+      cleared.length
+        ? `${cleared.join(" and ")} cleared: no matching catches with ${value}`
+        : null,
+    );
+  };
 
   // --- ACTIONS ---
 
@@ -827,7 +903,7 @@ export function Insights() {
     setActiveFilter(null);
     // Reset distribution filter when leaving distribution view
     if (view !== "distribution") {
-      setDistributionFilter({ type: "all" });
+      clearDistFilters();
     }
   };
 
@@ -844,7 +920,16 @@ export function Insights() {
 
     let data = [...entries];
 
-    if (activeView === "lakes" && selectedLake) {
+    if (activeView === "distribution") {
+      data = filteredDistribution.entries;
+      const b = WEIGHT_BUCKETS.find((x) => x.label === distBucket);
+      if (b) {
+        data = data.filter((e) => {
+          const w = Number(e.weight);
+          return w >= b.min && w < b.max && w > 0;
+        });
+      }
+    } else if (activeView === "lakes" && selectedLake) {
       data = data.filter((e) => e.lakeName === selectedLake);
     } else if (activeView === "best_day" && stats.bestDay) {
       data = data.filter((e) => e.caughtAt.startsWith(stats.bestDay!.date));
@@ -865,7 +950,7 @@ export function Insights() {
     return data.sort(
       (a, b) => new Date(b.caughtAt).getTime() - new Date(a.caughtAt).getTime(),
     );
-  }, [entries, activeView, selectedLake, activeFilter, stats]);
+  }, [entries, activeView, selectedLake, activeFilter, stats, filteredDistribution, distBucket]);
 
   const getLakeImage = (lakeName: string) => {
     const lake = stats.lakes.find((l) => l.name === lakeName);
@@ -1103,72 +1188,43 @@ export function Insights() {
         {/* WEIGHT DISTRIBUTION */}
         {activeView === "distribution" && (
           <div className="hero-distribution">
-            {/* Filter chips */}
+            {/* Filter chips: each dropdown only offers values that still have catches */}
             <div className="distribution-filters">
               <button
-                className={`dist-filter-chip ${distributionFilter.type === "all" ? "active" : ""}`}
-                onClick={() => setDistributionFilter({ type: "all" })}
+                className={`dist-filter-chip ${!hasDistFilter ? "active" : ""}`}
+                onClick={clearDistFilters}
               >
                 All Catches
               </button>
-              <div className="dist-filter-group">
-                <span className="dist-filter-label">Lake</span>
-                <select
-                  value={distributionFilter.type === "lake" ? distributionFilter.value : ""}
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setDistributionFilter({ type: "lake", value: e.target.value });
-                    }
-                  }}
-                  className="dist-filter-select"
-                >
-                  <option value="">Select...</option>
-                  {stats.lakes.map(lake => (
-                    <option key={lake.name} value={lake.name}>{lake.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="dist-filter-group">
-                <span className="dist-filter-label">Lure</span>
-                <select
-                  value={distributionFilter.type === "lure" ? distributionFilter.value : ""}
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setDistributionFilter({ type: "lure", value: e.target.value });
-                    }
-                  }}
-                  className="dist-filter-select"
-                >
-                  <option value="">Select...</option>
-                  {stats.uniqueLures.map(lure => (
-                    <option key={lure} value={lure}>{capitalize(lure)}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="dist-filter-group">
-                <span className="dist-filter-label">Technique</span>
-                <select
-                  value={distributionFilter.type === "technique" ? distributionFilter.value : ""}
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setDistributionFilter({ type: "technique", value: e.target.value });
-                    }
-                  }}
-                  className="dist-filter-select"
-                >
-                  <option value="">Select...</option>
-                  {stats.uniqueTechniques.map(tech => (
-                    <option key={tech} value={tech}>{tech}</option>
-                  ))}
-                </select>
-              </div>
+              {FACET_KEYS.map((key) => (
+                <div className="dist-filter-group" key={key}>
+                  <span className="dist-filter-label">{FACET_LABELS[key]}</span>
+                  <select
+                    value={distFacets[key] || ""}
+                    onChange={(e) => changeDistFacet(key, e.target.value)}
+                    className={`dist-filter-select ${distFacets[key] ? "selected" : ""}`}
+                    aria-label={`Filter by ${FACET_LABELS[key]}`}
+                  >
+                    <option value="">All</option>
+                    {filteredDistribution.options[key].map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {key === "lure" ? capitalize(o.value) : o.value} ({o.count})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
             </div>
+            {distNotice && <div className="dist-notice">{distNotice}</div>}
 
             {/* Summary stats */}
             <div className="distribution-summary">
               <div className="dist-stat">
                 <span className="dist-stat-value">{filteredDistribution.totalCount}</span>
                 <span className="dist-stat-label">Fish</span>
+                {filteredDistribution.weighedCount < filteredDistribution.totalCount && (
+                  <span className="dist-stat-sub">{filteredDistribution.weighedCount} weighed</span>
+                )}
               </div>
               <div className="dist-stat">
                 <span className="dist-stat-value">{filteredDistribution.totalWeight.toFixed(1)}</span>
@@ -1176,9 +1232,9 @@ export function Insights() {
               </div>
               <div className="dist-stat">
                 <span className="dist-stat-value">
-                  {filteredDistribution.totalCount > 0
-                    ? (filteredDistribution.totalWeight / filteredDistribution.totalCount).toFixed(2)
-                    : "0"}
+                  {filteredDistribution.weighedCount > 0
+                    ? filteredDistribution.avgWeight.toFixed(2)
+                    : "–"}
                 </span>
                 <span className="dist-stat-label">Avg lbs</span>
               </div>
@@ -1190,7 +1246,14 @@ export function Insights() {
                 const maxCount = Math.max(...filteredDistribution.buckets.map(b => b.count), 1);
                 const percent = (bucket.count / maxCount) * 100;
                 return (
-                  <div key={bucket.label} className="dist-bar-row">
+                  <button
+                    key={bucket.label}
+                    type="button"
+                    className={`dist-bar-row ${distBucket === bucket.label ? "active" : ""} ${distBucket && distBucket !== bucket.label ? "dimmed" : ""}`}
+                    disabled={bucket.count === 0}
+                    onClick={() => setDistBucket(distBucket === bucket.label ? null : bucket.label)}
+                    aria-label={`${bucket.label}: ${bucket.count} fish`}
+                  >
                     <span className="dist-bar-label">{bucket.label}</span>
                     <div className="dist-bar-track">
                       <div
@@ -1199,17 +1262,14 @@ export function Insights() {
                       />
                     </div>
                     <span className="dist-bar-count">{bucket.count}</span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
 
-            {distributionFilter.type !== "all" && (
-              <button
-                className="dist-clear-btn"
-                onClick={() => setDistributionFilter({ type: "all" })}
-              >
-                Clear Filter
+            {hasDistFilter && (
+              <button className="dist-clear-btn" onClick={clearDistFilters}>
+                Clear Filters
               </button>
             )}
           </div>
@@ -1256,8 +1316,8 @@ export function Insights() {
         )}
       </div>
 
-      {/* PHOTO WALL (Hidden for PBs and Distribution) */}
-      {activeView !== "pbs" && activeView !== "distribution" && (
+      {/* PHOTO WALL (Hidden for PBs; on Distribution it shows the filtered fish) */}
+      {activeView !== "pbs" && (
         <div className="photo-wall">
           <div className="wall-header">
             <span className="wall-count">{filteredEntries.length} Catches</span>
@@ -1507,7 +1567,13 @@ export function Insights() {
         .dist-stat-label { font-size: 0.75rem; color: rgba(255,255,255,0.5); text-transform: uppercase; }
 
         .distribution-chart { display: flex; flex-direction: column; gap: 10px; }
-        .dist-bar-row { display: flex; align-items: center; gap: 12px; }
+        .dist-bar-row { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: none; padding: 2px 0; cursor: pointer; font: inherit; color: inherit; transition: opacity 0.2s; }
+        .dist-bar-row:disabled { cursor: default; }
+        .dist-bar-row.dimmed { opacity: 0.4; }
+        .dist-bar-row.active .dist-bar-fill { background: linear-gradient(90deg, #FBBF24 0%, #F59E0B 100%); }
+        .dist-filter-select.selected { border-color: rgba(99,179,237,0.7); }
+        .dist-notice { font-size: 0.78rem; color: rgba(251,191,36,0.85); text-align: center; margin-top: -4px; }
+        .dist-stat-sub { font-size: 0.7rem; color: rgba(255,255,255,0.4); }
         .dist-bar-label { font-size: 0.8rem; color: rgba(255,255,255,0.7); width: 80px; flex-shrink: 0; text-align: right; }
         .dist-bar-track { flex: 1; height: 24px; background: rgba(255,255,255,0.08); border-radius: 6px; overflow: hidden; }
         .dist-bar-fill { height: 100%; background: linear-gradient(90deg, #4A90E2 0%, #63B3ED 100%); border-radius: 6px; transition: width 0.5s ease; min-width: 2px; }
