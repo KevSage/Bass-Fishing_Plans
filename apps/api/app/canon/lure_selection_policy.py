@@ -612,8 +612,9 @@ L) WATER TEMPERATURE → LURE COMPATIBILITY (MANDATORY CHECK)
 ═══════════════════════════════════════════════════════════════════════════════
 
 🚨 CRITICAL: Before finalizing lure selection, you MUST verify the lure is appropriate
-for the current water temperature. Use weather.estimated_water_temp_f (calculated from
-5-day air temperature history, already provided in weather context).
+for the current water temperature. Use weather.water_temp_f. When
+weather.water_temp_source is "usgs" it is MEASURED by a nearby USGS gauge — trust it over
+weather.estimated_water_temp_f (an estimate from 5-day air temperature history).
 
 OPTIMAL WATER TEMPERATURE RANGES BY LURE:
 

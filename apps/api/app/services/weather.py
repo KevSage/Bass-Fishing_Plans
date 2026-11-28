@@ -148,6 +148,15 @@ def format_local_time(unix_ts: int, offset_seconds: int) -> str:
 # --- MAIN SERVICE LOGIC ---
 
 async def get_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
+    """Weather snapshot plus water temperature: measured by a nearby USGS gauge when
+    available (water_temp_f / water_temp_source), otherwise the air-based estimate."""
+    from app.services.usgs_water import apply_measured_water_temp
+
+    snapshot = await _build_weather_snapshot(lat, lon)
+    return await apply_measured_water_temp(snapshot, lat, lon)
+
+
+async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
     """
     Primary entry point. Fetches weather data using Multi-Call Strategy:
     1. Standard Call: Current + Hourly Forecast + Daily Forecast (Future)

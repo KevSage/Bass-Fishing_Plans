@@ -1435,7 +1435,8 @@ async def call_openai_plan(
     # Extract rich policy data from raw
     raw_policy = seasonal_policy.get("raw")
     # Use backend-calculated water temp (based on 5-day air temp history)
-    estimated_water_temp = weather.get("estimated_water_temp_f")
+    # Measured (USGS) when a nearby gauge reports, otherwise the air-based estimate
+    estimated_water_temp = weather.get("water_temp_f", weather.get("estimated_water_temp_f"))
     active_temp_band = _determine_active_temp_band(raw_policy, estimated_water_temp)
     active_modifiers = _extract_active_condition_modifiers(raw_policy, weather)
 
@@ -1540,6 +1541,8 @@ async def call_openai_plan(
 
             # Water Temperature (estimated from 5-day air temp history)
             "estimated_water_temp_f": weather.get("estimated_water_temp_f"),
+            "water_temp_f": weather.get("water_temp_f"),
+            "water_temp_source": (weather.get("water_temp_source") or {}).get("type", "estimate"),
         },
         "accessible_targets": accessible_targets,
         "primary_targets": None,
