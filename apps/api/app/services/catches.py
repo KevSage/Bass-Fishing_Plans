@@ -48,6 +48,11 @@ class Catch:
     weather_source: Optional[str] = None
     water_temp: Optional[float] = None          # °F, measured only
     water_temp_source: Optional[str] = None     # e.g. 'usgs:02335777'
+    # Finder sessions (see app/services/fishing_sessions.py)
+    session_id: Optional[str] = None
+    depth_ft: Optional[float] = None            # mapped depth at the angler's position
+    depth_source: Optional[str] = None          # 'survey_map' | 'manual'
+    depth_model: Optional[str] = None           # e.g. '00320229:v1' (lake id : grid version)
 
 
 class CatchStore:
@@ -111,6 +116,10 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS weather_source TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp DECIMAL(5,2)",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp_source TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS session_id TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS depth_ft DECIMAL(6,1)",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS depth_source TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS depth_model TEXT",
             ):
                 conn.execute(ddl)
             conn.execute(
@@ -152,6 +161,10 @@ class CatchStore:
             weather_source=row.get("weather_source"),
             water_temp=float(row["water_temp"]) if row.get("water_temp") is not None else None,
             water_temp_source=row.get("water_temp_source"),
+            session_id=row.get("session_id"),
+            depth_ft=float(row["depth_ft"]) if row.get("depth_ft") is not None else None,
+            depth_source=row.get("depth_source"),
+            depth_model=row.get("depth_model"),
         )
 
     # -------------------------
@@ -214,6 +227,10 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN weather_source TEXT",
                 "ALTER TABLE catches ADD COLUMN water_temp REAL",
                 "ALTER TABLE catches ADD COLUMN water_temp_source TEXT",
+                "ALTER TABLE catches ADD COLUMN session_id TEXT",
+                "ALTER TABLE catches ADD COLUMN depth_ft REAL",
+                "ALTER TABLE catches ADD COLUMN depth_source TEXT",
+                "ALTER TABLE catches ADD COLUMN depth_model TEXT",
             ):
                 try:
                     conn.execute(ddl)
@@ -336,6 +353,10 @@ class CatchStore:
         pressure: Optional[float] = None,
         sky_condition: Optional[str] = None,
         weather_source: Optional[str] = None,
+        session_id: Optional[str] = None,
+        depth_ft: Optional[float] = None,
+        depth_source: Optional[str] = None,
+        depth_model: Optional[str] = None,
     ) -> str:
         """Create a new catch record. Returns the catch ID.
 
@@ -405,6 +426,10 @@ class CatchStore:
                 )
                 conn.commit()
 
+        session_fields = {k: v for k, v in (("session_id", session_id), ("depth_ft", depth_ft),
+                          ("depth_source", depth_source), ("depth_model", depth_model)) if v is not None}
+        if session_fields:
+            self.update(catch_id, email_norm, **session_fields)
         return catch_id
 
     def get(self, catch_id: str, email: str) -> Optional[Catch]:
@@ -519,6 +544,7 @@ class CatchStore:
             "lake_name", "city", "state", "source",
             "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
             "weather_source", "water_temp", "water_temp_source",
+            "session_id", "depth_ft", "depth_source", "depth_model",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if isinstance(updates.get("lake_name"), str):

@@ -1442,6 +1442,10 @@ class MobileCreateCatchRequest(BaseModel):
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
+    session_id: Optional[str] = None
+    depth_ft: Optional[float] = None
+    depth_source: Optional[str] = None
+    depth_model: Optional[str] = None
 
 
 @router.post("/create-catch")
@@ -1480,6 +1484,10 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
             pressure=request.pressure,
             sky_condition=request.sky_condition,
             weather_source=request.weather_source,
+            session_id=request.session_id,
+            depth_ft=request.depth_ft,
+            depth_source=request.depth_source if request.depth_source in ("survey_map", "manual") else None,
+            depth_model=request.depth_model,
         )
         schedule_fill(background_tasks, catch_id, request.email)  # historical weather + USGS water temp
         return {"success": True, "catch_id": catch_id}
@@ -1552,6 +1560,10 @@ class MobileUpdateCatchRequest(BaseModel):
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None
+    session_id: Optional[str] = None
+    depth_ft: Optional[float] = None
+    depth_source: Optional[str] = None
+    depth_model: Optional[str] = None
 
 
 @router.post("/update-catch")
@@ -1602,6 +1614,9 @@ async def mobile_update_catch(request: MobileUpdateCatchRequest, background_task
             pressure=request.pressure,
             sky_condition=request.sky_condition,
             **provenance_for_update(existing, request),
+            # Session/depth fields only when sent: editing from an older app version keeps them.
+            **{k: getattr(request, k) for k in ("session_id", "depth_ft", "depth_source", "depth_model")
+               if getattr(request, k) is not None},
         )
 
         if not updated_catch:

@@ -147,13 +147,51 @@ def format_local_time(unix_ts: int, offset_seconds: int) -> str:
 
 # --- MAIN SERVICE LOGIC ---
 
+# --- CACHE ---
+# A snapshot costs 7 OpenWeather calls (current, T-4h, 5 daily histories). The map
+# overlay, Finder and plan page all ask for the same ~1 km cell within minutes,
+# and the 5-day history only changes once a day. Per-process, in-memory.
+SNAPSHOT_TTL_S = 10 * 60
+_snapshot_cache: Dict[tuple, tuple] = {}     # cell -> (stored_at, snapshot)
+_history_cache: Dict[tuple, float] = {}      # (cell, utc_date) -> daily high °F
+_stats = {"snapshot_hits": 0, "snapshot_misses": 0, "history_hits": 0,
+          "history_misses": 0, "openweather_calls": 0, "since": time.time()}
+
+
+def _cell(lat: float, lon: float) -> tuple:
+    return (round(lat, 2), round(lon, 2))   # ~1.1 km
+
+
+def weather_cache_stats() -> Dict[str, Any]:
+    s = dict(_stats)
+    total = s["snapshot_hits"] + s["snapshot_misses"]
+    s["snapshot_hit_rate"] = round(s["snapshot_hits"] / total, 3) if total else None
+    s["cached_cells"] = len(_snapshot_cache)
+    s["uptime_s"] = int(time.time() - s.pop("since"))
+    return s
+
+
 async def get_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
     """Weather snapshot plus water temperature: measured by a nearby USGS gauge when
-    available (water_temp_f / water_temp_source), otherwise the air-based estimate."""
+    available (water_temp_f / water_temp_source), otherwise the air-based estimate.
+    Cached per ~1 km cell for 10 minutes."""
+    import copy
     from app.services.usgs_water import apply_measured_water_temp
 
+    key = _cell(lat, lon)
+    hit = _snapshot_cache.get(key)
+    if hit and time.time() - hit[0] < SNAPSHOT_TTL_S:
+        _stats["snapshot_hits"] += 1
+        return copy.deepcopy(hit[1])
+    _stats["snapshot_misses"] += 1
     snapshot = await _build_weather_snapshot(lat, lon)
-    return await apply_measured_water_temp(snapshot, lat, lon)
+    snapshot = await apply_measured_water_temp(snapshot, lat, lon)
+    if not snapshot.get("is_fallback"):
+        _snapshot_cache[key] = (time.time(), copy.deepcopy(snapshot))
+        if len(_snapshot_cache) > 2000:   # bound memory: drop the oldest quarter
+            for k, _ in sorted(_snapshot_cache.items(), key=lambda kv: kv[1][0])[:500]:
+                _snapshot_cache.pop(k, None)
+    return snapshot
 
 
 async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
@@ -186,12 +224,23 @@ async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
 
     # 3. Prepare Historical Daily Calls (Past 5 days) for water temp estimation
     # Timemachine returns hourly data for a specific day, we'll extract daily highs
+    # Daily highs are cached per cell per UTC day: only missing days are fetched.
     now_ts = int(time.time())
-    historical_requests = []
+    cell = _cell(lat, lon)
+    history_days = []   # (days_ago, utc_date, cached_high or None)
     for days_ago in range(1, 6):  # 1 to 5 days ago
-        dt_historical = now_ts - (days_ago * 86400)  # 86400 seconds = 1 day
+        day = datetime.fromtimestamp(now_ts - days_ago * 86400, tz=timezone.utc).date().isoformat()
+        history_days.append((days_ago, day, _history_cache.get((cell, day))))
+    historical_requests = []
+    missing_days = []
+    for days_ago, day, cached in history_days:
+        if cached is not None:
+            _stats["history_hits"] += 1
+            continue
+        _stats["history_misses"] += 1
+        missing_days.append(day)
         historical_requests.append({
-            "lat": lat, "lon": lon, "dt": dt_historical,
+            "lat": lat, "lon": lon, "dt": now_ts - (days_ago * 86400),
             "appid": api_key, "units": "imperial"
         })
 
@@ -210,21 +259,31 @@ async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
         data_std = resp_std.json()
         data_hist = resp_hist.json() if resp_hist.status_code == 200 else {}
 
-        # Fetch historical daily data for water temp (in parallel)
+        _stats["openweather_calls"] += 2
+
+        # Fetch the uncached historical days for water temp (in parallel)
         historical_responses = await asyncio.gather(
             *[client.get(url_hist, params=req) for req in historical_requests],
             return_exceptions=True
         )
-
-        # Extract daily highs from historical data (reverse to get oldest first)
-        daily_highs = []
-        for resp in reversed(historical_responses):
+        _stats["openweather_calls"] += len(historical_requests)
+        fetched: Dict[str, float] = {}
+        for day, resp in zip(missing_days, historical_responses):
             if isinstance(resp, Exception) or resp.status_code != 200:
                 continue
-            hist_data = resp.json()
-            hourly_temps = [h.get("temp", 0) for h in hist_data.get("data", [])]
+            hourly_temps = [h.get("temp", 0) for h in resp.json().get("data", [])]
             if hourly_temps:
-                daily_highs.append(max(hourly_temps))
+                fetched[day] = max(hourly_temps)
+                _history_cache[(cell, day)] = fetched[day]
+        if len(_history_cache) > 20000:
+            _history_cache.clear()
+
+        # Daily highs, oldest first (same order as before caching)
+        daily_highs = []
+        for _, day, cached in reversed(history_days):
+            high = cached if cached is not None else fetched.get(day)
+            if high is not None:
+                daily_highs.append(high)
 
     except Exception as e:
         print(f"Weather API Error: {e}")
@@ -366,6 +425,12 @@ async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
         "wind_gust_mph": curr_gust,
         "wind_direction": degrees_to_cardinal(wind_deg),
         "wind_degrees": wind_deg,
+        # True current wind (Finder's live tile). wind_mph above is the
+        # representative max(now, next 2 h) used by plan generation: keep both.
+        "wind_now_mph": raw_curr_wind,
+        "wind_now_gust_mph": raw_curr_gust or raw_curr_wind,
+        "wind_now_degrees": wind_deg,
+        "wind_now_direction": degrees_to_cardinal(wind_deg),
         
         # Pressure
         "pressure_mb": curr_pressure,
@@ -513,10 +578,12 @@ async def _get_weather_fallback(lat: float, lon: float, api_key: str) -> Dict[st
     narrative = f"Current Wind: {wind_mph}mph. Pressure: {pressure_mb}mb ({pressure_trend}). Sky: {cloud_cover}. Est. Water: {estimated_water_temp}°F."
 
     return {
+        "is_fallback": True,   # degraded source: never cached
         "temp_f": float(temp_f),
         "temp_high": float(temp_high),
         "temp_low": float(temp_low),
         "wind_mph": float(wind_mph),
+        "wind_now_mph": float(wind_mph),   # fallback wind is already the current reading
         "wind_direction": degrees_to_cardinal(wind.get("deg")),
         "cloud_cover": cloud_cover,
         "pressure_mb": float(pressure_mb),

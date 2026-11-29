@@ -87,3 +87,8 @@ def reresolve_quietly(email: str) -> None:
         reresolve_unresolved_catches(email)
     except Exception as e:
         print(f"[Reresolve] skipped for {email}: {e}")
+    try:
+        from app.services.fishing_sessions import reresolve_unidentified_sessions
+        reresolve_unidentified_sessions(email)   # name unidentified Finder sessions too
+    except Exception as e:
+        print(f"[Reresolve] sessions skipped for {email}: {e}")
