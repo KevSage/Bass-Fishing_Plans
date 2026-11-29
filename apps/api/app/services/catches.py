@@ -343,6 +343,8 @@ class CatchStore:
         returns the existing catch ID instead of creating a new one.
         """
         email_norm = email.lower().strip()
+        # "Hard Labor Creek Reservoir " and "Hard Labor Creek Reservoir" must be one lake
+        lake_name = lake_name.strip() if isinstance(lake_name, str) else lake_name
 
         # Check for duplicate before creating
         existing_id = self.find_duplicate(email_norm, date, lat, lng, time)
@@ -516,6 +518,8 @@ class CatchStore:
             "weather_source", "water_temp", "water_temp_source",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
+        if isinstance(updates.get("lake_name"), str):
+            updates["lake_name"] = updates["lake_name"].strip()
 
         # Debug: Log what's being updated
         if "lat" in updates or "lng" in updates:
