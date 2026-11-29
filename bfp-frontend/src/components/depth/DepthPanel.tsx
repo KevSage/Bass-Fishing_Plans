@@ -25,6 +25,7 @@ const SRC_IMG = "depth-shade";
 const SRC_LINES = "depth-lines";
 const MIN_ZOOM = 11;
 const LEVEL_REFRESH_MS = 15 * 60 * 1000;
+const ON_LAKE_M = 30; // Follow me needs you on the water or this close to it (bank, dock)
 // Sit above Members' bottom toolbar (.members-navigation-container: ~80px tall,
 // 10px above the safe area on iOS, 30px on web).
 const ABOVE_DOCK = isNativePlatform() ? 102 : 122;
@@ -197,17 +198,40 @@ export default function DepthPanel({ map, mapReady, email }: Props) {
     };
   }, [map, on, mode]);
 
-  // Follow mode: GPS sets the point; keep the dot in view.
+  // Follow mode: GPS sets the point, but only on (or right beside) this lake.
+  // Off the lake it never starts (and pauses if the angler leaves), instead of
+  // panning the map to wherever the phone happens to be.
   useEffect(() => {
     if (!on || mode !== "follow") return;
     let stopped = false;
+    let started = false;
+    let offLake = 0;
+    const lakeName = visibleLake?.name || "the lake";
+    const stop = (msg: string) => {
+      stopped = true;
+      setToast(msg);
+      setMode("tap");
+      setPoint(null);
+    };
     void (async () => {
       try {
         const id = await Geolocation.watchPosition(
           { enableHighAccuracy: true, timeout: 20000, maximumAge: 2000 },
           (pos) => {
-            if (stopped || !pos) return;
-            const p = { lng: pos.coords.longitude, lat: pos.coords.latitude, acc: pos.coords.accuracy ?? null };
+            const m = modelRef.current;
+            if (stopped || !pos || !m) return;
+            const acc = pos.coords.accuracy ?? null;
+            if (acc != null && acc > 100) return; // too rough to place on the water: wait
+            const p = { lng: pos.coords.longitude, lat: pos.coords.latitude, acc };
+            const near = m.depthAt(p.lng, p.lat, ON_LAKE_M);
+            const onLake = !!near && near.highFt > 0; // within ON_LAKE_M of water at today's level
+            if (!onLake) {
+              if (!started) return stop(`Follow me works on ${lakeName}. You're not there right now.`);
+              if (++offLake >= 3) return stop(`You've left ${lakeName}. Follow me paused.`);
+              return;
+            }
+            started = true;
+            offLake = 0;
             setPoint(p);
             if (map && !map.getBounds()?.contains([p.lng, p.lat])) map.easeTo({ center: [p.lng, p.lat], duration: 600 });
           },
@@ -224,7 +248,7 @@ export default function DepthPanel({ map, mapReady, email }: Props) {
       if (watchRef.current) void Geolocation.clearWatch({ id: watchRef.current });
       watchRef.current = null;
     };
-  }, [on, mode, map]);
+  }, [on, mode, map, visibleLake]);
 
   const close = useCallback(() => {
     setOn(false);
