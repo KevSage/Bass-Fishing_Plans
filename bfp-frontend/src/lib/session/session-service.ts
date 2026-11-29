@@ -359,7 +359,7 @@ export async function syncNow(): Promise<void> {
         body: JSON.stringify({ email, events: items.map((i) => (i as any).event) }),
       }).catch(() => null);
       if (!res) return;
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 401)) {
+      if (res.ok || isRejected(res.status)) {
         const sentIds = new Set(items.map((x) => (x as any).event.id));
         q = readQueue().filter((i) => !(i.kind === "event" && sentIds.has(i.event.id)));
         writeQueue(q);
@@ -384,7 +384,13 @@ async function putHeader(base: string, sid: string, withTrack: boolean, email: s
   }).catch(() => null);
   if (!res) return false;
   if (withTrack && res.ok) lastTrackUpload = Date.now();
-  return res.ok || (res.status >= 400 && res.status < 500 && res.status !== 401);
+  return res.ok || isRejected(res.status);
+}
+
+/** The server looked at the data and refused it: retrying won't help, so drop it.
+ *  Everything else (404 before the backend is deployed, 401, 5xx, timeouts) is retried. */
+function isRejected(status: number): boolean {
+  return status === 400 || status === 403 || status === 409 || status === 422;
 }
 
 // ---------------------------------------------------------------- fixes
