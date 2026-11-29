@@ -351,13 +351,15 @@ async def weather_history(lat: float, lon: float, dt: int):
 # ========================================
 
 @app.post("/plan/generate")
-async def plan_generate(body: PlanGenerateRequest, request: Request):
+async def plan_generate(body: PlanGenerateRequest, request: Request, authorization: Optional[str] = Header(None)):
     # Map flat fields to Service variables
     latitude = body.latitude
     longitude = body.longitude
     location = body.location_name
-    
-    email = body.email.lower().strip()
+
+    # Plans cost money: the caller must be this account (token / Clerk session).
+    from app.services.session_tokens import authenticated_email
+    email = await authenticated_email(body.email, authorization, "plan/generate")
     
     access_type = body.access_type.lower().strip()
     if access_type not in ["boat", "bank"]:
