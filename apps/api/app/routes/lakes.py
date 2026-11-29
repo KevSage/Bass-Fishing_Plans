@@ -129,6 +129,16 @@ def find_known_lake_by_proximity(lat: float, lng: float, radius_km: float = 1.0)
 
     lakes = get_known_lakes()
 
+    # Official USGS shoreline first, for catalog lakes linked to USGS (on the water
+    # or within 300 m of the bank). No match -> the original passes below, unchanged.
+    try:
+        from app.services.catalog_link import match_catalog_by_shoreline
+        hit = match_catalog_by_shoreline(lat, lng, lakes, get_lakes_version())
+        if hit:
+            return hit
+    except Exception as e:
+        print(f"[Lakes] shoreline match skipped: {e}")
+
     # First pass: check bbox matches (most accurate for large/irregular lakes)
     for lake in lakes:
         bbox = lake.get("bbox")
