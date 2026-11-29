@@ -165,6 +165,18 @@ def save_lakes(
     lakes_path.parent.mkdir(parents=True, exist_ok=True)
 
     try:
+        # Keep USGS links: the Admin page rebuilds entries from a fixed field list,
+        # so carry usgs_gnis_id over from the current catalog by name + state.
+        from app.routes.lakes import get_known_lakes
+        link_keys = ("usgs_gnis_id", "usgs_nhd_ids")
+        links = {((l.get("name") or "").strip().lower(), (l.get("state") or "").strip().lower()):
+                 {k: l[k] for k in link_keys if l.get(k)}
+                 for l in get_known_lakes() if any(l.get(k) for k in link_keys)}
+        for l in request.lakes:
+            key = ((l.get("name") or "").strip().lower(), (l.get("state") or "").strip().lower())
+            for k, v in links.get(key, {}).items():
+                l.setdefault(k, v)
+
         # Durable store on Render (the server's disk is wiped on every deploy)
         from app.services.lake_catalog import LakeCatalogStore
         saved_to_db = LakeCatalogStore().save(request.lakes)
@@ -338,3 +350,21 @@ async def import_water_index(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {**result, "index_by_state": water_index.stats()}
+
+
+class LinkCatalogRequest(BaseModel):
+    dry_run: bool = True              # preview first
+    approve: Optional[List[str]] = None   # catalog lake names to link even if 'uncertain'
+    reject: Optional[List[str]] = None    # catalog lake names never to link
+
+
+@router.post("/link-catalog-usgs")
+async def link_catalog_usgs(
+    request: LinkCatalogRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Link catalog lakes to USGS lakes (water index) so catches match official
+    shorelines. Preview with dry_run=true; review 'uncertain' before approving."""
+    verify_admin(password)
+    from app.services.catalog_link import apply_links
+    return await apply_links(dry_run=request.dry_run, approve=request.approve, reject=request.reject)
