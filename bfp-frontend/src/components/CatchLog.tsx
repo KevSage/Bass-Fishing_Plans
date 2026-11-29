@@ -130,7 +130,7 @@ export type BassSpecies = "largemouth" | "smallmouth" | "spotted";
 
 export type CatchEntry = {
   /** Finder session link, captured when the catch was logged (survives the offline queue). */
-  session?: { session_id: string; depth_ft: number | null; depth_source: string | null; depth_model: string | null };
+  session?: { session_id: string };
   id: string;
   lakeId: string | null;
   lakeType: "known" | "custom" | "unresolved";
@@ -273,11 +273,8 @@ function entryToApiInput(
     // The server fills weather at the catch's own time unless the angler typed it.
     weather_source: entry.weatherSource === "manual" ? "manual" : undefined,
 
-    // Finder session: link + mapped depth at the angler's position (not at the fish)
+    // Finder session link (no depth: boat depth isn't bite depth)
     session_id: entry.session?.session_id,
-    depth_ft: entry.session?.depth_ft ?? undefined,
-    depth_source: entry.session?.depth_source ?? undefined,
-    depth_model: entry.session?.depth_model ?? undefined,
   };
 }
 

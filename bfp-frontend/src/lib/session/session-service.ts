@@ -695,18 +695,14 @@ export function recordPlanOpen(planId: string, planDate?: string) {
   addEvent("plan_open", { plan_id: planId, plan_date: planDate ?? null });
 }
 
-/** Catch-log prefill: mapped depth at the angler's position (not at the fish/lure). */
-export function catchContext(): { session_id: string; depth_ft: number | null; depth_source: string | null; depth_model: string | null } | null {
+/**
+ * Session link for a catch logged during a session. Deliberately no depth:
+ * depth under the angler isn't where the fish bit. Position depth at catch time
+ * stays in the session track (by timestamp) for analysis labeled as such.
+ */
+export function catchContext(): { session_id: string } | null {
   if (state.preview || !state.id || (state.status !== "active" && state.status !== "paused")) return null;
-  const fresh = state.lastFix && Date.now() - state.lastFix.ts < 60 * 1000;
-  const r = state.reading;
-  const ok = fresh && showsNumber(r.state) && r.depthFt != null;
-  return {
-    session_id: state.id,
-    depth_ft: ok ? Math.round(r.depthFt! * 10) / 10 : null,
-    depth_source: ok ? "survey_map" : null,
-    depth_model: ok && state.depthLake ? `${state.depthLake.id}:v${state.depthLake.grid_version}` : null,
-  };
+  return { session_id: state.id };
 }
 
 /** Resume after a relaunch (UI shows the prompt when state.recoverable). */
