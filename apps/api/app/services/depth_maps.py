@@ -52,6 +52,14 @@ LAKES: Dict[str, Dict[str, Any]] = {
         "survey": "USGS multibeam survey, Nov-Dec 2022",
         "citation": "Whaling & Bolton, USGS SIM 3523; data doi:10.5066/P9G9YVDU (public domain)",
         "accuracy_ft": 0.3,
+        # Source-aware metadata (spec v2 §3.4)
+        "survey_date": "2022-12",
+        "vertical_datum": "NAVD88",
+        "datum_offset_ft": 0.0,        # added to the gauge reading to get water surface in the grid's datum
+        "resolution_m": 3.0,
+        "source": "USGS multibeam + 3DEP lidar (SIM 3523)",
+        "license": "Public domain (USGS)",
+        "model_version": "00320229:v1",
     },
 }
 
@@ -98,12 +106,15 @@ async def current_level(lake_id: str) -> Optional[Dict[str, Any]]:
                          "source": "usgs_gauge", "site": lake["gauge_site"], "stale": False}
     except Exception:
         value = None
+    off = float(lake.get("datum_offset_ft") or 0.0)
     if value:
+        value["surface_ft"] = round(value["level_ft"] + off, 2)   # in the grid's vertical datum
         _levels[lake_id] = {"value": value, "fetched_at": time.time()}
         return value
     if cached:
         return {**cached["value"], "stale": True}
-    return {"level_ft": lake["survey_level_ft"], "observed_at": None, "source": "survey", "stale": True}
+    return {"level_ft": lake["survey_level_ft"], "surface_ft": lake["survey_level_ft"],
+            "observed_at": None, "source": "survey", "stale": True}
 
 
 # ------------------------------------------------------------ depth checks

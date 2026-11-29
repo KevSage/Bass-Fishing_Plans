@@ -48,6 +48,10 @@ class Catch:
     weather_source: Optional[str] = None
     water_temp: Optional[float] = None          # °F, measured only
     water_temp_source: Optional[str] = None     # e.g. 'usgs:02335777'
+    # Finder session the catch was logged in (see app/services/fishing_sessions.py).
+    # Deliberately no depth here: depth under the angler is not the depth where the
+    # fish bit. Position depth at catch time lives in the session track (by timestamp).
+    session_id: Optional[str] = None
 
 
 class CatchStore:
@@ -111,6 +115,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS weather_source TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp DECIMAL(5,2)",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp_source TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS session_id TEXT",
             ):
                 conn.execute(ddl)
             conn.execute(
@@ -152,6 +157,7 @@ class CatchStore:
             weather_source=row.get("weather_source"),
             water_temp=float(row["water_temp"]) if row.get("water_temp") is not None else None,
             water_temp_source=row.get("water_temp_source"),
+            session_id=row.get("session_id"),
         )
 
     # -------------------------
@@ -214,6 +220,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN weather_source TEXT",
                 "ALTER TABLE catches ADD COLUMN water_temp REAL",
                 "ALTER TABLE catches ADD COLUMN water_temp_source TEXT",
+                "ALTER TABLE catches ADD COLUMN session_id TEXT",
             ):
                 try:
                     conn.execute(ddl)
@@ -336,6 +343,7 @@ class CatchStore:
         pressure: Optional[float] = None,
         sky_condition: Optional[str] = None,
         weather_source: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """Create a new catch record. Returns the catch ID.
 
@@ -405,6 +413,8 @@ class CatchStore:
                 )
                 conn.commit()
 
+        if session_id:
+            self.update(catch_id, email_norm, session_id=session_id)
         return catch_id
 
     def get(self, catch_id: str, email: str) -> Optional[Catch]:
@@ -519,6 +529,7 @@ class CatchStore:
             "lake_name", "city", "state", "source",
             "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
             "weather_source", "water_temp", "water_temp_source",
+            "session_id",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if isinstance(updates.get("lake_name"), str):

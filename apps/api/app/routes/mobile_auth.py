@@ -1442,6 +1442,7 @@ class MobileCreateCatchRequest(BaseModel):
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
+    session_id: Optional[str] = None
 
 
 @router.post("/create-catch")
@@ -1480,6 +1481,7 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
             pressure=request.pressure,
             sky_condition=request.sky_condition,
             weather_source=request.weather_source,
+            session_id=request.session_id,
         )
         schedule_fill(background_tasks, catch_id, request.email)  # historical weather + USGS water temp
         return {"success": True, "catch_id": catch_id}
@@ -1552,6 +1554,7 @@ class MobileUpdateCatchRequest(BaseModel):
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None
+    session_id: Optional[str] = None
 
 
 @router.post("/update-catch")
@@ -1602,6 +1605,8 @@ async def mobile_update_catch(request: MobileUpdateCatchRequest, background_task
             pressure=request.pressure,
             sky_condition=request.sky_condition,
             **provenance_for_update(existing, request),
+            # Session link only when sent: editing from an older app version keeps it.
+            **({"session_id": request.session_id} if request.session_id else {}),
         )
 
         if not updated_catch:
