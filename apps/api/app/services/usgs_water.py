@@ -50,8 +50,15 @@ def _parse_time(value: str) -> Optional[datetime]:
 def pick_nearest_reading(payload: Dict[str, Any], lat: float, lon: float,
                          now: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
     """Choose the closest fresh, valid water-temperature reading from an NWIS response."""
+    readings = fresh_readings(payload, lat, lon, now)
+    return readings[0] if readings else None
+
+
+def fresh_readings(payload: Dict[str, Any], lat: float, lon: float,
+                   now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+    """All fresh, valid readings within MAX_DISTANCE_KM, nearest first (one per site)."""
     now = now or datetime.now(timezone.utc)
-    best: Optional[Dict[str, Any]] = None
+    found: List[Dict[str, Any]] = []
 
     series_list: List[Dict[str, Any]] = (payload.get("value") or {}).get("timeSeries") or []
     for series in series_list:
@@ -85,18 +92,54 @@ def pick_nearest_reading(payload: Dict[str, Any], lat: float, lon: float,
         if distance_km > MAX_DISTANCE_KM:
             continue
 
-        if best is None or distance_km < best["distance_km"]:
-            site_code = (info.get("siteCode") or [{}])[0].get("value")
-            best = {
-                "water_temp_c": round(temp_c, 1),
-                "water_temp_f": round(temp_c * 9 / 5 + 32, 1),
-                "site_id": site_code,
-                "site_name": (info.get("siteName") or "").title(),
-                "distance_km": round(distance_km, 2),
-                "observed_at": observed.isoformat(),
-                "age_minutes": int(age_h * 60),
-            }
-    return best
+        site_code = (info.get("siteCode") or [{}])[0].get("value")
+        found.append({
+            "water_temp_c": round(temp_c, 1),
+            "water_temp_f": round(temp_c * 9 / 5 + 32, 1),
+            "site_id": site_code,
+            "site_name": (info.get("siteName") or "").title(),
+            "distance_km": round(distance_km, 2),
+            "observed_at": observed.isoformat(),
+            "age_minutes": int(age_h * 60),
+            "site_lat": site_lat,
+            "site_lng": site_lon,
+        })
+    found.sort(key=lambda r: r["distance_km"])
+    return found
+
+
+GAUGE_SHORE_BUFFER_M = 100   # gauges on the lake sit in/at the water; inflow creeks don't
+
+
+async def _same_water(lat: float, lon: float):
+    """Predicate (gauge_lat, gauge_lng) -> bool: is the gauge on the water at (lat, lon)?
+
+    Distance alone isn't enough: Browns Mill Lake's nearest gauge (≤ 5 km) is on
+    Pole Bridge Creek. Uses the official USGS shoreline at the point; where USGS
+    has none (Hard Labor Creek Reservoir, built 2019), the gauge must resolve to
+    the same catalog lake. Otherwise no gauge counts and the plan keeps the estimate."""
+    import asyncio
+    try:
+        from app.services.usgs_lakes import distance_to_rings_m, find_waterbody, point_in_waterbody
+        wb = await asyncio.wait_for(find_waterbody(lat, lon), timeout=5.0)
+    except Exception:
+        wb = None
+    if wb:
+        rings = wb["rings"]
+        return lambda glat, glng: (point_in_waterbody(glng, glat, rings)
+                                   or distance_to_rings_m(glng, glat, rings) <= GAUGE_SHORE_BUFFER_M)
+    try:
+        from app.routes.lakes import find_known_lake_by_proximity
+        here = (find_known_lake_by_proximity(lat, lon, 1.0) or {}).get("name")
+    except Exception:
+        here = None
+    if not here:
+        return lambda glat, glng: False
+
+    def same_catalog_lake(glat: float, glng: float) -> bool:
+        there = (find_known_lake_by_proximity(glat, glng, 0.3) or {}).get("name")
+        return there == here
+    return same_catalog_lake
 
 
 async def get_measured_water_temp(lat: float, lon: float) -> Optional[Dict[str, Any]]:
@@ -106,7 +149,7 @@ async def get_measured_water_temp(lat: float, lon: float) -> Optional[Dict[str, 
     key = (lat_cell, lon_cell)
     cached = _cache.get(key)
     if cached and cached[0] > time.time():
-        return pick_nearest_reading(cached[1], lat, lon)
+        return await _first_on_same_water(cached[1], lat, lon)
 
     # Query around the cell center (box half-width 0.1° >> cell size 0.02°), so any
     # caller in this cell is covered out to MAX_DISTANCE_KM.
@@ -131,7 +174,18 @@ async def get_measured_water_temp(lat: float, lon: float) -> Optional[Dict[str, 
         return None  # don't cache transient failures
 
     _cache[key] = (time.time() + CACHE_TTL_S, payload)
-    return pick_nearest_reading(payload, lat, lon)
+    return await _first_on_same_water(payload, lat, lon)
+
+
+async def _first_on_same_water(payload: Dict[str, Any], lat: float, lon: float) -> Optional[Dict[str, Any]]:
+    readings = fresh_readings(payload, lat, lon)
+    if not readings:
+        return None  # common case: no gauge nearby, no extra lookups
+    on_water = await _same_water(lat, lon)
+    for r in readings:
+        if on_water(r["site_lat"], r["site_lng"]):
+            return r
+    return None
 
 
 async def apply_measured_water_temp(snapshot: Dict[str, Any], lat: float, lon: float) -> Dict[str, Any]:
