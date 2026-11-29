@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
+import { isNativePlatform } from "@/lib/platform";
 import { Geolocation } from "@capacitor/geolocation";
 import {
   DepthLake, DepthModel, DepthReading, LakeLevel, depthColor, fetchDepthLakes, fetchLakeLevel,
@@ -24,6 +25,9 @@ const SRC_IMG = "depth-shade";
 const SRC_LINES = "depth-lines";
 const MIN_ZOOM = 11;
 const LEVEL_REFRESH_MS = 15 * 60 * 1000;
+// Sit above Members' bottom toolbar (.members-navigation-container: ~80px tall,
+// 10px above the safe area on iOS, 30px on web).
+const ABOVE_DOCK = isNativePlatform() ? 102 : 122;
 
 let tapActive = false;
 /** True while depth mode owns map taps. */
@@ -351,7 +355,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   card: {
     position: "fixed", left: 12, right: 12, zIndex: 30, maxWidth: 460, margin: "0 auto",
-    bottom: "calc(12px + env(safe-area-inset-bottom))", background: "rgba(20,24,32,0.96)",
+    bottom: `calc(${ABOVE_DOCK}px + env(safe-area-inset-bottom))`, background: "rgba(20,24,32,0.96)",
     border: "1px solid rgba(255,255,255,0.08)", borderRadius: 20, padding: "14px 16px 12px",
     color: "#eef2f7", boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
   },
@@ -375,6 +379,6 @@ const styles: Record<string, React.CSSProperties> = {
   ticks: { display: "flex", justifyContent: "space-between", fontSize: 10, color: "#9aa6b8", marginTop: 3 },
   src: { fontSize: 10, color: "#7d889a", marginTop: 6 },
   toast: { position: "fixed", left: "50%", transform: "translateX(-50%)", zIndex: 40,
-    bottom: "calc(250px + env(safe-area-inset-bottom))", background: "rgba(20,24,32,0.95)", color: "#eef2f7",
+    bottom: `calc(${ABOVE_DOCK + 250}px + env(safe-area-inset-bottom))`, background: "rgba(20,24,32,0.95)", color: "#eef2f7",
     padding: "8px 14px", borderRadius: 999, fontSize: 13, border: "1px solid rgba(255,255,255,0.1)" },
 };
