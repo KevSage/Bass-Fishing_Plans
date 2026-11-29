@@ -16,6 +16,7 @@ import {
   loadConfidence, surfaceFt,
 } from "@/lib/depth-maps";
 import { drawDepthLayers, removeDepthLayers } from "./depth-layers";
+import { ABOVE_DOCK } from "@/components/finder/FinderOverlay";
 
 const MIN_ZOOM = 11;
 const LEVEL_REFRESH_MS = 15 * 60 * 1000;
@@ -45,6 +46,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
   const [failed, setFailed] = useState(false);
   const [level, setLevel] = useState<LakeLevel | null>(null);
   const [label, setLabel] = useState<string | null>(null);
+  const [hidden, setHidden] = useState(false);   // card closed; the next tap reopens it
   const modelRef = useRef<DepthModel | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
 
@@ -117,6 +119,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
         markerRef.current = new mapboxgl.Marker({ element: el });
       }
       markerRef.current.setLngLat(e.lngLat).addTo(map);
+      setHidden(false);
     };
     map.on("click", onTap);
     return () => {
@@ -130,6 +133,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
       markerRef.current?.remove();
       markerRef.current = null;
       setLabel(null);
+      setHidden(false);
     };
   }, [map, on, visibleLake]);
 
@@ -156,8 +160,12 @@ export default function DepthPanel({ map, mapReady }: Props) {
         </svg>
         Depth
       </button>
-      {on && (
+      {on && !hidden && (
         <div style={st.label}>
+          <button
+            onClick={() => { setHidden(true); markerRef.current?.remove(); }}
+            style={st.close} aria-label="Close depth label"
+          >×</button>
           <div style={{ fontWeight: 700, whiteSpace: "pre-line" }}>
             {loading ? "Loading depth map…" : failed ? "Depth map unavailable offline" : label || "Tap the water for depth"}
           </div>
@@ -177,9 +185,13 @@ const st: Record<string, React.CSSProperties> = {
   },
   toggleOn: { background: "rgba(79,179,255,0.9)", color: "#06121f", border: "1px solid #4fb3ff" },
   label: {
-    position: "fixed", left: "50%", transform: "translateX(-50%)", top: "calc(40% + 34px)", zIndex: 20,
+    position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: ABOVE_DOCK, zIndex: 20,
     background: "rgba(16,20,28,0.94)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14,
-    padding: "8px 14px", fontSize: 13.5, textAlign: "center", maxWidth: "86vw", boxShadow: "0 6px 18px rgba(0,0,0,0.4)",
+    padding: "8px 34px 8px 14px", fontSize: 13.5, textAlign: "center", maxWidth: "86vw", boxShadow: "0 6px 18px rgba(0,0,0,0.4)",
+  },
+  close: {
+    position: "absolute", top: 4, right: 6, width: 26, height: 26, borderRadius: 13, border: "none",
+    background: "transparent", color: "rgba(255,255,255,0.6)", fontSize: 20, lineHeight: "24px", padding: 0,
   },
   sub: { fontSize: 11, color: "rgba(255,255,255,0.55)", marginTop: 2 },
 };
