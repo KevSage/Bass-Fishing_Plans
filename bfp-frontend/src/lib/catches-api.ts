@@ -49,6 +49,11 @@ export type CatchRecord = {
 };
 
 export type CreateCatchInput = {
+  // Finder session link + mapped depth at the angler's position (optional)
+  session_id?: string;
+  depth_ft?: number;
+  depth_source?: string;
+  depth_model?: string;
   date: string; // YYYY-MM-DD
   species: string;
   lat: number;

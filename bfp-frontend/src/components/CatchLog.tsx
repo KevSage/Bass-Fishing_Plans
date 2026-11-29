@@ -1,3 +1,4 @@
+import { catchContext, getSessionState, recordCatch } from "@/lib/session/session-service";
 // src/components/CatchLog.tsx
 
 import React, {
@@ -128,6 +129,8 @@ const RefreshIcon = ({
 export type BassSpecies = "largemouth" | "smallmouth" | "spotted";
 
 export type CatchEntry = {
+  /** Finder session link, captured when the catch was logged (survives the offline queue). */
+  session?: { session_id: string; depth_ft: number | null; depth_source: string | null; depth_model: string | null };
   id: string;
   lakeId: string | null;
   lakeType: "known" | "custom" | "unresolved";
@@ -269,6 +272,12 @@ function entryToApiInput(
     sky_condition: entry.skyCondition,
     // The server fills weather at the catch's own time unless the angler typed it.
     weather_source: entry.weatherSource === "manual" ? "manual" : undefined,
+
+    // Finder session: link + mapped depth at the angler's position (not at the fish)
+    session_id: entry.session?.session_id,
+    depth_ft: entry.session?.depth_ft ?? undefined,
+    depth_source: entry.session?.depth_source ?? undefined,
+    depth_model: entry.session?.depth_model ?? undefined,
   };
 }
 
@@ -1121,8 +1130,16 @@ export function useCatchLog(
     async (catchData: Omit<CatchEntry, "id" | "createdAt">) => {
       if (!activeLake) return null;
       const tempId = `offline-${Date.now()}`;
+      // Attach the running Finder session only if the catch happened during it
+      // (an old photo imported mid-session is not part of this trip).
+      const ctx = catchContext();
+      const sess = getSessionState();
+      const caughtMs = catchData.caughtAt ? new Date(catchData.caughtAt).getTime() : Date.now();
+      const inSession = !!ctx && !!sess.startedAt &&
+        caughtMs >= sess.startedAt - 5 * 60 * 1000 && caughtMs <= Date.now() + 5 * 60 * 1000;
       const newEntry: CatchEntry = {
         ...catchData,
+        ...(inSession && ctx ? { session: ctx } : {}),
         id: tempId,
         createdAt: new Date().toISOString(),
         isOffline: false,
@@ -1130,7 +1147,7 @@ export function useCatchLog(
 
       try {
         setIsLoading(true);
-        const input = entryToApiInput(catchData, activeLake);
+        const input = entryToApiInput(newEntry, activeLake);
 
         let response: { success: boolean; catch_id: string };
 
@@ -1144,6 +1161,7 @@ export function useCatchLog(
         }
 
         const savedEntry = { ...newEntry, id: response.catch_id };
+        if (newEntry.session) recordCatch(response.catch_id); // session event (catch also carries session_id)
         const newEntries = [savedEntry, ...state.entries];
         globalEntriesCache = newEntries;
         setState((s) => ({

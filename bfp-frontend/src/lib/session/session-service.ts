@@ -130,6 +130,7 @@ const listeners = new Set<(s: SessionState) => void>();
 let timers: number[] = [];
 let lastTrackUpload = 0;
 let syncing = false;
+let depthPending = false;   // true until we know whether this lake has a depth map
 
 type QueueItem =
   | { kind: "event"; sessionId: string; event: { id: string; type: string; ts: string; schema_version: number; payload: any } }
@@ -193,6 +194,7 @@ export function isOnLake(p: LatLng, identity: SessionIdentity | null, m: DepthMo
 }
 
 function readingAt(fix: Fix): Reading {
+  if (depthPending) return EMPTY_READING;
   if (!state.depthLake) return { ...EMPTY_READING, state: "unmapped" };
   if (!model) return EMPTY_READING;
   const acc = fix.acc ?? 0;
@@ -454,6 +456,16 @@ async function drainSource() {
 
 // ---------------------------------------------------------------- depth + weather
 async function loadDepthFor(p: LatLng) {
+  depthPending = true;
+  try {
+    await loadDepthInner(p);
+  } finally {
+    depthPending = false;
+    if (state.lastFix && state.status !== "idle") set({ reading: readingAt(state.lastFix) });
+  }
+}
+
+async function loadDepthInner(p: LatLng) {
   const lakes = await fetchDepthLakes();
   const d = 0.002;
   const lake = lakeInView(lakes, { w: p.lng - d, s: p.lat - d, e: p.lng + d, n: p.lat + d });
@@ -541,6 +553,11 @@ function onVisibility() {
 // ---------------------------------------------------------------- public API
 export function getSessionState(): SessionState {
   return state;
+}
+
+/** The session's depth model (for drawing map layers); null if the lake has none. */
+export function getSessionDepthModel(): DepthModel | null {
+  return model;
 }
 
 export function subscribeSession(fn: (s: SessionState) => void): () => void {
@@ -657,6 +674,11 @@ export function setSessionIdentity(identity: SessionIdentity) {
   set({ identity: { ...identity, source: "named" } });
   queueHeader(false);
   void syncNow();
+}
+
+/** Screen-on preference while a session runs (native only). */
+export async function setSessionKeepAwake(on: boolean) {
+  if (source) await source.setKeepAwake(on);
 }
 
 export function recordCatch(catchId: string) {

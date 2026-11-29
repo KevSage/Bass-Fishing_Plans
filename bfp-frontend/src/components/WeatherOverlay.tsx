@@ -347,12 +347,15 @@ type WeatherOverlayProps = {
   showTip: boolean;
   lat?: number;
   lng?: number;
+  /** Extra block pinned under the conditions (Finder: lake status, plan, start session). */
+  footer?: React.ReactNode;
 };
 
 export function WeatherOverlay({
   locationName,
   onClose,
   weatherData,
+  footer,
 }: WeatherOverlayProps) {
   const navigate = useNavigate();
   const [currentPage, setCurrentPage] = useState(0);
@@ -513,6 +516,7 @@ export function WeatherOverlay({
     <div className="weather-modal-backdrop" onClick={handleBackdropClick}>
       <div
         className="weather-modal-card"
+        style={footer ? { height: "min(780px, 92vh)", maxHeight: "92vh" } : undefined}
         onTouchStart={handlePageTouchStart}
         onTouchEnd={handlePageTouchEnd}
       >
@@ -761,6 +765,7 @@ export function WeatherOverlay({
             </div>
           </div>
         )}
+        {footer}
       </div>
 
       <style>{`
@@ -784,7 +789,7 @@ export function WeatherOverlay({
         /* HORIZONTAL PAGE SLIDER */
         .page-slider-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
         .page-slider-track { display: flex; flex: 1; min-height: 0; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
-        .page-slide { flex: 0 0 100%; width: 100%; display: flex; flex-direction: column; overflow: hidden; }
+        .page-slide { flex: 0 0 100%; width: 100%; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
 
         .weather-content { animation: fade-in 0.3s ease-out; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 

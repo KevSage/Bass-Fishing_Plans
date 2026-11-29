@@ -380,11 +380,12 @@
 }
 
 .members-navigation-container.native-ios {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  /* Lowered for Finder (was safe-area + 10px). FinderOverlay's DOCK_BOTTOM mirrors this. */
+  bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px));
 }
 
 .members-navigation-container.native-ios.expanded {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  bottom: max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px));
 }
 
 .glass-deck {

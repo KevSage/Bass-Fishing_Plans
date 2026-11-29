@@ -1,0 +1,606 @@
+// src/components/finder/FinderOverlay.tsx
+//
+// Finder mode on the existing map (spec v2 §2.3). Renders while a session is
+// running, awaiting resume, or showing its end summary. One map, one session;
+// switching display modes never touches GPS, the timer or the trace.
+//
+//   Instruments  big depth, nearby range, mapped-bottom trace, 4 tiles (map covered)
+//   Hybrid       map follows you + compact instrument panel (default)
+//   Map          map-first, one collapsed depth line
+//
+// Layering: everything here sits below the toolbar (z-index 1000) and the
+// weather/catch modals; no new stacking contexts on shared containers.
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import mapboxgl from "mapbox-gl";
+import { useLocation, useNavigate } from "react-router-dom";
+import { isNativePlatform } from "@/lib/platform";
+import { currentWind } from "@/lib/live-weather";
+import {
+  dismissEndedSession, dismissLeftLake, dismissNamePrompt, endSession, getSessionDepthModel, pauseSession,
+  resumeRecovered, resumeSession, sessionDurations, setPreviewPoint, setSessionIdentity, setSessionKeepAwake,
+  type Reading, type SessionState, type TracePoint,
+} from "@/lib/session/session-service";
+import { sessionVisible, useSession } from "@/lib/session/useSession";
+import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-layers";
+import { pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
+
+type Mode = "instruments" | "hybrid" | "map";
+const LS_MODE = "bc_finder_mode";
+const LS_AWAKE = "bc_finder_keep_awake";
+const LS_NAMING = "bc_finder_naming";
+const TRAIL_SRC = "session-trail";
+const STALE_FIX_MS = 15 * 1000;
+
+// Bottom toolbar (.members-navigation-container) is ~80px tall; see members.css.
+const DOCK_BOTTOM = isNativePlatform() ? "max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px))" : "calc(env(safe-area-inset-bottom, 0px) + 30px)";
+const ABOVE_DOCK = `calc(${DOCK_BOTTOM} + 88px)`;
+const BELOW_HEADER = "calc(env(safe-area-inset-top, 0px) + 66px)";
+
+function lsGet(k: string, d: string) {
+  try {
+    return localStorage.getItem(k) ?? d;
+  } catch {
+    return d;
+  }
+}
+function lsSet(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* optional */
+  }
+}
+
+function fmtDuration(s: number) {
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}:${String(m).padStart(2, "0")}` : `${m}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+}
+function fmtLong(s: number) {
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? `${h}h ${m}m` : `${m} min`;
+}
+const inHg = (mb: number) => (mb * 0.02953).toFixed(2);
+const trendArrow = (t: string | null | undefined) => (!t ? "" : /fall/i.test(t) ? "↓" : /ris/i.test(t) ? "↑" : "→");
+
+// ---------------------------------------------------------------- depth copy
+function depthCopy(r: Reading, stale: boolean): { big: string; unit: string; line: string; tone: "ok" | "warn" | "muted" } {
+  if (stale && (r.state === "valid" || r.state === "gps_weak")) {
+    return { big: r.depthFt != null ? String(Math.round(r.depthFt)) : "--", unit: "ft", line: "No recent GPS fix · last reading", tone: "muted" };
+  }
+  switch (r.state) {
+    case "valid":
+      return {
+        big: String(Math.round(r.depthFt!)), unit: "ft",
+        line: `Nearby depth range ${Math.round(r.lowFt!)}–${Math.round(r.highFt!)} ft` + (r.transition ? " · depth transition" : ""),
+        tone: r.transition ? "warn" : "ok",
+      };
+    case "gps_weak":
+      return {
+        big: String(Math.round(r.depthFt!)), unit: "ft",
+        line: `GPS weak (±${Math.round(r.radiusM || 0)} m) · range ${Math.round(r.lowFt!)}–${Math.round(r.highFt!)} ft`, tone: "warn",
+      };
+    case "gps_suppressed": return { big: "--", unit: "", line: "Waiting for better GPS", tone: "muted" };
+    case "dry": return { big: "Dry", unit: "", line: "Exposed at today's lake level", tone: "muted" };
+    case "no_data": return { big: "--", unit: "", line: "Outside the depth map", tone: "muted" };
+    case "unmapped": return { big: "--", unit: "", line: "No depth chart for this lake yet", tone: "muted" };
+    default: return { big: "…", unit: "", line: "Loading depth map", tone: "muted" };
+  }
+}
+
+function levelNote(s: SessionState): string | null {
+  if (!s.depthLake || !s.level) return null;
+  if (s.level.source === "survey") return "Lake level unknown · using survey-day level";
+  const age = s.level.observed_at ? Date.now() - new Date(s.level.observed_at).getTime() : 0;
+  if (s.level.stale || age > 24 * 3600 * 1000) return `Lake level from ${new Date(s.level.observed_at || 0).toLocaleDateString([], { month: "short", day: "numeric" })} (last known)`;
+  return null;
+}
+
+// ---------------------------------------------------------------- trace
+function Trace({ points, height }: { points: TracePoint[]; height: number }) {
+  const now = points.length ? points[points.length - 1].ts : Date.now();
+  const W = 300, H = height, windowMs = 120000;
+  const valid = points.filter((p) => p.depth != null) as { ts: number; depth: number }[];
+  const maxD = Math.max(10, ...valid.map((p) => p.depth)) * 1.15;
+  const x = (ts: number) => W - ((now - ts) / windowMs) * W;
+  const y = (d: number) => 4 + (d / maxD) * (H - 8);
+  const segs: { ts: number; depth: number }[][] = [];
+  let cur: { ts: number; depth: number }[] = [];
+  for (const p of points) {
+    if (p.depth == null) {
+      if (cur.length) segs.push(cur);
+      cur = [];
+    } else cur.push(p as { ts: number; depth: number });
+  }
+  if (cur.length) segs.push(cur);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" style={{ width: "100%", height, display: "block" }} aria-label="Mapped bottom, last 2 minutes">
+      <defs>
+        <linearGradient id="fdr-bottom" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#4fb3ff" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#0b1a33" stopOpacity="0.9" />
+        </linearGradient>
+      </defs>
+      {segs.map((sg, i) => {
+        const line = sg.map((p, j) => `${j ? "L" : "M"}${x(p.ts).toFixed(1)},${y(p.depth).toFixed(1)}`).join("");
+        const area = sg.length > 1 ? `${line}L${x(sg[sg.length - 1].ts).toFixed(1)},${H}L${x(sg[0].ts).toFixed(1)},${H}Z` : "";
+        return (
+          <g key={i}>
+            {area && <path d={area} fill="url(#fdr-bottom)" />}
+            <path d={line} fill="none" stroke="#9fd6ff" strokeWidth={1.8} vectorEffect="non-scaling-stroke" />
+          </g>
+        );
+      })}
+      {!valid.length && <text x={W / 2} y={H / 2 + 4} textAnchor="middle" fill="rgba(255,255,255,0.35)" fontSize="11">mapped bottom</text>}
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------- component
+type Props = {
+  map: mapboxgl.Map | null;
+  mapReady: boolean;
+  onOpenOverview: () => void;
+};
+
+export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) {
+  const s = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mode, setModeState] = useState<Mode>(() => (lsGet(LS_MODE, "hybrid") as Mode));
+  const [keepAwake, setKeepAwakeState] = useState(() => lsGet(LS_AWAKE, "1") === "1");
+  const [menu, setMenu] = useState(false);
+  const [follow, setFollow] = useState(true);
+  const [, tick] = useState(0);
+  const [tapped, setTapped] = useState<{ text: string; until: number } | null>(null);
+  const [naming, setNaming] = useState<string | null>(null);
+  const [checkValue, setCheckValue] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; until: number } | null>(null);
+  const markerRef = useRef<mapboxgl.Marker | null>(null);
+  const visible = sessionVisible(s);
+  const running = s.status === "active" || s.status === "paused";
+
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    lsSet(LS_MODE, m);
+  };
+
+  // 1 s clock for the timer and stale-fix detection
+  useEffect(() => {
+    if (!visible) return;
+    const t = window.setInterval(() => tick((n) => n + 1), 1000);
+    return () => window.clearInterval(t);
+  }, [visible]);
+
+  // Keep screen on (preference) while a session runs
+  useEffect(() => {
+    if (!running || s.preview) return;
+    void setSessionKeepAwake(keepAwake);
+  }, [running, keepAwake, s.preview]);
+
+  // Return from Lake Builder after naming unidentified water
+  useEffect(() => {
+    const st: any = location.state;
+    if (!st?.refresh || !st?.lakeId) return;
+    try {
+      const pending = JSON.parse(sessionStorage.getItem(LS_NAMING) || "null");
+      if (pending && pending.sessionId === s.id) {
+        setSessionIdentity({ lakeType: "custom", lakeId: String(st.lakeId), lakeName: pending.name, source: "named" });
+        sessionStorage.removeItem(LS_NAMING);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [location.state, s.id]);
+
+  // Depth layers for the session's lake
+  const depthKey = s.depthLake ? `${s.depthLake.id}:${s.level?.surface_ft ?? s.level?.level_ft ?? ""}` : "";
+  useEffect(() => {
+    if (!map || !mapReady || !visible) return;
+    const m = getSessionDepthModel();
+    if (!m) return;
+    drawDepthLayers(map, m);
+    const redraw = () => {
+      const mm = getSessionDepthModel();
+      if (mm) drawDepthLayers(map, mm);
+    };
+    map.on("style.load", redraw);
+    return () => {
+      map.off("style.load", redraw);
+      removeDepthLayers(map);
+    };
+  }, [map, mapReady, visible, depthKey, s.reading.state === "loading"]);
+
+  // Trail line
+  const trailGeo = useMemo(() => ({
+    type: "Feature" as const, properties: {},
+    geometry: { type: "LineString" as const, coordinates: s.trail.filter((p) => (p.acc ?? 0) <= 30).map((p) => [p.lng, p.lat]) },
+  }), [s.trail]);
+  useEffect(() => {
+    if (!map || !mapReady || !visible) return;
+    const add = () => {
+      try {
+        const src = map.getSource(TRAIL_SRC) as mapboxgl.GeoJSONSource | undefined;
+        if (src) src.setData(trailGeo);
+        else {
+          map.addSource(TRAIL_SRC, { type: "geojson", data: trailGeo });
+          map.addLayer({ id: TRAIL_SRC, type: "line", source: TRAIL_SRC,
+            paint: { "line-color": "#fbbf24", "line-width": 2.5, "line-opacity": 0.85 }, layout: { "line-cap": "round", "line-join": "round" } });
+        }
+      } catch {
+        /* style reloading */
+      }
+    };
+    add();
+    map.on("style.load", add);
+    return () => {
+      map.off("style.load", add);
+    };
+  }, [map, mapReady, visible, trailGeo]);
+  useEffect(() => {
+    if (visible || !map) return;
+    try {
+      if (map.getLayer(TRAIL_SRC)) map.removeLayer(TRAIL_SRC);
+      if (map.getSource(TRAIL_SRC)) map.removeSource(TRAIL_SRC);
+    } catch {
+      /* ignore */
+    }
+  }, [visible, map]);
+
+  // Position marker + follow
+  useEffect(() => {
+    if (!map || !visible) {
+      markerRef.current?.remove();
+      markerRef.current = null;
+      return;
+    }
+    const f = s.lastFix;
+    if (!f) return;
+    if (!markerRef.current) {
+      const el = document.createElement("div");
+      el.style.cssText = "width:18px;height:18px;border-radius:50%;background:#4fb3ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(79,179,255,.25)";
+      markerRef.current = new mapboxgl.Marker({ element: el });
+    }
+    markerRef.current.setLngLat([f.lng, f.lat]).addTo(map);
+    if (follow && mode !== "instruments" && running && !s.preview) {   // preview follows the map, not vice versa
+      map.easeTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
+    }
+  }, [map, visible, s.lastFix, follow, mode, running]);
+
+  // Manual pan stops following; taps show depth there; preview follows the map center
+  useEffect(() => {
+    if (!map || !visible) return;
+    const onDrag = () => setFollow(false);
+    const onTap = (e: mapboxgl.MapMouseEvent) => {
+      const m = getSessionDepthModel();
+      if (!m) return;
+      const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);
+      const text = !r ? "Outside the depth map" : r.depthFt <= 0 ? "Dry at today's level" : `${Math.round(r.depthFt)} ft there · ${Math.round(r.lowFt)}–${Math.round(r.highFt)} nearby`;
+      setTapped({ text, until: Date.now() + 5000 });
+    };
+    const onMoveEnd = () => {
+      if (!s.preview) return;
+      const c = map.getCenter();
+      setPreviewPoint({ lat: c.lat, lng: c.lng });
+    };
+    map.on("dragstart", onDrag);
+    map.on("click", onTap);
+    map.on("moveend", onMoveEnd);
+    return () => {
+      map.off("dragstart", onDrag);
+      map.off("click", onTap);
+      map.off("moveend", onMoveEnd);
+    };
+  }, [map, visible, s.preview]);
+
+  if (!visible) return null;
+
+  const d = sessionDurations();
+  const stale = !!s.lastFix && Date.now() - s.lastFix.ts > STALE_FIX_MS && !s.preview;
+  const dc = depthCopy(s.reading, stale);
+  const ln = levelNote(s);
+  const w = s.weather?.data;
+  const wind = currentWind(w);
+  const wxAge = s.weather?.stale ? Math.round((Date.now() - s.weather.fetchedAt) / 60000) : 0;
+  const waterT = w ? (w.water_temp_f ?? w.estimated_water_temp_f ?? null) : null;
+  const waterMeasured = w?.water_temp_source?.type === "usgs";
+  const lakeName = s.identity?.lakeName || "Session";
+  const unidentified = s.identity?.lakeType === "unidentified";
+  const toneColor = dc.tone === "warn" ? "#fbbf24" : dc.tone === "muted" ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.7)";
+
+  const tiles = (
+    <div style={{ ...st.tiles, ...(mode === "instruments" ? st.tilesBig : {}) }}>
+      <button style={st.tile} onClick={onOpenOverview}>
+        <span style={st.tileLabel}>Water</span>
+        <span style={st.tileValue}>{waterT != null ? `${Math.round(waterT)}°` : "--"}</span>
+        <span style={st.tileSub}>{waterT == null ? "no reading" : waterMeasured ? "measured" : "estimated"}</span>
+      </button>
+      <div style={st.tile}>
+        <span style={st.tileLabel}>Speed</span>
+        <span style={st.tileValue}>{s.speedMph != null && !stale ? s.speedMph.toFixed(1) : "--"}</span>
+        <span style={st.tileSub}>mph</span>
+      </div>
+      <button style={st.tile} onClick={onOpenOverview}>
+        <span style={st.tileLabel}>Wind</span>
+        <span style={st.tileValue}>
+          {wind.mph != null ? Math.round(wind.mph) : "--"}
+          {wind.deg != null && <span style={{ display: "inline-block", marginLeft: 4, fontSize: "0.7em", transform: `rotate(${wind.deg + 180}deg)` }}>↑</span>}
+        </span>
+        <span style={st.tileSub}>{wind.dir || ""}{wind.gust != null && wind.mph != null && wind.gust > wind.mph + 4 ? ` · G${Math.round(wind.gust)}` : ""}{wxAge ? ` · ${wxAge}m ago` : ""}</span>
+      </button>
+      <button style={st.tile} onClick={onOpenOverview}>
+        <span style={st.tileLabel}>Pressure</span>
+        <span style={st.tileValue}>{w?.pressure_mb ? inHg(w.pressure_mb) : "--"}<span style={{ fontSize: "0.65em", marginLeft: 3 }}>{trendArrow(w?.pressure_trend)}</span></span>
+        <span style={st.tileSub}>{w?.pressure_trend ? String(w.pressure_trend).replace(/\s*\(.*\)/, "") : "inHg"}</span>
+      </button>
+    </div>
+  );
+
+  // ---- prompts (non-modal cards above the panel)
+  let prompt: JSX.Element | null = null;
+  if (s.recoverable) {
+    prompt = (
+      <div style={st.prompt}>
+        <div style={st.promptTitle}>Resume your session on {lakeName}?</div>
+        <div style={st.promptText}>The app closed while recording. Time since your last fix won't count as fishing time.</div>
+        <div style={st.promptRow}>
+          <button style={st.secondary} onClick={() => void endSession()}>End it</button>
+          <button style={st.primary} onClick={() => void resumeRecovered()}>Resume</button>
+        </div>
+      </div>
+    );
+  } else if (s.leftLake && running) {
+    prompt = (
+      <div style={st.prompt}>
+        <div style={st.promptTitle}>You've left {lakeName}</div>
+        <div style={st.promptRow}>
+          <button style={st.secondary} onClick={dismissLeftLake}>Keep going</button>
+          <button style={st.primary} onClick={() => void endSession()}>End session</button>
+        </div>
+      </div>
+    );
+  } else if (checkValue !== null) {
+    prompt = (
+      <div style={st.prompt}>
+        <div style={st.promptTitle}>Log a depth check</div>
+        <div style={st.promptText}>
+          Clarity reads {s.reading.depthFt != null ? `${s.reading.depthFt.toFixed(1)} ft` : "no depth"} here. What does your sonar read?
+        </div>
+        <input autoFocus inputMode="decimal" value={checkValue} onChange={(e) => setCheckValue(e.target.value)} placeholder="Sonar depth (ft)" style={st.input} />
+        <div style={st.promptRow}>
+          <button style={st.secondary} onClick={() => setCheckValue(null)}>Cancel</button>
+          <button style={st.primary} disabled={!checkValue.trim() || !s.lastFix || !s.depthLake} onClick={async () => {
+            const observed = parseFloat(checkValue);
+            const f = s.lastFix;
+            if (!f || !s.depthLake || !Number.isFinite(observed) || observed < 0) return;
+            const r = s.reading;
+            const sent = await saveDepthCheck({
+              lake_id: s.depthLake.id, lat: f.lat, lng: f.lng, gps_accuracy_m: f.acc,
+              estimate_ft: r.depthFt != null ? Math.round(r.depthFt * 10) / 10 : null,
+              range_low_ft: r.lowFt != null ? Math.round(r.lowFt * 10) / 10 : null,
+              range_high_ft: r.highFt != null ? Math.round(r.highFt * 10) / 10 : null,
+              level_ft: s.level?.level_ft ?? s.depthLake.survey_level_ft, observed_ft: observed,
+              note: `session:${s.id} state:${r.state}`, client_time: new Date().toISOString(),
+            });
+            setCheckValue(null);
+            setToast({ text: sent ? "Check saved" : `Saved offline (${pendingDepthChecks()} to send)`, until: Date.now() + 2500 });
+          }}>Save</button>
+        </div>
+      </div>
+    );
+  } else if (naming !== null) {
+    prompt = (
+      <div style={st.prompt}>
+        <div style={st.promptTitle}>Name this water</div>
+        <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. Grandpa's pond" style={st.input} />
+        <div style={st.promptText}>Next, trace its shoreline in Lake Builder so catches and sessions here stay together.</div>
+        <div style={st.promptRow}>
+          <button style={st.secondary} onClick={() => setNaming(null)}>Cancel</button>
+          <button style={st.primary} disabled={!naming.trim()} onClick={() => {
+            const at = s.lastFix || s.trail[Math.floor(s.trail.length / 2)];
+            if (!at) return;
+            try {
+              sessionStorage.setItem(LS_NAMING, JSON.stringify({ sessionId: s.id, name: naming.trim() }));
+            } catch { /* ignore */ }
+            setNaming(null);
+            navigate("/lake-builder", { state: { lat: at.lat, lng: at.lng, suggestedName: naming.trim(), returnTo: "/members" } });
+          }}>Draw outline</button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---- end summary
+  if (s.status === "ended") {
+    return (
+      <div style={{ ...st.panel, bottom: ABOVE_DOCK }}>
+        <div style={st.promptTitle}>Session ended · {lakeName}</div>
+        <div style={st.summary}>
+          <span>{fmtLong(d.recorded_s)} recorded</span>
+          <span>{(s.distanceM / 1609.34).toFixed(1)} mi</span>
+          {d.paused_s > 60 && <span>{fmtLong(d.paused_s)} paused</span>}
+        </div>
+        {s.pendingSync > 0 && <div style={st.promptText}>Saved on your phone · will upload when you have signal</div>}
+        {unidentified && !s.nameDismissed && naming === null && (
+          <div style={st.nameLine}>
+            Name this water?
+            <button style={st.link} onClick={() => setNaming("")}>Name it</button>
+            <button style={st.linkMuted} onClick={dismissNamePrompt}>Not now</button>
+          </div>
+        )}
+        {prompt}
+        <button style={{ ...st.primary, marginTop: 10, width: "100%" }} onClick={dismissEndedSession}>Done</button>
+      </div>
+    );
+  }
+
+  const header = (
+    <div style={st.header}>
+      <span style={{ ...st.liveDot, background: s.preview ? "#a78bfa" : s.status === "paused" ? "#fbbf24" : "#22c55e" }} />
+      <span style={st.headerName}>{s.preview ? "Preview · " : ""}{lakeName}</span>
+      <span style={st.headerTime}>{s.status === "paused" ? "Paused" : fmtDuration(d.elapsed_s - d.paused_s)}</span>
+      {unidentified && !s.nameDismissed && !s.preview && (
+        <button style={st.chip} onClick={() => setNaming("")}>Name it</button>
+      )}
+      <div style={{ flex: 1 }} />
+      <div style={st.modeSwitch}>
+        {(["instruments", "hybrid", "map"] as Mode[]).map((m) => (
+          <button key={m} onClick={() => setMode(m)} style={{ ...st.modeBtn, ...(mode === m ? st.modeOn : {}) }} aria-label={`${m} view`}>
+            {m === "instruments" ? "◉" : m === "hybrid" ? "◧" : "▢"}
+          </button>
+        ))}
+      </div>
+      <button style={st.menuBtn} onClick={() => setMenu((v) => !v)} aria-label="Session menu">⋯</button>
+      {menu && (
+        <div style={st.menu} onClick={() => setMenu(false)}>
+          {s.status === "paused"
+            ? <button style={st.menuItem} onClick={resumeSession}>Resume</button>
+            : !s.preview && <button style={st.menuItem} onClick={pauseSession}>Pause</button>}
+          <button style={st.menuItem} onClick={onOpenOverview}>Conditions & plan</button>
+          {!s.preview && s.depthLake && <button style={st.menuItem} onClick={() => setCheckValue("")}>Log depth check</button>}
+          {!s.preview && (
+            <button style={st.menuItem} onClick={() => { const v = !keepAwake; setKeepAwakeState(v); lsSet(LS_AWAKE, v ? "1" : "0"); }}>
+              {keepAwake ? "Let screen sleep" : "Keep screen on"}
+            </button>
+          )}
+          <button style={{ ...st.menuItem, color: "#f87171" }} onClick={() => void endSession()}>{s.preview ? "Exit preview" : "End session"}</button>
+        </div>
+      )}
+    </div>
+  );
+
+  const notes = (
+    <>
+      {ln && <div style={st.note}>{ln}</div>}
+      {!s.preview && s.locationSource === "foreground" && <div style={st.note}>Recording pauses if you lock your phone or leave the app.</div>}
+      {!s.preview && !s.precise && <div style={st.note}>Precise Location is off for Clarity. Depth needs it (Settings › Clarity › Location).</div>}
+    </>
+  );
+
+  const recenter = !follow && running && mode !== "instruments" && (
+    <button style={st.recenter} onClick={() => setFollow(true)}>◎ Follow me</button>
+  );
+  const tapChip = (toast && toast.until > Date.now() && <div style={st.tapChip}>{toast.text}</div>) ||
+    (tapped && tapped.until > Date.now() && mode !== "instruments" && <div style={st.tapChip}>{tapped.text}</div>);
+
+  if (mode === "instruments") {
+    return (
+      <>
+        {header}
+        {tapChip}
+        <div style={st.instruments}>
+          {prompt}
+          <div style={st.instrDepth}>
+            <span style={st.instrBig}>{dc.big}</span><span style={st.instrUnit}>{dc.unit}</span>
+          </div>
+          <div style={{ ...st.depthLine, color: toneColor, textAlign: "center" }}>{dc.line}</div>
+          <div style={st.traceBox}><Trace points={s.trace} height={130} /></div>
+          <div style={st.traceLabel}>mapped bottom · last 2 min</div>
+          {tiles}
+          {notes}
+        </div>
+      </>
+    );
+  }
+
+  if (mode === "map") {
+    return (
+      <>
+        {header}
+        {tapChip}
+        <div style={{ ...st.collapsed, bottom: ABOVE_DOCK }} onClick={() => setMode("hybrid")}>
+          <span style={{ fontWeight: 800, fontSize: 20 }}>{dc.big}{dc.unit && <span style={{ fontSize: 13, marginLeft: 2, color: "rgba(255,255,255,0.6)" }}>{dc.unit}</span>}</span>
+          <span style={{ color: toneColor, fontSize: 12, flex: 1, marginLeft: 10 }}>{dc.line}</span>
+          <span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>{s.speedMph != null && !stale ? `${s.speedMph.toFixed(1)} mph` : ""} ▴</span>
+        </div>
+        {recenter && <div style={{ position: "fixed", right: 14, bottom: `calc(${ABOVE_DOCK} + 58px)`, zIndex: 31 }}>{recenter}</div>}
+        {prompt && <div style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${ABOVE_DOCK} + 60px)`, zIndex: 32 }}>{prompt}</div>}
+      </>
+    );
+  }
+
+  // hybrid
+  return (
+    <>
+      {header}
+      {tapChip}
+      <div style={{ ...st.panel, bottom: ABOVE_DOCK }}>
+        {prompt}
+        {recenter && <div style={{ position: "absolute", right: 12, top: -46 }}>{recenter}</div>}
+        <div style={st.depthRow} onClick={() => setMode("instruments")}>
+          <span style={st.big}>{dc.big}</span><span style={st.unit}>{dc.unit}</span>
+          <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
+            <div style={{ ...st.depthLine, color: toneColor }}>{dc.line}</div>
+            <Trace points={s.trace} height={40} />
+          </div>
+        </div>
+        {tiles}
+        {notes}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- styles
+const glass = "rgba(16,20,28,0.94)";
+const st: Record<string, React.CSSProperties> = {
+  header: {
+    position: "fixed", left: 10, right: 10, top: BELOW_HEADER, zIndex: 31, display: "flex", alignItems: "center", gap: 8,
+    background: glass, border: "1px solid rgba(255,255,255,0.08)", borderRadius: 16, padding: "8px 10px", color: "#eef2f7",
+    boxShadow: "0 6px 20px rgba(0,0,0,0.35)",
+  },
+  liveDot: { width: 9, height: 9, borderRadius: 5, flexShrink: 0, boxShadow: "0 0 8px currentColor" },
+  headerName: { fontWeight: 700, fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "38vw" },
+  headerTime: { fontSize: 13, color: "rgba(255,255,255,0.65)", fontVariantNumeric: "tabular-nums" },
+  chip: { background: "rgba(79,179,255,0.15)", color: "#4fb3ff", border: "1px solid rgba(79,179,255,0.4)", borderRadius: 999, padding: "3px 9px", fontSize: 11.5, fontWeight: 700 },
+  modeSwitch: { display: "flex", background: "rgba(255,255,255,0.06)", borderRadius: 10, padding: 2 },
+  modeBtn: { background: "none", border: "none", color: "rgba(255,255,255,0.55)", width: 30, height: 26, borderRadius: 8, fontSize: 14 },
+  modeOn: { background: "rgba(79,179,255,0.25)", color: "#fff" },
+  menuBtn: { background: "rgba(255,255,255,0.06)", border: "none", color: "#eef2f7", width: 30, height: 30, borderRadius: 10, fontSize: 18, lineHeight: "28px" },
+  menu: { position: "absolute", right: 6, top: 46, background: "#1b212c", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 14, padding: 6,
+    display: "flex", flexDirection: "column", minWidth: 190, boxShadow: "0 12px 30px rgba(0,0,0,0.5)" },
+  menuItem: { background: "none", border: "none", color: "#eef2f7", textAlign: "left", padding: "10px 12px", fontSize: 14, borderRadius: 10 },
+  panel: {
+    position: "fixed", left: 10, right: 10, zIndex: 30, maxWidth: 520, margin: "0 auto", background: glass,
+    border: "1px solid rgba(255,255,255,0.08)", borderRadius: 20, padding: "12px 12px 10px", color: "#eef2f7", boxShadow: "0 10px 30px rgba(0,0,0,0.45)",
+  },
+  depthRow: { display: "flex", alignItems: "center", cursor: "pointer" },
+  big: { fontSize: 46, fontWeight: 800, letterSpacing: -1.5, lineHeight: 1, fontVariantNumeric: "tabular-nums" },
+  unit: { fontSize: 17, color: "rgba(255,255,255,0.6)", fontWeight: 600, marginLeft: 3, alignSelf: "flex-end", marginBottom: 6 },
+  depthLine: { fontSize: 12, marginBottom: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  tiles: { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 10 },
+  tilesBig: { gridTemplateColumns: "repeat(2, 1fr)", gap: 10, marginTop: 16 },
+  tile: { background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 12, padding: "7px 4px",
+    display: "flex", flexDirection: "column", alignItems: "center", color: "#eef2f7", minWidth: 0 },
+  tileLabel: { fontSize: 10, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: 0.6 },
+  tileValue: { fontSize: 19, fontWeight: 700, fontVariantNumeric: "tabular-nums", lineHeight: 1.25 },
+  tileSub: { fontSize: 10, color: "rgba(255,255,255,0.5)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" },
+  note: { fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 7, textAlign: "center" },
+  collapsed: {
+    position: "fixed", left: 10, right: 10, zIndex: 30, maxWidth: 520, margin: "0 auto", background: glass, border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: 16, padding: "10px 14px", color: "#eef2f7", display: "flex", alignItems: "center",
+  },
+  instruments: {
+    position: "fixed", left: 0, right: 0, top: `calc(${BELOW_HEADER} + 50px)`, bottom: ABOVE_DOCK, zIndex: 29, background: "#0a0e15",
+    padding: "10px 16px", color: "#eef2f7", display: "flex", flexDirection: "column", overflowY: "auto",
+  },
+  instrDepth: { display: "flex", alignItems: "baseline", justifyContent: "center", marginTop: 6 },
+  instrBig: { fontSize: 104, fontWeight: 800, letterSpacing: -4, lineHeight: 1, fontVariantNumeric: "tabular-nums" },
+  instrUnit: { fontSize: 30, color: "rgba(255,255,255,0.55)", fontWeight: 600, marginLeft: 6 },
+  traceBox: { marginTop: 14, borderRadius: 14, overflow: "hidden", background: "rgba(79,179,255,0.05)", border: "1px solid rgba(255,255,255,0.06)" },
+  traceLabel: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", textAlign: "center", marginTop: 4 },
+  prompt: { background: "#1b2230", border: "1px solid rgba(79,179,255,0.3)", borderRadius: 14, padding: "10px 12px", marginBottom: 10 },
+  promptTitle: { fontWeight: 700, fontSize: 14.5 },
+  promptText: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 4 },
+  promptRow: { display: "flex", gap: 8, marginTop: 10 },
+  primary: { flex: 1, background: "#4A90E2", color: "#fff", border: "none", borderRadius: 12, padding: "10px", fontSize: 14, fontWeight: 700 },
+  secondary: { flex: 1, background: "rgba(255,255,255,0.07)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "10px", fontSize: 14, fontWeight: 600 },
+  input: { width: "100%", marginTop: 8, background: "#0f141c", color: "#eef2f7", border: "1px solid #2f3747", borderRadius: 10, padding: "9px 10px", fontSize: 16, boxSizing: "border-box" },
+  summary: { display: "flex", gap: 14, fontSize: 13, color: "rgba(255,255,255,0.75)", marginTop: 6, flexWrap: "wrap" },
+  nameLine: { display: "flex", alignItems: "center", gap: 10, marginTop: 10, fontSize: 13 },
+  link: { background: "none", border: "none", color: "#4fb3ff", fontWeight: 700, fontSize: 13, padding: 0 },
+  linkMuted: { background: "none", border: "none", color: "rgba(255,255,255,0.5)", fontSize: 13, padding: 0 },
+  recenter: { background: glass, color: "#4fb3ff", border: "1px solid rgba(79,179,255,0.4)", borderRadius: 999, padding: "7px 12px", fontSize: 13, fontWeight: 700 },
+  tapChip: { position: "fixed", left: "50%", transform: "translateX(-50%)", top: `calc(${BELOW_HEADER} + 56px)`, zIndex: 31, background: glass,
+    color: "#eef2f7", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 999, padding: "7px 14px", fontSize: 13, whiteSpace: "nowrap" },
+};

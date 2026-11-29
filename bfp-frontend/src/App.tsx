@@ -1,3 +1,4 @@
+import BackToSession from "@/components/finder/BackToSession";
 import React from "react";
 import { Routes, Route, Link, Navigate, useLocation } from "react-router-dom";
 import { SignedIn, SignedOut } from "./components/PlatformAuth";
@@ -128,6 +129,7 @@ export default function App() {
     <>
       <Navigation />
       <ScrollToTop />
+      <BackToSession />
       {/* Main content area - padding for fixed nav. Members ignores this (position:fixed) */}
       <main style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 56px)" }}>
       <Routes>
