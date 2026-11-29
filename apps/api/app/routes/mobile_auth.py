@@ -8,9 +8,10 @@ import httpx
 import jwt # NEW: Import jwt library
 from app.services.catch_reresolve import reresolve_quietly
 from app.services.catch_weather import schedule_fill, provenance_for_update
+from app.services.session_tokens import authenticated_email
 from datetime import datetime, timedelta # NEW: Import datetime for JWT expiration
 from typing import Optional, Dict, Any # NEW: Add Dict, Any for JWKS
-from fastapi import APIRouter, BackgroundTasks, HTTPException, status # NEW: Add status for HTTP errors
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, status # NEW: Add status for HTTP errors
 from pydantic import BaseModel, EmailStr
 
 # NEW: Import SubscriberStore for user management
@@ -216,7 +217,8 @@ async def mobile_apple_sign_in(request: AppleSignInRequest):
             )
 
         # 6. Generate our internal JWT
-        internal_jwt = create_jwt(user_id=apple_user_id, email=user_email)
+        from app.services import session_tokens
+        internal_jwt = session_tokens.issue(apple_user_id, user_email)
 
         return AuthResponse(
             success=True,
@@ -309,12 +311,12 @@ async def mobile_sign_in(request: SignInRequest):
             # Return success with user info
             # Note: For a full implementation, you'd create a session token here
             # For now, we return user_id which the app can use for authenticated requests
+            from app.services import session_tokens
             return AuthResponse(
                 success=True,
                 user_id=user_id,
                 email=primary_email,
-                # session_id and token would require additional Clerk API calls
-                # The app can use user_id + email for its own session management
+                token=session_tokens.issue(user_id, primary_email) if primary_email else None,
             )
 
         except httpx.HTTPError as e:
@@ -382,10 +384,12 @@ async def mobile_sign_up(request: SignUpRequest):
             if not primary_email and email_addresses:
                 primary_email = email_addresses[0].get("email_address")
 
+            from app.services import session_tokens
             return AuthResponse(
                 success=True,
                 user_id=user_id,
                 email=primary_email,
+                token=session_tokens.issue(user_id, primary_email) if primary_email else None,
             )
 
         except httpx.HTTPError as e:
@@ -487,7 +491,7 @@ class MobileStatusRequest(BaseModel):
 
 
 @router.post("/status")
-async def mobile_member_status(request: MobileStatusRequest):
+async def mobile_member_status(request: MobileStatusRequest, authorization: Optional[str] = Header(None)):
     """
     Get member status for mobile app using email instead of JWT.
 
@@ -497,6 +501,7 @@ async def mobile_member_status(request: MobileStatusRequest):
     3. entitlement_source="apple" → active AND expires_at > now AND revoked_at is null
     4. entitlement_source="web" → honor active flag (Stripe handles expiry)
     """
+    request.email = await authenticated_email(request.email, authorization, "status")
     # Check FREE_MODE environment variable
     free_mode = os.getenv("FREE_MODE", "false").lower() == "true"
 
@@ -587,10 +592,11 @@ class MobileCatchesRequest(BaseModel):
 
 
 @router.post("/catches")
-async def mobile_list_catches(request: MobileCatchesRequest):
+async def mobile_list_catches(request: MobileCatchesRequest, authorization: Optional[str] = Header(None)):
     """
     List catches for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "catches")
     from app.services.catches import CatchStore
     from dataclasses import asdict
 
@@ -616,10 +622,11 @@ async def mobile_list_catches(request: MobileCatchesRequest):
 # =============================================================================
 
 @router.post("/favorites")
-async def mobile_list_favorites(request: MobileStatusRequest):
+async def mobile_list_favorites(request: MobileStatusRequest, authorization: Optional[str] = Header(None)):
     """
     List favorite lakes for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "favorites")
     from app.services.user_lakes import UserLakeStore
     from app.services.custom_lakes import CustomLakeStore
 
@@ -673,10 +680,11 @@ class MobileRemoveFavoriteRequest(BaseModel):
 
 
 @router.post("/remove-favorite")
-async def mobile_remove_favorite(request: MobileRemoveFavoriteRequest):
+async def mobile_remove_favorite(request: MobileRemoveFavoriteRequest, authorization: Optional[str] = Header(None)):
     """
     Remove a lake from favorites for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "remove-favorite")
     from app.services.user_lakes import UserLakeStore
 
     if request.lake_type not in ("known", "custom"):
@@ -706,11 +714,12 @@ class MobileAddFavoriteRequest(BaseModel):
 
 
 @router.post("/add-favorite")
-async def mobile_add_favorite(request: MobileAddFavoriteRequest):
+async def mobile_add_favorite(request: MobileAddFavoriteRequest, authorization: Optional[str] = Header(None)):
     """
     Add a lake to favorites for mobile app using email instead of JWT.
     Free users limited to 1 favorite (home lake).
     """
+    request.email = await authenticated_email(request.email, authorization, "add-favorite")
     from app.services.user_lakes import UserLakeStore
     from app.services.custom_lakes import CustomLakeStore
     from app.services.subscribers import SubscriberStore
@@ -757,10 +766,11 @@ async def mobile_add_favorite(request: MobileAddFavoriteRequest):
 # =============================================================================
 
 @router.post("/custom-lakes")
-async def mobile_list_custom_lakes(request: MobileStatusRequest):
+async def mobile_list_custom_lakes(request: MobileStatusRequest, authorization: Optional[str] = Header(None)):
     """
     List custom lakes for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "custom-lakes")
     from app.services.custom_lakes import CustomLakeStore
 
     custom_lake_store = CustomLakeStore()
@@ -801,11 +811,12 @@ class MobileCreateCustomLakeRequest(BaseModel):
 
 
 @router.post("/create-custom-lake")
-async def mobile_create_custom_lake(request: MobileCreateCustomLakeRequest):
+async def mobile_create_custom_lake(request: MobileCreateCustomLakeRequest, authorization: Optional[str] = Header(None)):
     """
     Create a custom lake for mobile app using email instead of JWT.
     Mirrors the web /custom-lakes POST endpoint logic.
     """
+    request.email = await authenticated_email(request.email, authorization, "create-custom-lake")
     from app.services.custom_lakes import CustomLakeStore
 
     custom_lake_store = CustomLakeStore()
@@ -882,11 +893,12 @@ class MobileUpdateLakeGeometryRequest(BaseModel):
 
 
 @router.post("/update-lake-geometry")
-async def mobile_update_lake_geometry(request: MobileUpdateLakeGeometryRequest):
+async def mobile_update_lake_geometry(request: MobileUpdateLakeGeometryRequest, authorization: Optional[str] = Header(None)):
     """
     Update custom lake geometry (boundaries) for mobile app.
     Uses email instead of JWT for authentication.
     """
+    request.email = await authenticated_email(request.email, authorization, "update-lake-geometry")
     from app.services.custom_lakes import CustomLakeStore
 
     custom_lake_store = CustomLakeStore()
@@ -929,7 +941,7 @@ class MobileResolveLakeRequest(BaseModel):
 
 
 @router.post("/resolve-lake")
-async def mobile_resolve_lake(request: MobileResolveLakeRequest):
+async def mobile_resolve_lake(request: MobileResolveLakeRequest, authorization: Optional[str] = Header(None)):
     """
     Resolve coordinates to a lake (known or custom) for mobile app.
     Uses email instead of JWT for authentication.
@@ -939,6 +951,7 @@ async def mobile_resolve_lake(request: MobileResolveLakeRequest):
     2. User's custom lakes
     3. Unresolved (return coordinates only)
     """
+    request.email = await authenticated_email(request.email, authorization, "resolve-lake")
     from app.routes.lakes import find_known_lake_by_proximity
     from app.services.custom_lakes import CustomLakeStore
 
@@ -1013,10 +1026,11 @@ class MobilePlanHistoryRequest(BaseModel):
 
 
 @router.post("/plan-history")
-async def mobile_plan_history(request: MobilePlanHistoryRequest):
+async def mobile_plan_history(request: MobilePlanHistoryRequest, authorization: Optional[str] = Header(None)):
     """
     List plan history for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "plan-history")
     from app.services.plan_history import PlanHistoryStore
     import os
 
@@ -1068,11 +1082,12 @@ class UnregisterDeviceRequest(BaseModel):
 
 
 @router.post("/register-device")
-async def register_device(request: RegisterDeviceRequest):
+async def register_device(request: RegisterDeviceRequest, authorization: Optional[str] = Header(None)):
     """
     Register a device token for push notifications.
     Called after successful sign-in on mobile app.
     """
+    request.email = await authenticated_email(request.email, authorization, "register-device")
     from app.services.device_tokens import DeviceTokenStore
     from app.services.user_regions import UserRegionService
 
@@ -1122,11 +1137,12 @@ class MobileCheckoutRequest(BaseModel):
 
 
 @router.post("/checkout")
-async def mobile_checkout(request: MobileCheckoutRequest):
+async def mobile_checkout(request: MobileCheckoutRequest, authorization: Optional[str] = Header(None)):
     """
     Create a Stripe checkout session for mobile app users.
     Uses email directly instead of JWT verification.
     """
+    request.email = await authenticated_email(request.email, authorization, "checkout")
     from app.services.stripe_billing import create_checkout_session
 
     try:
@@ -1177,7 +1193,7 @@ class StoreKitPurchaseRequest(BaseModel):
 
 
 @router.post("/activate-storekit-purchase")
-async def activate_storekit_purchase(request: StoreKitPurchaseRequest):
+async def activate_storekit_purchase(request: StoreKitPurchaseRequest, authorization: Optional[str] = Header(None)):
     """
     Activate Pro subscription after successful StoreKit purchase.
 
@@ -1195,6 +1211,7 @@ async def activate_storekit_purchase(request: StoreKitPurchaseRequest):
     - Success: { success, is_member, expires_at, entitlement_source }
     - Failure: { success: false, error }
     """
+    request.email = await authenticated_email(request.email, authorization, "activate-storekit-purchase")
     try:
         print(f"[StoreKit] Activation request for {request.email}")
 
@@ -1288,11 +1305,12 @@ async def activate_storekit_purchase(request: StoreKitPurchaseRequest):
 
 
 @router.post("/check-storekit-status")
-async def check_storekit_status(request: MobileStatusRequest):
+async def check_storekit_status(request: MobileStatusRequest, authorization: Optional[str] = Header(None)):
     """
     Check if user has active StoreKit subscription.
     Used to restore purchases on app reinstall.
     """
+    request.email = await authenticated_email(request.email, authorization, "check-storekit-status")
     try:
         subscriber = _subs_store.get(request.email)
         if not subscriber:
@@ -1347,11 +1365,13 @@ async def run_weather_alerts(request: CronJobRequest):
 
 
 @router.post("/test-weather-alert")
-async def test_weather_alert(request: MobileStatusRequest):
+async def test_weather_alert(request: MobileStatusRequest, x_admin_password: Optional[str] = Header(None)):
     """
     Test weather alert for a specific user.
     Returns weather conditions and whether an alert would be sent.
     """
+    from app.routes.admin import verify_admin
+    verify_admin(x_admin_password or "")  # sends pushes to any user: admin only
     from app.services.weather_alerts import test_weather_alert as _test_weather_alert
 
     try:
@@ -1362,11 +1382,13 @@ async def test_weather_alert(request: MobileStatusRequest):
 
 
 @router.post("/test-achievement-alert")
-async def test_achievement_alert(request: MobileStatusRequest):
+async def test_achievement_alert(request: MobileStatusRequest, x_admin_password: Optional[str] = Header(None)):
     """
     Test achievement proximity for a specific user.
     Returns all achievement proximities.
     """
+    from app.routes.admin import verify_admin
+    verify_admin(x_admin_password or "")  # sends pushes to any user: admin only
     from app.services.achievement_alerts import get_all_proximities
 
     try:
@@ -1423,10 +1445,11 @@ class MobileCreateCatchRequest(BaseModel):
 
 
 @router.post("/create-catch")
-async def mobile_create_catch(request: MobileCreateCatchRequest, background_tasks: BackgroundTasks):
+async def mobile_create_catch(request: MobileCreateCatchRequest, background_tasks: BackgroundTasks, authorization: Optional[str] = Header(None)):
     """
     Create a catch for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "create-catch")
     from app.services.catches import CatchStore
 
     catch_store = CatchStore()
@@ -1476,10 +1499,11 @@ class MobileDeleteCatchRequest(BaseModel):
 
 
 @router.post("/delete-catch")
-async def mobile_delete_catch(request: MobileDeleteCatchRequest):
+async def mobile_delete_catch(request: MobileDeleteCatchRequest, authorization: Optional[str] = Header(None)):
     """
     Delete a catch for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "delete-catch")
     from app.services.catches import CatchStore
 
     catch_store = CatchStore()
@@ -1531,10 +1555,11 @@ class MobileUpdateCatchRequest(BaseModel):
 
 
 @router.post("/update-catch")
-async def mobile_update_catch(request: MobileUpdateCatchRequest, background_tasks: BackgroundTasks):
+async def mobile_update_catch(request: MobileUpdateCatchRequest, background_tasks: BackgroundTasks, authorization: Optional[str] = Header(None)):
     """
     Update a catch for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "update-catch")
     from app.services.catches import CatchStore
 
     catch_store = CatchStore()
@@ -1602,10 +1627,11 @@ class MobilePresignedRequest(BaseModel):
 
 
 @router.post("/presigned")
-async def mobile_presigned_url(request: MobilePresignedRequest):
+async def mobile_presigned_url(request: MobilePresignedRequest, authorization: Optional[str] = Header(None)):
     """
     Get presigned upload URL for mobile app using email instead of JWT.
     """
+    request.email = await authenticated_email(request.email, authorization, "presigned")
     from app.services.storage import StorageService
 
     storage = StorageService()
@@ -1618,3 +1644,56 @@ async def mobile_presigned_url(request: MobilePresignedRequest):
     except Exception as e:
         print(f"[mobile_auth] presigned url error: {e}")
         return {"success": False, "error": str(e)}
+
+
+# =============================================================================
+# SESSION TOKENS (see services/session_tokens.py)
+# =============================================================================
+
+class SessionTokenRequest(BaseModel):
+    email: EmailStr
+    user_id: str
+
+
+@router.post("/session-token")
+async def mobile_session_token(request: SessionTokenRequest):
+    """One-time token for installs that signed in before tokens existed.
+
+    The app proves its stored account id: the Apple user id on file for this
+    email, or a Clerk user whose primary email matches. Unavailable once
+    MOBILE_AUTH_ENFORCE is on (everyone must sign in normally then)."""
+    from app.services import session_tokens
+    if session_tokens.enforce():
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    email = request.email.lower().strip()
+    uid = request.user_id.strip()
+
+    owner_ok = False
+    try:
+        sub = _subs_store.get_by_apple_id(uid)
+        owner_ok = bool(sub and sub.email.lower() == email)
+    except Exception:
+        owner_ok = False
+    if not owner_ok and uid.startswith("user_") and CLERK_SECRET_KEY:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(f"{CLERK_BACKEND_API}/users/{uid}", headers=get_clerk_headers())
+            if r.status_code == 200:
+                emails = {(e.get("email_address") or "").lower() for e in r.json().get("email_addresses", [])}
+                owner_ok = email in emails
+        except Exception as e:
+            print(f"[session-token] Clerk lookup failed: {e}")
+    if not owner_ok:
+        raise HTTPException(status_code=401, detail="Please sign in again")
+    return {"success": True, "token": session_tokens.issue(uid, email)}
+
+
+@router.post("/refresh-token")
+async def mobile_refresh_token(authorization: Optional[str] = Header(None)):
+    """New token for a valid one (the app calls this when its token is over a week old)."""
+    from app.services import session_tokens
+    tok = (authorization or "")[7:].strip() if (authorization or "").lower().startswith("bearer ") else ""
+    payload = session_tokens.verify(tok) if tok else None
+    if not payload:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return {"success": True, "token": session_tokens.issue(payload.get("sub") or "", payload["email"])}

@@ -407,3 +407,10 @@ def migrate_inline_photos(
                 remaining += 1
     return {"dry_run": request.dry_run, "moved": moved, "failed": failed,
             "remaining": remaining, "inline_mb_before": round(inline_mb, 1)}
+@router.get("/auth-legacy")
+def auth_legacy(password: str = Header(..., alias="X-Admin-Password")):
+    """Requests still arriving without a session token (older app builds), by route,
+    since this server instance started. Enforce (MOBILE_AUTH_ENFORCE=1) when quiet."""
+    verify_admin(password)
+    from app.services.session_tokens import legacy_stats
+    return legacy_stats()
