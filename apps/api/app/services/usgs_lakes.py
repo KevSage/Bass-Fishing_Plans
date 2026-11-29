@@ -130,15 +130,20 @@ class USGSWaterbodyStore:
         return self._decode(rows[0]) if rows else None
 
     def near(self, lng: float, lat: float, pad_deg: float = 0.01) -> List[Dict[str, Any]]:
-        """Stored waterbodies whose bbox (padded ~1 km) contains the point."""
-        rows = self._rows("SELECT * FROM usgs_waterbodies", "SELECT * FROM usgs_waterbodies", ())
-        out = []
-        for r in rows:
-            r = self._decode(r)
-            b = r["bbox"]
-            if b[0] - pad_deg <= lng <= b[2] + pad_deg and b[1] - pad_deg <= lat <= b[3] + pad_deg:
-                out.append(r)
-        return out
+        """Stored waterbodies whose bbox (padded ~1 km) contains the point.
+
+        Filtered in SQL on the bbox: loading and decoding every stored shoreline
+        on each lookup ran the server out of memory once hundreds were stored."""
+        args = (lng + pad_deg, lng - pad_deg, lat + pad_deg, lat - pad_deg)
+        rows = self._rows(
+            """SELECT * FROM usgs_waterbodies
+               WHERE (bbox->>0)::float <= %s AND (bbox->>2)::float >= %s
+                 AND (bbox->>1)::float <= %s AND (bbox->>3)::float >= %s""",
+            """SELECT * FROM usgs_waterbodies
+               WHERE json_extract(bbox, '$[0]') <= ? AND json_extract(bbox, '$[2]') >= ?
+                 AND json_extract(bbox, '$[1]') <= ? AND json_extract(bbox, '$[3]') >= ?""",
+            args)
+        return [self._decode(r) for r in rows]
 
     def put(self, wb: Dict[str, Any]) -> None:
         args = (wb["usgs_id"], wb.get("name"), json.dumps(wb["rings"]), json.dumps(wb["bbox"]),
