@@ -1,5 +1,6 @@
 // src/features/plan/WeatherSection.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { getLiveWeather } from "@/lib/live-weather";
 import {
   ThermometerIcon,
   WindIcon,
@@ -897,13 +898,12 @@ export function WeatherSection({
 
     const fetchLiveWeather = async () => {
       try {
-        const apiBase = getApiBaseUrl();
-        const res = await fetch(
-          `${apiBase}/weather/current?lat=${conditions.latitude}&lon=${conditions.longitude}`,
-        );
+        // Shared cache with the map/Finder (src/lib/live-weather.ts). A stale
+        // offline copy never replaces the plan's own conditions.
+        const lw = await getLiveWeather(conditions.latitude, conditions.longitude);
 
-        if (res.ok) {
-          const liveData = await res.json();
+        if (lw && !lw.stale) {
+          const liveData = lw.data;
 
           // Merge live data with existing conditions
           setLiveConditions((prev) => ({

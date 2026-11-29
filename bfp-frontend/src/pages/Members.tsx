@@ -10,6 +10,7 @@ import React, {
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { useNativeAuth } from "@/context/NativeAuthContext";
 import DepthPanel, { isDepthTapActive } from "@/components/depth/DepthPanel";
+import { getLiveWeather } from "@/lib/live-weather";
 import { isNativePlatform, getApiBaseUrl, getCurrentPosition } from "@/lib/platform";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -1502,12 +1503,11 @@ export function Members() {
       const key = getGeoKey(selectedCoords.lat, selectedCoords.lng);
       const baseUrl = getApiBaseUrl();
 
-      fetch(
-        `${baseUrl}/weather/current?lat=${selectedCoords.lat}&lon=${selectedCoords.lng}`,
-      )
-        .then((res) => {
-          if (!res.ok) throw new Error("Weather fetch failed");
-          return res.json();
+      // Shared cache with Finder and the plan page (src/lib/live-weather.ts)
+      getLiveWeather(selectedCoords.lat, selectedCoords.lng)
+        .then((lw) => {
+          if (!lw) throw new Error("Weather fetch failed");
+          return lw.data;
         })
         .then((data) => {
           const newSnapshot = getWeatherSnapshot(data);
