@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Geolocation } from "@capacitor/geolocation";
-import { DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, surfaceFt, type DepthLake, type LakeLevel } from "@/lib/depth-maps";
+import { DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt, type DepthLake, type LakeLevel } from "@/lib/depth-maps";
 import { fetchOfficialWater } from "@/lib/official-water";
 import { getApiBaseUrl } from "@/lib/platform";
 import { getAuth } from "@/lib/nativeAuthStorage";
@@ -175,7 +175,7 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
       const bed = await loadBottom(dl);
       if (bed) {
         const lv = await fetchLakeLevel(dl);
-        const m = new DepthModel(dl, bed, surfaceFt(lv));
+        const m = new DepthModel(dl, bed, surfaceFt(lv), await loadConfidence(dl));
         if (isOnLake(pos, null, m)) return begin({ lakeType: "usgs", lakeId: dl.gnis_id, lakeName: dl.name, source: "detected" }, pos);
       }
     }
@@ -218,10 +218,17 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
           <div style={st.muted}>Checking depth chart…</div>
         ) : depthLake ? (
           <>
-            <div style={st.row}><span style={st.dotOk} />Depth map · {depthLake.survey}</div>
+            <div style={st.row}><span style={st.dotOk} />{depthLake.personal ? "Your depth chart" : "Depth map"} · {depthLake.survey}</div>
+            {depthLake.personal && depthLake.coverage && (
+              <div style={st.muted}>
+                {Math.round(((depthLake.coverage.measured + depthLake.coverage.near + depthLake.coverage.far) / Math.max(1, depthLake.coverage.lake)) * 100)}% of the lake charted · private to you
+              </div>
+            )}
             {level && (
               <div style={st.muted}>
-                {level.source === "usgs_gauge"
+                {level.source === "scan_day"
+                  ? `No level gauge · depths as of your scan (${depthLake.scan_date || "scan date"})`
+                  : level.source === "usgs_gauge"
                   ? `Lake level ${level.level_ft.toFixed(1)} ft · USGS gauge ${timeLabel(level.observed_at)}${level.stale ? " (last known)" : ""}`
                   : "No level gauge · depths assume survey-day level"}
               </div>

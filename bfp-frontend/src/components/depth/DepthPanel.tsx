@@ -12,7 +12,8 @@
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import {
-  DepthLake, DepthModel, LakeLevel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, surfaceFt,
+  DepthLake, DepthModel, LakeLevel, confidenceLabel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom,
+  loadConfidence, surfaceFt,
 } from "@/lib/depth-maps";
 import { drawDepthLayers, removeDepthLayers } from "./depth-layers";
 
@@ -78,7 +79,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
     setLoading(true);
     setFailed(false);
     void (async () => {
-      const [bed, lv] = await Promise.all([loadBottom(lake), fetchLakeLevel(lake)]);
+      const [bed, lv, conf] = await Promise.all([loadBottom(lake), fetchLakeLevel(lake), loadConfidence(lake)]);
       if (cancelled) return;
       setLoading(false);
       if (!bed) {
@@ -86,7 +87,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
         return;
       }
       setLevel(lv);
-      modelRef.current = new DepthModel(lake, bed, surfaceFt(lv));
+      modelRef.current = new DepthModel(lake, bed, surfaceFt(lv), conf);
       drawDepthLayers(map, modelRef.current);
     })();
     const redraw = () => modelRef.current && drawDepthLayers(map, modelRef.current);
@@ -105,9 +106,11 @@ export default function DepthPanel({ map, mapReady }: Props) {
       const m = modelRef.current;
       if (!m) return;
       const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);
-      setLabel(!r ? "Outside the depth map"
+      const personal = !!m.lake.personal;
+      setLabel(!r ? (personal ? "Not charted yet. Scan here to add it." : "Outside the depth map")
         : r.depthFt <= 0 ? "Dry at today's lake level"
-        : `${Math.round(r.depthFt)} ft · nearby ${Math.round(r.lowFt)}–${Math.round(r.highFt)} ft${r.highFt - r.lowFt > 6 ? " · transition" : ""}`);
+        : `${Math.round(r.depthFt)} ft · nearby ${Math.round(r.lowFt)}–${Math.round(r.highFt)} ft${r.highFt - r.lowFt > 6 ? " · transition" : ""}` +
+          (personal && confidenceLabel(r.confidence) ? `\n${confidenceLabel(r.confidence)}` : ""));
       if (!markerRef.current) {
         const el = document.createElement("div");
         el.style.cssText = "width:14px;height:14px;border-radius:50%;background:#4fb3ff;border:3px solid #fff";
@@ -138,7 +141,9 @@ export default function DepthPanel({ map, mapReady }: Props) {
   if (!visibleLake) return null;
 
   const levelLine = level
-    ? level.source === "usgs_gauge"
+    ? level.source === "scan_day"
+      ? `Your chart · depths as of ${visibleLake.scan_date || "your scan"}`
+      : level.source === "usgs_gauge"
       ? `Lake ${level.level_ft.toFixed(1)} ft · USGS ${fmtTime(level.observed_at)}${level.stale ? " (last known)" : ""}`
       : "Survey-day level (no gauge)"
     : "";
@@ -153,7 +158,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
       </button>
       {on && (
         <div style={st.label}>
-          <div style={{ fontWeight: 700 }}>
+          <div style={{ fontWeight: 700, whiteSpace: "pre-line" }}>
             {loading ? "Loading depth map…" : failed ? "Depth map unavailable offline" : label || "Tap the water for depth"}
           </div>
           {levelLine && !failed && <div style={st.sub}>{levelLine}</div>}

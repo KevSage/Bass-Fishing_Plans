@@ -64,7 +64,17 @@ const inHg = (mb: number) => (mb * 0.02953).toFixed(2);
 const trendArrow = (t: string | null | undefined) => (!t ? "" : /fall/i.test(t) ? "↓" : /ris/i.test(t) ? "↑" : "→");
 
 // ---------------------------------------------------------------- depth copy
-function depthCopy(r: Reading, stale: boolean): { big: string; unit: string; line: string; tone: "ok" | "warn" | "muted" } {
+const CONF_SUFFIX: Record<number, string> = { 3: " · measured", 2: " · within 8 m of your scan", 1: " · estimated ±3–4 ft" };
+
+function depthCopy(r: Reading, stale: boolean, personal = false): { big: string; unit: string; line: string; tone: "ok" | "warn" | "muted" } {
+  const base = depthCopyBase(r, stale, personal);
+  if (personal && r.confidence != null && (r.state === "valid" || r.state === "gps_weak")) {
+    return { ...base, line: base.line + (CONF_SUFFIX[r.confidence] || ""), tone: r.confidence === 1 ? "warn" : base.tone };
+  }
+  return base;
+}
+
+function depthCopyBase(r: Reading, stale: boolean, personal: boolean): { big: string; unit: string; line: string; tone: "ok" | "warn" | "muted" } {
   if (stale && (r.state === "valid" || r.state === "gps_weak")) {
     return { big: r.depthFt != null ? String(Math.round(r.depthFt)) : "--", unit: "ft", line: "No recent GPS fix · last reading", tone: "muted" };
   }
@@ -82,7 +92,7 @@ function depthCopy(r: Reading, stale: boolean): { big: string; unit: string; lin
       };
     case "gps_suppressed": return { big: "--", unit: "", line: "Waiting for better GPS", tone: "muted" };
     case "dry": return { big: "Dry", unit: "", line: "Exposed at today's lake level", tone: "muted" };
-    case "no_data": return { big: "--", unit: "", line: "Outside the depth map", tone: "muted" };
+    case "no_data": return { big: "--", unit: "", line: personal ? "Not charted yet · scan here to add it" : "Outside the depth map", tone: "muted" };
     case "unmapped": return { big: "--", unit: "", line: "No depth chart for this lake yet", tone: "muted" };
     default: return { big: "…", unit: "", line: "Loading depth map", tone: "muted" };
   }
@@ -90,6 +100,7 @@ function depthCopy(r: Reading, stale: boolean): { big: string; unit: string; lin
 
 function levelNote(s: SessionState): string | null {
   if (!s.depthLake || !s.level) return null;
+  if (s.level.source === "scan_day") return `Your chart · depths as of ${s.depthLake.scan_date || "your scan"} (no level gauge)`;
   if (s.level.source === "survey") return "Lake level unknown · using survey-day level";
   const age = s.level.observed_at ? Date.now() - new Date(s.level.observed_at).getTime() : 0;
   if (s.level.stale || age > 24 * 3600 * 1000) return `Lake level from ${new Date(s.level.observed_at || 0).toLocaleDateString([], { month: "short", day: "numeric" })} (last known)`;
@@ -297,7 +308,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
 
   const d = sessionDurations();
   const stale = !!s.lastFix && Date.now() - s.lastFix.ts > STALE_FIX_MS && !s.preview;
-  const dc = depthCopy(s.reading, stale);
+  const dc = depthCopy(s.reading, stale, !!s.depthLake?.personal);
   const ln = levelNote(s);
   const w = s.weather?.data;
   const wind = currentWind(w);

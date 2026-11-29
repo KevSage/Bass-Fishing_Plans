@@ -27,7 +27,7 @@ export function removeDepthLayers(map: mapboxgl.Map) {
 export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel) {
   const url = model.renderImage();
   const coords = model.lake.corners as [[number, number], [number, number], [number, number], [number, number]];
-  const lines = model.contours(5);
+  const lines = model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
   try {
     const img = map.getSource(SRC_IMG) as mapboxgl.ImageSource | undefined;
     if (img) {

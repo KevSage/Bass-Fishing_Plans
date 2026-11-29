@@ -20,7 +20,7 @@
 // no data / unmapped, and the trace breaks at gaps instead of bridging them.
 
 import {
-  DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, surfaceFt,
+  DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt,
   type DepthLake, type LakeLevel,
 } from "@/lib/depth-maps";
 import { getApiBaseUrl } from "@/lib/platform";
@@ -51,6 +51,7 @@ export type Reading = {
   highFt: number | null;
   radiusM: number | null;
   transition: boolean;   // nearby range > 6 ft (not a structure claim)
+  confidence?: number;   // personal charts: 3 measured, 2 within 8 m, 1 estimated
 };
 
 export type TracePoint = { ts: number; depth: number | null };   // null = gap / no valid depth
@@ -180,9 +181,10 @@ export function isOnLake(p: LatLng, identity: SessionIdentity | null, m: DepthMo
   if (m) {
     const r = m.depthAt(p.lng, p.lat, ON_LAKE_TOLERANCE_M);
     if (r) return r.highFt > 0;
-    // The survey grid covers the whole lake up to flood pool: off-grid is land,
+    // A survey grid covers the whole lake up to flood pool: off-grid is land,
     // unless the shoreline (if we have it) puts the angler at the bank.
-    if (!rings || !rings.length) return false;
+    // A personal chart only covers what was scanned: off-grid says nothing.
+    if (!rings || !rings.length) return m.lake.personal ? null : false;
   }
   if (!rings || !rings.length) return null;
   // Outer ring = largest; inner rings are islands.
@@ -207,6 +209,7 @@ function readingAt(fix: Fix): Reading {
     state: acc > GPS_WEAK_M ? "gps_weak" : "valid",
     depthFt: r.depthFt, lowFt: r.lowFt, highFt: r.highFt, radiusM: radius,
     transition: r.highFt - r.lowFt > 6,
+    confidence: r.confidence,
   };
 }
 
@@ -481,13 +484,13 @@ async function loadDepthInner(p: LatLng) {
     return;
   }
   set({ depthLake: lake });
-  const [bed, level] = await Promise.all([loadBottom(lake), fetchLakeLevel(lake)]);
+  const [bed, level, conf] = await Promise.all([loadBottom(lake), fetchLakeLevel(lake), loadConfidence(lake)]);
   if (!bed) {
     model = null;
     set({ level, reading: { ...EMPTY_READING, state: "no_data" } });
     return;
   }
-  model = new DepthModel(lake, bed, surfaceFt(level));
+  model = new DepthModel(lake, bed, surfaceFt(level), conf);
   set({ level, reading: state.lastFix ? readingAt(state.lastFix) : state.reading });
 }
 

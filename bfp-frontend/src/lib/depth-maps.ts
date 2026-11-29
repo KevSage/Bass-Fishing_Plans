@@ -29,14 +29,30 @@ export type DepthLake = {
   survey_level_ft: number;
   survey: string;
   citation: string;
-  accuracy_ft: number;
+  accuracy_ft?: number;
+  // Personal charts (private, from the user's own sonar; see personal_charts.py)
+  personal?: boolean;
+  level_mode?: "gauge" | "scan_day";
+  has_confidence?: boolean;
+  scan_date?: string;
+  coverage?: { measured: number; near: number; far: number; lake: number } | null;
+  model_version?: string;
 };
+
+/** Per-cell confidence for personal charts. */
+export const CONF = { NONE: 0, ESTIMATED: 1, NEAR: 2, MEASURED: 3 } as const;
+export function confidenceLabel(c: number | undefined): string | null {
+  if (c === CONF.MEASURED) return "Measured on your scan";
+  if (c === CONF.NEAR) return "Within 8 m of your scan (typically ±1 ft)";
+  if (c === CONF.ESTIMATED) return "Estimated 8–20 m from your scan (±3–4 ft)";
+  return null;
+}
 
 export type LakeLevel = {
   level_ft: number;          // gauge reading
   surface_ft?: number;       // water surface in the depth grid's datum (gauge + datum offset)
   observed_at: string | null;
-  source: "usgs_gauge" | "survey";
+  source: "usgs_gauge" | "survey" | "scan_day";
   stale: boolean;
 };
 
@@ -51,6 +67,7 @@ export type DepthReading = {
   highFt: number;    // deepest within the radius
   radiusM: number;
   dropOff: boolean;  // range is wide: a single number would mislead
+  confidence?: number; // personal charts: CONF class of the cell (undefined for surveys)
 };
 
 const M_TO_FT = 3.28084;
@@ -84,14 +101,40 @@ export function fetchDepthLakes(): Promise<DepthLake[]> {
       const res = await fetch(`${base}/depth/lakes`);
       if (!res.ok) throw new Error(String(res.status));
       const lakes = ((await res.json())?.lakes || []) as DepthLake[];
-      lsSet(LS_LAKES, lakes);
-      return lakes;
+      const all = [...(await fetchPersonalCharts()), ...lakes];   // the user's own chart first
+      lsSet(LS_LAKES, all);
+      return all;
     } catch {
       lakesPromise = null; // retry next time
       return lsGet<DepthLake[]>(LS_LAKES) || [];
     }
   })();
   return lakesPromise;
+}
+
+/** The signed-in user's private charts ([] if signed out / offline). */
+async function fetchPersonalCharts(): Promise<DepthLake[]> {
+  try {
+    let email = "";
+    try {
+      const { getAuth } = await import("@/lib/nativeAuthStorage");
+      email = (await getAuth()).userEmail || "";
+    } catch {
+      /* web: Clerk token is attached by the interceptor */
+    }
+    const q = email ? `?email=${encodeURIComponent(email)}` : "";
+    const res = await fetch(`${getApiBaseUrl()}/mobile-auth/depth/charts${q}`);
+    if (!res.ok) return [];
+    return (((await res.json())?.charts || []) as DepthLake[]).map((c) => ({ ...c, personal: true }));
+  } catch {
+    return [];
+  }
+}
+
+function blobUrl(lake: DepthLake, kind: "grid" | "confidence"): string {
+  return lake.personal
+    ? `${getApiBaseUrl()}/mobile-auth/depth/charts/${lake.id}/${kind}`
+    : `${getApiBaseUrl()}/depth/lakes/${lake.id}/grid`;
 }
 
 export function lakeInView(lakes: DepthLake[], b: { w: number; s: number; e: number; n: number }): DepthLake | null {
@@ -145,7 +188,7 @@ export async function loadBottom(lake: DepthLake): Promise<Float32Array | null> 
   let buf = await idbGet(key);
   if (!buf) {
     try {
-      const res = await fetch(`${getApiBaseUrl()}/depth/lakes/${lake.id}/grid`);
+      const res = await fetch(blobUrl(lake, "grid"));
       if (!res.ok) return null;
       buf = await res.arrayBuffer();
       if (buf.byteLength !== lake.width * lake.height * 2) return null;
@@ -163,8 +206,38 @@ export async function loadBottom(lake: DepthLake): Promise<Float32Array | null> 
   return bed;
 }
 
+const confCache = new Map<string, Uint8Array>();
+
+/** Per-cell confidence (personal charts only; null otherwise). Cached offline like the grid. */
+export async function loadConfidence(lake: DepthLake): Promise<Uint8Array | null> {
+  if (!lake.has_confidence) return null;
+  const key = `${lake.id}:v${lake.grid_version}:conf`;
+  const hit = confCache.get(key);
+  if (hit) return hit;
+  let buf = await idbGet(key);
+  if (!buf) {
+    try {
+      const res = await fetch(blobUrl(lake, "confidence"));
+      if (!res.ok) return null;
+      buf = await res.arrayBuffer();
+      if (buf.byteLength !== lake.width * lake.height) return null;
+      void idbPut(key, buf);
+    } catch {
+      return null;
+    }
+  }
+  const c = new Uint8Array(buf);
+  confCache.set(key, c);
+  return c;
+}
+
 /** Current lake level. Offline: the last reading we saw (stale), else survey level. */
 export async function fetchLakeLevel(lake: DepthLake): Promise<LakeLevel> {
+  // Personal charts have no gauge: depths are as of the scan (bottom is stored
+  // relative to the scan-day surface, so the level is 0 by construction).
+  if (lake.level_mode === "scan_day") {
+    return { level_ft: 0, surface_ft: 0, observed_at: lake.scan_date || null, source: "scan_day", stale: false };
+  }
   try {
     const res = await fetch(`${getApiBaseUrl()}/depth/lakes/${lake.id}/level`);
     if (res.ok) {
@@ -206,7 +279,10 @@ export class DepthModel {
   private ey: [number, number];
   private det: number;
 
-  constructor(readonly lake: DepthLake, readonly bed: Float32Array, public levelFt: number) {
+  conf: Uint8Array | null = null;   // personal charts: per-cell confidence
+
+  constructor(readonly lake: DepthLake, readonly bed: Float32Array, public levelFt: number, conf: Uint8Array | null = null) {
+    this.conf = conf;
     this.W = lake.width;
     this.H = lake.height;
     const [NW, NE, , SW] = lake.corners;
@@ -257,7 +333,8 @@ export class DepthModel {
       }
     }
     lo = Math.max(0, lo);
-    return { depthFt: d, lowFt: lo, highFt: hi, radiusM, dropOff: hi - lo > 6 };
+    const confidence = this.conf ? this.conf[r * this.W + c] : undefined;
+    return { depthFt: d, lowFt: lo, highFt: hi, radiusM, dropOff: hi - lo > 6, confidence };
   }
 
   /** Depth shading as a PNG data URL (transparent where dry / no data). */
@@ -276,7 +353,9 @@ export class DepthModel {
       px[i * 4] = c[0];
       px[i * 4 + 1] = c[1];
       px[i * 4 + 2] = c[2];
-      px[i * 4 + 3] = 205;
+      // Personal charts: estimates are drawn faint so they never look measured.
+      const k = this.conf ? this.conf[i] : 3;
+      px[i * 4 + 3] = k >= 3 ? 215 : k === 2 ? 180 : 90;
     }
     ctx.putImageData(img, 0, 0);
     return canvas.toDataURL("image/png");
@@ -289,8 +368,11 @@ export class DepthModel {
     let maxD = 0;
     for (let r = 0; r < h; r++) {
       for (let c = 0; c < w; c++) {
-        const d = this.levelFt - this.bed[r * s * this.W + c * s];
-        vals[r * w + c] = Number.isFinite(d) ? d : -5;
+        const i = r * s * this.W + c * s;
+        const d = this.levelFt - this.bed[i];
+        // No contour lines through estimated-only water on personal charts.
+        const ok = Number.isFinite(d) && (!this.conf || this.conf[i] >= 2);
+        vals[r * w + c] = ok ? d : -5;
         if (d > maxD) maxD = d;
       }
     }
