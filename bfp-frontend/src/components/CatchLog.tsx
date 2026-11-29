@@ -197,7 +197,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     id: record.id,
     lakeId: record.lake_id,
     lakeType: record.lake_type,
-    lakeName: record.lake_name || "Unknown Water",
+    lakeName: record.lake_name?.trim() || "Unknown Water", // trailing spaces split one lake into two in Insights
     lakeLat: record.lat,
     lakeLng: record.lng,
     catchLat: record.lat,
