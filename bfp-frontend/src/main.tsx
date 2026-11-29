@@ -9,9 +9,11 @@ import { isNativePlatform } from "./lib/platform";
 import { NativeAuthProvider } from "./context/NativeAuthContext";
 import { injectDemoCatches } from "./lib/demo-catches";
 import { installSessionAuth } from "./lib/session-auth";
+import { initSessionService } from "@/lib/session/session-service";
 
 // Attach the signed-in user's session token to API calls that need it
 installSessionAuth();
+initSessionService(); // restore an interrupted Finder session, resume syncing
 
 // Inject demo catches BEFORE React mounts (for App Store screenshots)
 injectDemoCatches();

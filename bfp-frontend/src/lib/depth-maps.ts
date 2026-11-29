@@ -33,11 +33,17 @@ export type DepthLake = {
 };
 
 export type LakeLevel = {
-  level_ft: number;
+  level_ft: number;          // gauge reading
+  surface_ft?: number;       // water surface in the depth grid's datum (gauge + datum offset)
   observed_at: string | null;
   source: "usgs_gauge" | "survey";
   stale: boolean;
 };
+
+/** Water-surface elevation to subtract the bottom from (datum-adjusted when the server provides it). */
+export function surfaceFt(lv: LakeLevel): number {
+  return typeof lv.surface_ft === "number" ? lv.surface_ft : lv.level_ft;
+}
 
 export type DepthReading = {
   depthFt: number;   // at the point

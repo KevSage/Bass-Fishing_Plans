@@ -34,15 +34,16 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Bass Clarity needs access to your camera to take photos of your catches.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Bass Clarity uses your location to show local weather conditions and map data.</string>
+	<string>Clarity uses your location for local weather and map data, and during a fishing session you start to show depth under you and record your track, including while your phone is locked.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Bass Clarity uses your location to show local weather conditions and map data.</string>
+	<string>Clarity uses your location for local weather and map data, and during a fishing session you start to show depth under you and record your track, including while your phone is locked.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Bass Clarity needs permission to save catch photos to your gallery.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Bass Clarity needs access to your photos to upload catches from your library.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>remote-notification</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
