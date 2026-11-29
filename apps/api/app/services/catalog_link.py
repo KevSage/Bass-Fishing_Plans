@@ -161,15 +161,20 @@ async def add_spatial_links(lakes: List[Dict], proposals: List[Dict]) -> None:
 
 
 # ------------------------------------------------------------- shoreline match
+# Memory: shorelines are big (Lake St. Clair, Mead, Lanier: tens of thousands of
+# points). Holding every linked lake's rings in memory crashed the server
+# (Nov 28, 2026). Keep only (lake, nhd_ids, bbox) per linked lake, and load
+# rings from the DB just for lakes whose bbox contains the point, with a
+# small LRU so repeated matches on the same lake are cheap.
 _shore_cache: Dict[str, Any] = {"version": None, "entries": []}
+SHORE_LRU = 6
+_rings_lru: "Dict[Tuple[str, ...], List]" = {}
 
 
-def _entries(lakes: List[Dict], version: str) -> List[Tuple[Dict, List, List[float]]]:
-    """[(catalog lake, rings of all its USGS pieces, bbox)] for linked lakes with stored shorelines."""
+def _entries(lakes: List[Dict], version: str) -> List[Tuple[Dict, List[str], List[float]]]:
+    """[(catalog lake, nhd_ids, bbox)] for linked lakes. No geometry loaded here."""
     if _shore_cache["version"] == version:
         return _shore_cache["entries"]
-    from app.services.usgs_lakes import USGSWaterbodyStore
-    store = USGSWaterbodyStore()
     entries = []
     for lake in lakes:
         nhd_ids = lake.get("usgs_nhd_ids")
@@ -178,21 +183,38 @@ def _entries(lakes: List[Dict], version: str) -> List[Tuple[Dict, List, List[flo
             nhd_ids = row.get("nhd_ids")
         if not nhd_ids:
             continue
-        rings = []
-        for nid in nhd_ids:
-            wb = store.get(nid)
-            if wb:
-                rings.extend(wb["rings"])
-        if rings:
-            xs = [x for r in rings for x, _ in r]
-            ys = [y for r in rings for _, y in r]
-            entries.append((lake, rings, [min(xs), min(ys), max(xs), max(ys)]))
+        bbox = (row or {}).get("bbox") or lake.get("usgs_bbox") or lake.get("bbox")
+        if not bbox:
+            pt = _lake_point(lake)
+            if not pt:
+                continue
+            bbox = [pt[1] - 0.15, pt[0] - 0.15, pt[1] + 0.15, pt[0] + 0.15]  # ~15 km box
+        entries.append((lake, list(nhd_ids), list(bbox)))
     _shore_cache.update(version=version, entries=entries)
     return entries
 
 
+def _rings(nhd_ids: List[str]) -> List:
+    key = tuple(nhd_ids)
+    if key in _rings_lru:
+        _rings_lru[key] = _rings_lru.pop(key)  # mark most recent
+        return _rings_lru[key]
+    from app.services.usgs_lakes import USGSWaterbodyStore
+    store = USGSWaterbodyStore()
+    rings: List = []
+    for nid in nhd_ids:
+        wb = store.get(nid)
+        if wb:
+            rings.extend(wb["rings"])
+    _rings_lru[key] = rings
+    while len(_rings_lru) > SHORE_LRU:
+        _rings_lru.pop(next(iter(_rings_lru)))
+    return rings
+
+
 def invalidate_shorelines() -> None:
     _shore_cache["version"] = None
+    _rings_lru.clear()
 
 
 def match_catalog_by_shoreline(lat: float, lng: float, lakes: List[Dict], version: str) -> Optional[Dict]:
@@ -200,8 +222,11 @@ def match_catalog_by_shoreline(lat: float, lng: float, lakes: List[Dict], versio
     from app.services.usgs_lakes import distance_to_rings_m, point_in_waterbody
     pad = 0.004  # ~400 m: bbox prefilter including the bank buffer
     best = None
-    for lake, rings, b in _entries(lakes, version):
+    for lake, nhd_ids, b in _entries(lakes, version):
         if not (b[0] - pad <= lng <= b[2] + pad and b[1] - pad <= lat <= b[3] + pad):
+            continue
+        rings = _rings(nhd_ids)
+        if not rings:
             continue
         if point_in_waterbody(lng, lat, rings):
             return lake
