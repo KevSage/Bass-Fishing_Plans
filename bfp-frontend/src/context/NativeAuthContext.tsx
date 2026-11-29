@@ -10,20 +10,18 @@ import {
   signInWithPassword,
   signUpWithPassword,
   signOut as apiSignOut,
-  refreshToken,
   signInWithAppleAPI, // NEW: Import Apple Sign-In API function
 } from '../lib/clerkDirectApi';
 import {
   saveAuth,
   getAuth,
   clearAuth,
-  needsTokenRefresh,
-  updateToken,
 } from '../lib/nativeAuthStorage';
 import {
   initializePushNotifications,
   unregisterPushNotifications,
 } from '../lib/pushNotifications';
+import { ensureSessionToken, setSessionToken } from '../lib/session-auth';
 
 interface NativeAuthContextType {
   // State
@@ -83,7 +81,10 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
           setUserId(storedAuth.userId);
           setUserEmail(storedAuth.userEmail);
           setToken(storedAuth.token);
+          setSessionToken(storedAuth.token);
           setIsSignedIn(true);
+          // Refresh a week-old token, or get one for installs signed in before tokens
+          void ensureSessionToken().then((t) => t && setToken(t));
 
           // Re-initialize push notifications for existing session
           if (storedAuth.userEmail && storedAuth.userId) {
@@ -103,23 +104,15 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
     initAuth();
   }, []);
 
-  // Token refresh interval
+  // Session token upkeep: tokens last 60 days and are renewed after a week of
+  // use. (The old 50-second loop called a refresh that always returned null.)
   useEffect(() => {
-    if (!isNativePlatform() || !isSignedIn || !sessionId) return;
-
-    const refreshInterval = setInterval(async () => {
-      if (await needsTokenRefresh()) {
-        console.log('[NativeAuth] Refreshing token...');
-        const newToken = await refreshToken(sessionId);
-        if (newToken) {
-          setToken(newToken);
-          await updateToken(newToken);
-        }
-      }
-    }, 50000); // Check every 50 seconds
-
-    return () => clearInterval(refreshInterval);
-  }, [isSignedIn, sessionId]);
+    if (!isNativePlatform() || !isSignedIn) return;
+    const interval = setInterval(() => {
+      void ensureSessionToken().then((t) => t && setToken(t));
+    }, 6 * 3600 * 1000);
+    return () => clearInterval(interval);
+  }, [isSignedIn]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     console.log('[NativeAuth] Sign in attempt:', email);
@@ -140,6 +133,7 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
       setUserId(result.userId);
       setUserEmail(email);
       setToken(result.token || null);
+      setSessionToken(result.token || null);
       setIsSignedIn(true);
 
       // Initialize push notifications for mobile
@@ -172,6 +166,7 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
       setUserId(result.userId);
       setUserEmail(email);
       setToken(result.token || null);
+      setSessionToken(result.token || null);
       setIsSignedIn(true);
 
       // Initialize push notifications for mobile
@@ -209,6 +204,8 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
         setUserId(result.userId);
         setUserEmail(userEmailToSave);
         setToken(result.token || null);
+        setSessionToken(result.token || null);
+      setSessionToken(result.token || null);
         setIsSignedIn(true);
 
         initializePushNotifications(userEmailToSave, result.userId).catch((err) => {
@@ -242,6 +239,7 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
     setUserId(null);
     setUserEmail(null);
     setToken(null);
+    setSessionToken(null);
     setIsSignedIn(false);
   }, [sessionId]);
 
@@ -251,18 +249,9 @@ export function NativeAuthProvider({ children }: { children: React.ReactNode }) 
       return null;
     }
 
-    // Check if refresh needed
-    if (sessionId && (await needsTokenRefresh())) {
-      const newToken = await refreshToken(sessionId);
-      if (newToken) {
-        setToken(newToken);
-        await updateToken(newToken);
-        return newToken;
-      }
-    }
-
-    return token;
-  }, [sessionId, token]);
+    // Valid session token (refreshed / re-issued as needed)
+    return (await ensureSessionToken()) || token;
+  }, [token]);
 
   const value: NativeAuthContextType = {
     isLoaded,

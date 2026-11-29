@@ -8,6 +8,10 @@ import { BrowserRouter, HashRouter } from "react-router-dom";
 import { isNativePlatform } from "./lib/platform";
 import { NativeAuthProvider } from "./context/NativeAuthContext";
 import { injectDemoCatches } from "./lib/demo-catches";
+import { installSessionAuth } from "./lib/session-auth";
+
+// Attach the signed-in user's session token to API calls that need it
+installSessionAuth();
 
 // Inject demo catches BEFORE React mounts (for App Store screenshots)
 injectDemoCatches();
