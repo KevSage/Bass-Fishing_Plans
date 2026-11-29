@@ -52,6 +52,7 @@ from app.services.stripe_billing import (
 from app.routes.catches import router as catches_router
 from app.routes.lakes import router as lakes_router
 from app.routes.uploads import router as uploads_router
+from app.routes.depth import router as depth_router
 
 # ----------------------------------------
 # FREE MODE CONFIGURATION
@@ -77,6 +78,7 @@ app = FastAPI(title="Bass Clarity API")
 app.include_router(catches_router, tags=["catches"])
 app.include_router(lakes_router, tags=["lakes"])
 app.include_router(uploads_router, tags=["uploads"])
+app.include_router(depth_router)
 
 # [DELETED] The premature app.include_router(billing.router) was here. GONE.
 
