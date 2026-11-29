@@ -368,3 +368,12 @@ async def link_catalog_usgs(
     verify_admin(password)
     from app.services.catalog_link import apply_links
     return await apply_links(dry_run=request.dry_run, approve=request.approve, reject=request.reject)
+
+
+@router.get("/auth-legacy")
+def auth_legacy(password: str = Header(..., alias="X-Admin-Password")):
+    """Requests still arriving without a session token (older app builds), by route,
+    since this server instance started. Enforce (MOBILE_AUTH_ENFORCE=1) when quiet."""
+    verify_admin(password)
+    from app.services.session_tokens import legacy_stats
+    return legacy_stats()
