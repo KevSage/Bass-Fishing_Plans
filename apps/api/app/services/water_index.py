@@ -122,6 +122,12 @@ class WaterIndexStore:
                 conn.executemany("INSERT OR REPLACE INTO water_index VALUES (?,?,?,?,?,?,?,?,?,?,?)", args)
 
 
+# Names anglers use that GNIS doesn't have (GNIS keeps the old name).
+# The first alias is shown as the lake's name in search results.
+ALIASES: Dict[str, List[str]] = {
+    "00320229": ["Randy Poynter Lake"],   # GNIS: Black Shoals Reservoir
+}
+
 # In-memory copy for search (a few thousand rows per state). Reloaded after imports.
 _cache: Dict[str, Any] = {"rows": None, "loaded_at": 0.0}
 CACHE_TTL_S = 6 * 3600
@@ -132,6 +138,7 @@ def _rows() -> List[Dict[str, Any]]:
         rows = WaterIndexStore().all()
         for r in rows:
             r["_n"] = core(r["name"])
+            r["_alts"] = [core(a) for a in ALIASES.get(r["gnis_id"], [])]
         _cache.update(rows=rows, loaded_at=time.time())
     return _cache["rows"]
 
@@ -330,7 +337,7 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
     for r in _rows():
         if state and r["state"] != state.upper():
             continue
-        m = _match_score(qn, r["_n"])
+        m = max([_match_score(qn, r["_n"])] + [_match_score(qn, a) for a in r.get("_alts", [])])
         if not m:
             continue
         # Size matters a lot: "lanier" means the 38,000-acre lake, not an 18-acre pond.
@@ -351,7 +358,7 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
         unique.append(item)
     out = unique
     return [{
-        "gnis_id": r["gnis_id"], "name": r["name"], "kind": r["kind"], "state": r["state"],
+        "gnis_id": r["gnis_id"], "name": (ALIASES.get(r["gnis_id"]) or [r["name"]])[0], "kind": r["kind"], "state": r["state"],
         "county": r["county"], "lat": r["lat"], "lng": r["lng"], "acres": r["acres"],
         "bbox": r["bbox"], "nhd_ids": r["nhd_ids"],
         "distance_km": round(d, 1) if d is not None else None,
@@ -360,7 +367,10 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
 
 def get(gnis_id: str) -> Optional[Dict[str, Any]]:
     gid = gnis_id.zfill(8)
-    return next((r for r in _rows() if r["gnis_id"] == gid), None)
+    r = next((r for r in _rows() if r["gnis_id"] == gid), None)
+    if r and gid in ALIASES:
+        r = {**r, "name": ALIASES[gid][0]}
+    return r
 
 
 def stats() -> Dict[str, int]:
