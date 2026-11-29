@@ -345,6 +345,9 @@ class CatchStore:
         email_norm = email.lower().strip()
         # "Hard Labor Creek Reservoir " and "Hard Labor Creek Reservoir" must be one lake
         lake_name = lake_name.strip() if isinstance(lake_name, str) else lake_name
+        # Inline base64 photos go to object storage; the row keeps only the URL
+        from app.services.storage import externalize_photo
+        photo_url = externalize_photo(photo_url)
 
         # Check for duplicate before creating
         existing_id = self.find_duplicate(email_norm, date, lat, lng, time)
@@ -520,6 +523,9 @@ class CatchStore:
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if isinstance(updates.get("lake_name"), str):
             updates["lake_name"] = updates["lake_name"].strip()
+        if isinstance(updates.get("photo_url"), str) and updates["photo_url"].startswith("data:image/"):
+            from app.services.storage import externalize_photo
+            updates["photo_url"] = externalize_photo(updates["photo_url"])
 
         # Debug: Log what's being updated
         if "lat" in updates or "lng" in updates:

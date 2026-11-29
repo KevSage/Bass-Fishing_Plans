@@ -368,3 +368,42 @@ async def link_catalog_usgs(
     verify_admin(password)
     from app.services.catalog_link import apply_links
     return await apply_links(dry_run=request.dry_run, approve=request.approve, reject=request.reject)
+
+
+class MigratePhotosRequest(BaseModel):
+    email: Optional[str] = None       # one user; omit for every subscriber
+    dry_run: bool = True
+    limit: int = 20                   # photos per call (~1 MB each); repeat until remaining == 0
+
+
+@router.post("/migrate-inline-photos")
+def migrate_inline_photos(
+    request: MigratePhotosRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Move catch photos stored inline (base64 in photo_url) to object storage."""
+    verify_admin(password)
+    from app.services.catches import CatchStore
+    from app.services.storage import externalize_photo
+
+    store = CatchStore()
+    emails = [request.email] if request.email else [
+        s.email for s in SubscriberStore().list_all(limit=100_000, offset=0, search=None)]
+    moved, failed, remaining, inline_mb = 0, 0, 0, 0.0
+    for email in emails:
+        inline = [c for c in store.list_by_user(email, limit=10_000)
+                  if (c.photo_url or "").startswith("data:image/")]
+        inline_mb += sum(len(c.photo_url) for c in inline) / 1e6
+        for c in inline:
+            if request.dry_run or moved + failed >= request.limit:
+                remaining += 1
+                continue
+            url = externalize_photo(c.photo_url)
+            if url != c.photo_url:
+                store.update(c.id, email, photo_url=url)
+                moved += 1
+            else:
+                failed += 1
+                remaining += 1
+    return {"dry_run": request.dry_run, "moved": moved, "failed": failed,
+            "remaining": remaining, "inline_mb_before": round(inline_mb, 1)}
