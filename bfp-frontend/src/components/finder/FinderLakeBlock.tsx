@@ -1,7 +1,8 @@
 // src/components/finder/FinderLakeBlock.tsx
 //
 // The Finder part of the lake overview panel (footer of WeatherOverlay):
-//   - Lake status: depth chart (or "request a chart"), lake level, water temp source
+//   - Lake status: one line (depth chart + % charted, or "request a chart"); water temp
+//     and conditions are already shown above, lake level in the depth views
 //   - Plan: Today's plan / older plan (dated) + Regenerate / Generate plan
 //   - Start session (on the water), or "Start here anyway" (spec v2 M4)
 //   - While a session runs: back to Finder / end session
@@ -9,7 +10,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Geolocation } from "@capacitor/geolocation";
-import { DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt, type DepthLake, type LakeLevel } from "@/lib/depth-maps";
+import { DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt, type DepthLake } from "@/lib/depth-maps";
 import { fetchOfficialWater } from "@/lib/official-water";
 import { getApiBaseUrl } from "@/lib/platform";
 import { getAuth } from "@/lib/nativeAuthStorage";
@@ -34,15 +35,6 @@ const km = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) =>
   return 2 * R * Math.asin(Math.sqrt(h));
 };
 
-function timeLabel(iso: string | null | undefined) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
-  return new Date().toDateString() === d.toDateString()
-    ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
-    : d.toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
 function planDateLabel(p: any): { today: boolean; label: string } {
   const d = new Date(p?.generation_date || p?.created_at || "");
   if (isNaN(d.getTime())) return { today: false, label: "Saved plan" };
@@ -62,24 +54,10 @@ function matchPlan(plans: any[], lake: FinderLake): any | null {
   return scored[0] || null;
 }
 
-function waterTempLine(d: any): string | null {
-  if (!d) return null;
-  const src = d.water_temp_source;
-  const t = d.water_temp_f ?? d.estimated_water_temp_f;
-  if (t == null) return null;
-  if (src?.type === "usgs") {
-    const mi = src.distance_km != null ? `${(src.distance_km * 0.621371).toFixed(1)} mi` : "nearby";
-    const age = src.age_minutes != null ? ` · ${Math.round(src.age_minutes)} min ago` : "";
-    return `Water ${Math.round(t)}° · measured, USGS gauge ${mi}${age}`;
-  }
-  return `Water ~${Math.round(t)}° · estimated from recent air temps`;
-}
-
-export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans, onOpenPlan, onGeneratePlan }: Props) {
+export default function FinderLakeBlock({ lake, onClose, loadPlans, onOpenPlan, onGeneratePlan }: Props) {
   const session = useSession();
   const running = sessionRunning(session);
   const [depthLake, setDepthLake] = useState<DepthLake | null | undefined>(undefined);
-  const [level, setLevel] = useState<LakeLevel | null>(null);
   const [plan, setPlan] = useState<any | null | undefined>(undefined);
   const [chartState, setChartState] = useState<"idle" | "sent" | "error">("idle");
   const [notify, setNotify] = useState(false);
@@ -99,10 +77,6 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
       const dl = lakeInView(lakes, { w: lake.lng - d, s: lake.lat - d, e: lake.lng + d, n: lake.lat + d });
       if (cancelled) return;
       setDepthLake(dl);
-      if (dl) {
-        const lv = await fetchLakeLevel(dl);
-        if (!cancelled) setLevel(lv);
-      }
     })();
     return () => {
       cancelled = true;
@@ -207,7 +181,6 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
     if (pressTimer.current) window.clearTimeout(pressTimer.current);
   };
 
-  const wt = waterTempLine(weatherData);
   const planInfo = plan ? planDateLabel(plan) : null;
 
   return (
@@ -218,21 +191,11 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
           <div style={st.muted}>Checking depth chart…</div>
         ) : depthLake ? (
           <>
-            <div style={st.row}><span style={st.dotOk} />{depthLake.personal ? "Your depth chart" : "Depth map"} · {depthLake.survey}</div>
-            {depthLake.personal && depthLake.coverage && (
-              <div style={st.muted}>
-                {Math.round(((depthLake.coverage.measured + depthLake.coverage.near + depthLake.coverage.far) / Math.max(1, depthLake.coverage.lake)) * 100)}% of the lake charted · private to you
-              </div>
-            )}
-            {level && (
-              <div style={st.muted}>
-                {level.source === "scan_day"
-                  ? `No level gauge · depths as of your scan (${depthLake.scan_date || "scan date"})`
-                  : level.source === "usgs_gauge"
-                  ? `Lake level ${level.level_ft.toFixed(1)} ft · USGS gauge ${timeLabel(level.observed_at)}${level.stale ? " (last known)" : ""}`
-                  : "No level gauge · depths assume survey-day level"}
-              </div>
-            )}
+            <div style={st.row}><span style={st.dotOk} />
+              {depthLake.personal
+                ? `Your depth chart${depthLake.coverage ? ` · ${Math.round(((depthLake.coverage.measured + depthLake.coverage.near + depthLake.coverage.far) / Math.max(1, depthLake.coverage.lake)) * 100)}% charted` : ""}`
+                : "Depth map available"}
+            </div>
           </>
         ) : (
           <>
@@ -249,7 +212,6 @@ export default function FinderLakeBlock({ lake, weatherData, onClose, loadPlans,
             )}
           </>
         )}
-        {wt && <div style={st.muted}>{wt}</div>}
       </div>
 
       {/* Actions */}

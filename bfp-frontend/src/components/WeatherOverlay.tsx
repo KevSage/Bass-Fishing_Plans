@@ -516,7 +516,7 @@ export function WeatherOverlay({
     <div className="weather-modal-backdrop" onClick={handleBackdropClick}>
       <div
         className="weather-modal-card"
-        style={footer ? { height: "min(780px, 92vh)", maxHeight: "92vh" } : undefined}
+        style={footer ? { height: "min(760px, 100%)" } : undefined}
         onTouchStart={handlePageTouchStart}
         onTouchEnd={handlePageTouchEnd}
       >
@@ -769,8 +769,8 @@ export function WeatherOverlay({
       </div>
 
       <style>{`
-        .weather-modal-backdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 24px; animation: fade-in 0.2s ease-out; }
-        .weather-modal-card { width: 100%; max-width: 340px; height: 620px; max-height: 90vh; background: rgba(18, 18, 24, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 28px; padding: 28px; box-shadow: 0 25px 60px rgba(0,0,0,0.7); color: white; animation: scale-up 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
+        .weather-modal-backdrop { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 66px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); animation: fade-in 0.2s ease-out; }
+        .weather-modal-card { width: 100%; max-width: 340px; height: 620px; max-height: 100%; background: rgba(18, 18, 24, 0.95); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 28px; padding: 28px; box-shadow: 0 25px 60px rgba(0,0,0,0.7); color: white; animation: scale-up 0.3s cubic-bezier(0.16, 1, 0.3, 1); display: flex; flex-direction: column; }
 
         .weather-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; gap: 12px; position: relative; }
         .header-text { display: flex; flex-direction: column; gap: 2px; flex: 1; }
