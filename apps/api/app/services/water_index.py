@@ -126,6 +126,7 @@ class WaterIndexStore:
 # The first alias is shown as the lake's name in search results.
 ALIASES: Dict[str, List[str]] = {
     "00320229": ["Randy Poynter Lake"],   # GNIS: Black Shoals Reservoir
+    "00336603": ["Fox Lake"],             # GNIS: Boyle Lake Number Five (Charlie Elliott PFA)
 }
 
 # In-memory copy for search (a few thousand rows per state). Reloaded after imports.
