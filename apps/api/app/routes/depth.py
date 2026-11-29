@@ -85,3 +85,62 @@ async def list_depth_checks(password: str = Header(..., alias="X-Admin-Password"
     verify_admin(password)
     rows = await asyncio.to_thread(depth_maps.DepthCheckStore().recent, limit)
     return {"summary": depth_maps.check_summary(rows), "checks": rows}
+
+
+# ---------------------------------------------------------------- personal charts
+# Private to the owner (app/services/personal_charts.py). Under /mobile-auth so the
+# app's session token is attached; the web app's Clerk token is accepted too.
+from app.services.personal_charts import PersonalChartStore  # noqa: E402
+import base64  # noqa: E402
+
+
+@router.get("/mobile-auth/depth/charts")
+async def my_charts(email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    owner = await authenticated_email(email, authorization, "depth-charts")
+    return {"charts": await asyncio.to_thread(PersonalChartStore().list, owner)}
+
+
+async def _chart_blob(chart_id: str, kind: str, email: Optional[str], authorization: Optional[str]) -> Response:
+    owner = await authenticated_email(email, authorization, "depth-charts")
+    body = await asyncio.to_thread(PersonalChartStore().blob, owner, chart_id, kind)
+    if body is None:
+        raise HTTPException(status_code=404, detail="Chart not found")
+    return Response(content=body, media_type="application/octet-stream",
+                    headers={"Content-Encoding": "gzip", "Cache-Control": "private, max-age=86400"})
+
+
+@router.get("/mobile-auth/depth/charts/{chart_id}/grid")
+async def my_chart_grid(chart_id: str, email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    return await _chart_blob(chart_id, "grid", email, authorization)
+
+
+@router.get("/mobile-auth/depth/charts/{chart_id}/confidence")
+async def my_chart_confidence(chart_id: str, email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    return await _chart_blob(chart_id, "conf", email, authorization)
+
+
+@router.delete("/mobile-auth/depth/charts/{chart_id}")
+async def delete_my_chart(chart_id: str, email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    owner = await authenticated_email(email, authorization, "depth-charts")
+    if not await asyncio.to_thread(PersonalChartStore().delete, owner, chart_id):
+        raise HTTPException(status_code=404, detail="Chart not found")
+    return {"ok": True}
+
+
+class ChartImport(BaseModel):
+    email: str
+    meta: dict
+    grid_b64: str          # raw uint16 LE grid (not gzipped)
+    conf_b64: str          # raw uint8 confidence per cell
+
+
+@router.post("/admin/personal-charts/import")
+async def admin_import_chart(body: ChartImport, password: str = Header(..., alias="X-Admin-Password")):
+    """Load a chart built offline (until in-app CSV import exists)."""
+    verify_admin(password)
+    try:
+        cid = await asyncio.to_thread(PersonalChartStore().create, body.email, body.meta,
+                                      base64.b64decode(body.grid_b64), base64.b64decode(body.conf_b64))
+    except (ValueError, KeyError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"ok": True, "chart_id": cid}
