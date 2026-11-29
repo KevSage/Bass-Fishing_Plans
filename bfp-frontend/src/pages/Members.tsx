@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { useNativeAuth } from "@/context/NativeAuthContext";
+import DepthPanel, { isDepthTapActive } from "@/components/depth/DepthPanel";
 import { isNativePlatform, getApiBaseUrl, getCurrentPosition } from "@/lib/platform";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -1691,6 +1692,7 @@ export function Members() {
 
     const onClick = async (e: mapboxgl.MapMouseEvent) => {
       if (!mapRef.current || !isMountedRef.current) return;
+      if (isDepthTapActive()) return; // depth mode owns taps (DepthPanel)
       if (
         isCatchLogOpenRef.current ||
         showModalRef.current ||
@@ -2629,6 +2631,8 @@ export function Members() {
         <style>{`.mapboxgl-ctrl-top-right { top: 40% !important; right: 14px !important; transform: translateY(-50%); }`}</style>
         <div ref={mapContainer} style={{ width: "100%", height: "100%" }} />
       </div>
+
+      <DepthPanel map={mapRef.current} mapReady={mapReady} email={nativeAuth.userEmail} />
 
       <CatchLogModal
         {...catchLog}
