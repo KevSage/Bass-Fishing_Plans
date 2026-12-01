@@ -24,6 +24,8 @@ import {
 import { sessionVisible, useSession } from "@/lib/session/useSession";
 import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-layers";
 import { pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
+import DepthBandControl from "@/components/depth/DepthBandControl";
+import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
 
 type Mode = "instruments" | "hybrid" | "map";
 const LS_MODE = "bc_finder_mode";
@@ -98,6 +100,15 @@ function depthCopyBase(r: Reading, stale: boolean, personal: boolean): { big: st
   }
 }
 
+/** Where the bottom under you sits relative to the depth band (null when off or no valid reading). */
+function bandReadout(r: Reading, stale: boolean, band: DepthBand): string | null {
+  if (stale || (r.state !== "valid" && r.state !== "gps_weak")) return null;
+  const pos = bandStatus(r.depthFt, band);
+  if (!pos) return null;
+  return pos === "in" ? `Over your ${bandLabel(band)} band`
+    : pos === "shallower" ? `Band is deeper (${bandLabel(band)})` : `Band is shallower (${bandLabel(band)})`;
+}
+
 function levelNote(s: SessionState): string | null {
   if (!s.depthLake || !s.level) return null;
   if (s.level.source === "scan_day") return `Your chart · depths as of ${s.depthLake.scan_date || "your scan"} (no level gauge)`;
@@ -167,6 +178,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
   const [naming, setNaming] = useState<string | null>(null);
   const [checkValue, setCheckValue] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; until: number } | null>(null);
+  const [bandOpen, setBandOpen] = useState(false);
+  const band = useDepthBand();
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const visible = sessionVisible(s);
   const running = s.status === "active" || s.status === "paused";
@@ -210,10 +223,10 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
     if (!map || !mapReady || !visible) return;
     const m = getSessionDepthModel();
     if (!m) return;
-    drawDepthLayers(map, m);
+    drawDepthLayers(map, m, getDepthBand());
     const redraw = () => {
       const mm = getSessionDepthModel();
-      if (mm) drawDepthLayers(map, mm);
+      if (mm) drawDepthLayers(map, mm, getDepthBand());
     };
     map.on("style.load", redraw);
     return () => {
@@ -221,6 +234,13 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
       removeDepthLayers(map);
     };
   }, [map, mapReady, visible, depthKey, s.reading.state === "loading"]);
+
+  // Band changed: redraw in place (no layer teardown).
+  useEffect(() => {
+    if (!map || !mapReady || !visible) return;
+    const m = getSessionDepthModel();
+    if (m) drawDepthLayers(map, m, band);
+  }, [map, mapReady, visible, band]);
 
   // Trail line
   const trailGeo = useMemo(() => ({
@@ -286,7 +306,10 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
       const m = getSessionDepthModel();
       if (!m) return;
       const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);
-      const text = !r ? "Outside the depth map" : r.depthFt <= 0 ? "Dry at today's level" : `${Math.round(r.depthFt)} ft there · ${Math.round(r.lowFt)}–${Math.round(r.highFt)} nearby`;
+      const bs = r && r.depthFt > 0 ? bandStatus(r.depthFt, getDepthBand()) : null;
+      const text = !r ? "Outside the depth map" : r.depthFt <= 0 ? "Dry at today's level"
+        : `${Math.round(r.depthFt)} ft there · ${Math.round(r.lowFt)}–${Math.round(r.highFt)} nearby` +
+          (bs === "in" ? " · in band" : bs ? ` · ${bs} than band` : "");
       setTapped({ text, until: Date.now() + 5000 });
     };
     const onMoveEnd = () => {
@@ -310,6 +333,15 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
   const stale = !!s.lastFix && Date.now() - s.lastFix.ts > STALE_FIX_MS && !s.preview;
   const dc = depthCopy(s.reading, stale, !!s.depthLake?.personal);
   const ln = levelNote(s);
+  const br = bandReadout(s.reading, stale, band);
+  const bandLine = br && (
+    <div style={st.bandLine} onClick={(e) => { e.stopPropagation(); setBandOpen(true); }}>
+      <span style={st.bandDot} />{br}
+    </div>
+  );
+  const bandSheet = bandOpen && (
+    <DepthBandControl bottom={ABOVE_DOCK} personal={!!s.depthLake?.personal} onClose={() => setBandOpen(false)} />
+  );
   const w = s.weather?.data;
   const wind = currentWind(w);
   const wxAge = s.weather?.stale ? Math.round((Date.now() - s.weather.fetchedAt) / 60000) : 0;
@@ -468,6 +500,11 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
             ? <button style={st.menuItem} onClick={resumeSession}>Resume</button>
             : !s.preview && <button style={st.menuItem} onClick={pauseSession}>Pause</button>}
           <button style={st.menuItem} onClick={onOpenOverview}>Conditions & plan</button>
+          {s.depthLake && (
+            <button style={st.menuItem} onClick={() => setBandOpen(true)}>
+              Depth band{band.on ? ` · ${bandLabel(band)}` : "…"}
+            </button>
+          )}
           {!s.preview && s.depthLake && <button style={st.menuItem} onClick={() => setCheckValue("")}>Log depth check</button>}
           {!s.preview && (
             <button style={st.menuItem} onClick={() => { const v = !keepAwake; setKeepAwakeState(v); lsSet(LS_AWAKE, v ? "1" : "0"); }}>
@@ -505,11 +542,13 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
             <span style={st.instrBig}>{dc.big}</span><span style={st.instrUnit}>{dc.unit}</span>
           </div>
           <div style={{ ...st.depthLine, color: toneColor, textAlign: "center" }}>{dc.line}</div>
+          {bandLine && <div style={{ display: "flex", justifyContent: "center" }}>{bandLine}</div>}
           <div style={st.traceBox}><Trace points={s.trace} height={130} /></div>
           <div style={st.traceLabel}>mapped bottom · last 2 min</div>
           {tiles}
           {notes}
         </div>
+        {bandSheet}
       </>
     );
   }
@@ -521,11 +560,12 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
         {tapChip}
         <div style={{ ...st.collapsed, bottom: ABOVE_DOCK }} onClick={() => setMode("hybrid")}>
           <span style={{ fontWeight: 800, fontSize: 20 }}>{dc.big}{dc.unit && <span style={{ fontSize: 13, marginLeft: 2, color: "rgba(255,255,255,0.6)" }}>{dc.unit}</span>}</span>
-          <span style={{ color: toneColor, fontSize: 12, flex: 1, marginLeft: 10 }}>{dc.line}</span>
+          <span style={{ color: br ? "#ffd88a" : toneColor, fontSize: 12, flex: 1, marginLeft: 10, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{br || dc.line}</span>
           <span style={{ fontSize: 12, color: "rgba(255,255,255,0.6)" }}>{s.speedMph != null && !stale ? `${s.speedMph.toFixed(1)} mph` : ""} ▴</span>
         </div>
         {recenter && <div style={{ position: "fixed", right: 14, bottom: `calc(${ABOVE_DOCK} + 58px)`, zIndex: 31 }}>{recenter}</div>}
         {prompt && <div style={{ position: "fixed", left: 12, right: 12, bottom: `calc(${ABOVE_DOCK} + 60px)`, zIndex: 32 }}>{prompt}</div>}
+        {bandSheet}
       </>
     );
   }
@@ -542,12 +582,14 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
           <span style={st.big}>{dc.big}</span><span style={st.unit}>{dc.unit}</span>
           <div style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
             <div style={{ ...st.depthLine, color: toneColor }}>{dc.line}</div>
+            {bandLine}
             <Trace points={s.trace} height={40} />
           </div>
         </div>
         {tiles}
         {notes}
       </div>
+      {bandSheet}
     </>
   );
 }
@@ -612,6 +654,8 @@ const st: Record<string, React.CSSProperties> = {
   link: { background: "none", border: "none", color: "#4fb3ff", fontWeight: 700, fontSize: 13, padding: 0 },
   linkMuted: { background: "none", border: "none", color: "rgba(255,255,255,0.5)", fontSize: 13, padding: 0 },
   recenter: { background: glass, color: "#4fb3ff", border: "1px solid rgba(79,179,255,0.4)", borderRadius: 999, padding: "7px 12px", fontSize: 13, fontWeight: 700 },
+  bandLine: { display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#ffd88a", marginBottom: 3, cursor: "pointer" },
+  bandDot: { width: 8, height: 8, borderRadius: 2, background: "#ffb020", flexShrink: 0 },
   tapChip: { position: "fixed", left: "50%", transform: "translateX(-50%)", top: `calc(${BELOW_HEADER} + 56px)`, zIndex: 31, background: glass,
     color: "#eef2f7", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 999, padding: "7px 14px", fontSize: 13, whiteSpace: "nowrap" },
 };

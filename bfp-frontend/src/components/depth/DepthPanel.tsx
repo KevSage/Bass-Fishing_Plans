@@ -6,6 +6,9 @@
 // Live depth under you (Follow), depth checks and instruments live in Finder
 // sessions (FinderOverlay); Members hides this panel while a session is shown.
 //
+// Depth band: a "Band" button under the Depth toggle opens DepthBandControl;
+// the band (shared with Finder) highlights a bottom-depth range + its edge lines.
+//
 // While on, map taps belong to this panel (Members' tap handler checks
 // isDepthTapActive() and steps aside).
 
@@ -16,6 +19,8 @@ import {
   loadConfidence, surfaceFt,
 } from "@/lib/depth-maps";
 import { drawDepthLayers, removeDepthLayers } from "./depth-layers";
+import DepthBandControl from "./DepthBandControl";
+import { bandLabel, bandStatus, getDepthBand, useDepthBand } from "@/lib/depth-band";
 import { ABOVE_DOCK } from "@/components/finder/FinderOverlay";
 
 const MIN_ZOOM = 11;
@@ -36,6 +41,13 @@ function fmtTime(iso: string | null): string {
     : d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+/** "· in your 8–12 ft band" etc. for the tap label (empty when the band is off). */
+function bandNote(depthFt: number): string {
+  const b = getDepthBand();
+  const s = bandStatus(depthFt, b);
+  return !s ? "" : s === "in" ? `\nIn your ${bandLabel(b)} band` : `\n${s === "shallower" ? "Shallower" : "Deeper"} than your ${bandLabel(b)} band`;
+}
+
 type Props = { map: mapboxgl.Map | null; mapReady: boolean; email?: string | null };
 
 export default function DepthPanel({ map, mapReady }: Props) {
@@ -47,6 +59,8 @@ export default function DepthPanel({ map, mapReady }: Props) {
   const [level, setLevel] = useState<LakeLevel | null>(null);
   const [label, setLabel] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);   // card closed; the next tap reopens it
+  const [bandOpen, setBandOpen] = useState(false);
+  const band = useDepthBand();
   const modelRef = useRef<DepthModel | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
 
@@ -90,9 +104,9 @@ export default function DepthPanel({ map, mapReady }: Props) {
       }
       setLevel(lv);
       modelRef.current = new DepthModel(lake, bed, surfaceFt(lv), conf);
-      drawDepthLayers(map, modelRef.current);
+      drawDepthLayers(map, modelRef.current, getDepthBand());
     })();
-    const redraw = () => modelRef.current && drawDepthLayers(map, modelRef.current);
+    const redraw = () => modelRef.current && drawDepthLayers(map, modelRef.current, getDepthBand());
     map.on("style.load", redraw);
     const timer = window.setInterval(async () => {
       const lv = await fetchLakeLevel(lake);
@@ -101,7 +115,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
       setLevel(lv);
       if (Math.abs(surfaceFt(lv) - m.levelFt) >= 0.05) {
         m.levelFt = surfaceFt(lv);
-        drawDepthLayers(map, m);
+        drawDepthLayers(map, m, getDepthBand());
       }
     }, LEVEL_REFRESH_MS);
     const onTap = (e: mapboxgl.MapMouseEvent) => {
@@ -112,7 +126,8 @@ export default function DepthPanel({ map, mapReady }: Props) {
       setLabel(!r ? (personal ? "Not charted yet. Scan here to add it." : "Outside the depth map")
         : r.depthFt <= 0 ? "Dry at today's lake level"
         : `${Math.round(r.depthFt)} ft · nearby ${Math.round(r.lowFt)}–${Math.round(r.highFt)} ft${r.highFt - r.lowFt > 6 ? " · transition" : ""}` +
-          (personal && confidenceLabel(r.confidence) ? `\n${confidenceLabel(r.confidence)}` : ""));
+          (personal && confidenceLabel(r.confidence) ? `\n${confidenceLabel(r.confidence)}` : "") +
+          bandNote(r.depthFt));
       if (!markerRef.current) {
         const el = document.createElement("div");
         el.style.cssText = "width:14px;height:14px;border-radius:50%;background:#4fb3ff;border:3px solid #fff";
@@ -134,8 +149,14 @@ export default function DepthPanel({ map, mapReady }: Props) {
       markerRef.current = null;
       setLabel(null);
       setHidden(false);
+      setBandOpen(false);
     };
   }, [map, on, visibleLake]);
+
+  // Band changed: redraw the shading and edge lines.
+  useEffect(() => {
+    if (map && on && modelRef.current) drawDepthLayers(map, modelRef.current, band);
+  }, [map, on, band]);
 
   // Leaving the lake turns depth off.
   useEffect(() => {
@@ -160,7 +181,16 @@ export default function DepthPanel({ map, mapReady }: Props) {
         </svg>
         Depth
       </button>
-      {on && !hidden && (
+      {on && !loading && !failed && (
+        <button onClick={() => setBandOpen((v) => !v)} style={{ ...st.bandBtn, ...(band.on ? st.bandBtnOn : {}) }} aria-label="Depth band">
+          <span style={st.bandSwatch} />
+          {band.on ? bandLabel(band) : "Band"}
+        </button>
+      )}
+      {on && bandOpen && (
+        <DepthBandControl bottom={ABOVE_DOCK} personal={!!visibleLake.personal} onClose={() => setBandOpen(false)} />
+      )}
+      {on && !hidden && !bandOpen && (
         <div style={st.label}>
           <button
             onClick={() => { setHidden(true); markerRef.current?.remove(); }}
@@ -183,6 +213,14 @@ const st: Record<string, React.CSSProperties> = {
     background: "rgba(20,24,32,0.92)", color: "#eef2f7", border: "1px solid rgba(79,179,255,0.5)",
     fontSize: 14, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
   },
+  bandBtn: {
+    position: "fixed", left: 14, top: "calc(40% + 26px)", zIndex: 20,
+    display: "flex", alignItems: "center", gap: 7, padding: "7px 12px", borderRadius: 999,
+    background: "rgba(20,24,32,0.92)", color: "#eef2f7", border: "1px solid rgba(255,176,32,0.5)",
+    fontSize: 13, fontWeight: 700, fontVariantNumeric: "tabular-nums", boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+  },
+  bandBtnOn: { background: "rgba(255,176,32,0.92)", color: "#1a1204", border: "1px solid #ffb020" },
+  bandSwatch: { width: 12, height: 8, borderRadius: 2, background: "linear-gradient(#ffd166 0 30%, #ffb020 30% 70%, #ff7a1a 70%)" },
   toggleOn: { background: "rgba(79,179,255,0.9)", color: "#06121f", border: "1px solid #4fb3ff" },
   label: {
     position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: ABOVE_DOCK, zIndex: 20,

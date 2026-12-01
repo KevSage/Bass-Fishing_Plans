@@ -260,6 +260,9 @@ const STOPS: [number, [number, number, number]][] = [
   [0, [198, 240, 255]], [5, [140, 215, 250]], [10, [90, 180, 240]], [20, [45, 130, 215]],
   [30, [25, 85, 175]], [40, [15, 50, 130]], [55, [8, 25, 80]],
 ];
+/** Depth band fill (amber: stands out against the blue depth scale and water). */
+export const BAND_COLOR: [number, number, number] = [255, 176, 32];
+
 export function depthColor(d: number): [number, number, number] {
   for (let k = 1; k < STOPS.length; k++) {
     if (d <= STOPS[k][0]) {
@@ -337,8 +340,13 @@ export class DepthModel {
     return { depthFt: d, lowFt: lo, highFt: hi, radiusM, dropOff: hi - lo > 6, confidence };
   }
 
-  /** Depth shading as a PNG data URL (transparent where dry / no data). */
-  renderImage(): string {
+  /**
+   * Depth shading as a PNG data URL (transparent where dry / no data).
+   * With a band: bottom inside the band is amber, everything else is dimmed.
+   * Estimated cells (personal charts, 8–20 m from a sounding) inside the band
+   * are striped, so they read as a band but never as measured.
+   */
+  renderImage(band?: { minFt: number; maxFt: number } | null): string {
     const canvas = document.createElement("canvas");
     canvas.width = this.W;
     canvas.height = this.H;
@@ -349,20 +357,30 @@ export class DepthModel {
     for (let i = 0; i < this.W * this.H; i++) {
       const d = this.levelFt - this.bed[i];
       if (!(d > 0)) continue;
-      const c = depthColor(d);
+      const k = this.conf ? this.conf[i] : 3;
+      // Personal charts: estimates are drawn faint so they never look measured.
+      let alpha = k >= 3 ? 215 : k === 2 ? 180 : 90;
+      let c = depthColor(d);
+      if (band) {
+        if (d >= band.minFt && d <= band.maxFt) {
+          c = BAND_COLOR;
+          if (k >= 2) alpha = k >= 3 ? 235 : 215;
+          else alpha = ((i % this.W) + Math.floor(i / this.W)) % 4 < 2 ? 200 : 50;   // stripes
+        } else {
+          alpha = Math.round(alpha * 0.4);
+        }
+      }
       px[i * 4] = c[0];
       px[i * 4 + 1] = c[1];
       px[i * 4 + 2] = c[2];
-      // Personal charts: estimates are drawn faint so they never look measured.
-      const k = this.conf ? this.conf[i] : 3;
-      px[i * 4 + 3] = k >= 3 ? 215 : k === 2 ? 180 : 90;
+      px[i * 4 + 3] = alpha;
     }
     ctx.putImageData(img, 0, 0);
     return canvas.toDataURL("image/png");
   }
 
-  /** Contour lines every `stepFt` (computed on a 2x coarser grid for speed). */
-  contours(stepFt = 5): GeoJSON.FeatureCollection {
+  /** Depth on a 2x coarser grid for contouring; untrusted cells = -5 (see `trusted`). */
+  private contourField(): { w: number; h: number; s: number; vals: number[]; maxD: number } {
     const s = 2, w = Math.floor(this.W / s), h = Math.floor(this.H / s);
     const vals = new Array<number>(w * h);
     let maxD = 0;
@@ -373,21 +391,81 @@ export class DepthModel {
         // No contour lines through estimated-only water on personal charts.
         const ok = Number.isFinite(d) && (!this.conf || this.conf[i] >= 2);
         vals[r * w + c] = ok ? d : -5;
-        if (d > maxD) maxD = d;
+        if (ok && d > maxD) maxD = d;
       }
     }
+    return { w, h, s, vals, maxD };
+  }
+
+  /**
+   * The band's two edges as lines: where the bottom crosses the shallow and the
+   * deep depth. Drawn only through trusted chart (survey, or measured/within 8 m
+   * on personal charts), and never along the chart's edge or the shoreline:
+   * a line is cut wherever it touches untrusted or missing cells.
+   */
+  bandLines(minFt: number, maxFt: number): GeoJSON.FeatureCollection {
+    const f = this.contourField();
+    const features: GeoJSON.Feature[] = [];
+    const thresholds = minFt > 0 ? [minFt, maxFt] : [maxFt];
+    for (const g of d3contours().size([f.w, f.h]).thresholds(thresholds)(f.vals)) {
+      const lines = this.trustedLines(g.coordinates, f);
+      if (lines.length) {
+        features.push({ type: "Feature", properties: { edge: g.value === maxFt ? "deep" : "shallow", depth: g.value },
+          geometry: { type: "MultiLineString", coordinates: lines } });
+      }
+    }
+    return { type: "FeatureCollection", features };
+  }
+
+  /**
+   * Contour polygons -> lines, cut wherever they touch untrusted or missing
+   * cells (so no line traces the chart's edge or the shoreline), dropping
+   * pieces shorter than ~15 m.
+   */
+  private trustedLines(polys: number[][][][], f: { w: number; h: number; s: number; vals: number[] }): [number, number][][] {
+    const { w, h, vals } = f;
+    const bad = (x: number, y: number) => {
+      // A vertex lies on the segment between two samples (sample i at i + 0.5):
+      // check just those cells.
+      const xa = Math.floor(x - 0.5), xb = Math.ceil(x - 0.5), ya = Math.floor(y - 0.5), yb = Math.ceil(y - 0.5);
+      for (const [cx, cy] of [[xa, ya], [xb, ya], [xa, yb], [xb, yb]]) {
+        if (cx < 0 || cy < 0 || cx >= w || cy >= h || vals[cy * w + cx] < 0) return true;
+      }
+      return false;
+    };
+    const minLen = 15 / (this.lake.cell_m * f.s);   // in coarse cells
+    const out: [number, number][][] = [];
+    const flush = (pts: number[][]) => {
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      if (pts.length > 1 && len >= minLen) out.push(pts.map(([x, y]) => this.toLngLat(x / w, y / h)));
+    };
+    for (const poly of polys) {
+      for (const ring of poly) {
+        let cur: number[][] = [];
+        for (const pt of ring) {
+          if (bad(pt[0], pt[1])) {
+            flush(cur);
+            cur = [];
+          } else cur.push(pt);
+        }
+        flush(cur);
+      }
+    }
+    return out;
+  }
+
+  /** Contour lines every `stepFt` (computed on a 2x coarser grid for speed). */
+  contours(stepFt = 5): GeoJSON.FeatureCollection {
+    const { w, h, vals, maxD } = this.contourField();
     const th: number[] = [];
     for (let d = stepFt; d < maxD; d += stepFt) th.push(d);
+    const f = { w, h, s: 2, vals };
     const features = d3contours().size([w, h]).thresholds(th)(vals).map((g) => ({
       type: "Feature" as const,
       properties: { depth: g.value, major: g.value % 10 === 0 },
-      geometry: {
-        type: "MultiPolygon" as const,
-        coordinates: g.coordinates.map((poly) =>
-          poly.map((ring) => ring.map(([x, y]) => this.toLngLat(x / w, y / h))),
-        ),
-      },
-    }));
+      geometry: { type: "MultiLineString" as const, coordinates: this.trustedLines(g.coordinates, f) },
+    })).filter((ft) => ft.geometry.coordinates.length);
     return { type: "FeatureCollection", features };
   }
 }
