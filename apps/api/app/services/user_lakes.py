@@ -20,6 +20,14 @@ class FavoriteLake:
     lake_type: str  # 'known' or 'custom'
     added_at: str
     lake_key: Optional[str] = None  # stable water key (services/lake_keys.py)
+    position: Optional[int] = None  # angler's order in My Waters (None = after ordered ones, newest first)
+    is_home: bool = False           # the angler's home water (one per account)
+
+
+# known = catalog lake (lake_id: name or catalog_id), custom = the angler's lake,
+# usgs = an official USGS water not in the catalog (lake_id: GNIS id, or NHD id
+# for unnamed water).
+LAKE_TYPES = ("known", "custom", "usgs")
 
 
 class UserLakeStore:
@@ -63,6 +71,8 @@ class UserLakeStore:
                 "CREATE INDEX IF NOT EXISTS idx_favorite_lakes_email ON user_favorite_lakes(email);"
             )
             conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN IF NOT EXISTS lake_key TEXT")
+            conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN IF NOT EXISTS position INTEGER")
+            conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN IF NOT EXISTS is_home BOOLEAN DEFAULT FALSE")
             conn.commit()
 
     def _row_to_favorite(self, row: dict) -> FavoriteLake:
@@ -72,6 +82,8 @@ class UserLakeStore:
             lake_type=row["lake_type"],
             added_at=str(row["added_at"]),
             lake_key=row.get("lake_key"),
+            position=row.get("position"),
+            is_home=bool(row.get("is_home")),
         )
 
     # -------------------------
@@ -101,10 +113,13 @@ class UserLakeStore:
                 );
                 """
             )
-            try:
-                conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN lake_key TEXT")
-            except sqlite3.OperationalError:
-                pass  # already exists
+            for ddl in ("ALTER TABLE user_favorite_lakes ADD COLUMN lake_key TEXT",
+                        "ALTER TABLE user_favorite_lakes ADD COLUMN position INTEGER",
+                        "ALTER TABLE user_favorite_lakes ADD COLUMN is_home INTEGER DEFAULT 0"):
+                try:
+                    conn.execute(ddl)
+                except sqlite3.OperationalError:
+                    pass  # already exists
             conn.commit()
 
     # -------------------------
@@ -118,8 +133,8 @@ class UserLakeStore:
         """
         email_norm = email.lower().strip()
 
-        if lake_type not in ("known", "custom"):
-            raise ValueError("lake_type must be 'known' or 'custom'")
+        if lake_type not in LAKE_TYPES:
+            raise ValueError("lake_type must be 'known', 'custom' or 'usgs'")
 
         if self._use_pg:
             with self._pg_conn() as conn:
@@ -205,6 +220,38 @@ class UserLakeStore:
                 conn.execute(sql, args)
                 conn.commit()
 
+    def _write(self, sql: str, rows: List[tuple]) -> None:
+        p = "%s" if self._use_pg else "?"
+        sql = sql.replace("?", p)
+        if self._use_pg:
+            with self._pg_conn() as conn:
+                for args in rows:
+                    conn.execute(sql, args)
+                conn.commit()
+        else:
+            with self._sqlite_conn() as conn:
+                for args in rows:
+                    conn.execute(sql, args)
+                conn.commit()
+
+    def set_order(self, email: str, items: List[tuple]) -> int:
+        """items: [(lake_id, lake_type), ...] in the angler's order. Waters not
+        listed keep no position (shown after, newest first)."""
+        email_norm = email.lower().strip()
+        self._write("UPDATE user_favorite_lakes SET position = NULL WHERE email = ?", [(email_norm,)])
+        self._write("UPDATE user_favorite_lakes SET position = ? WHERE email = ? AND lake_id = ? AND lake_type = ?",
+                    [(i, email_norm, lid, lt) for i, (lid, lt) in enumerate(items)])
+        return len(items)
+
+    def set_home(self, email: str, lake_id: Optional[str], lake_type: Optional[str]) -> None:
+        """Make one saved water the home water (None clears it)."""
+        email_norm = email.lower().strip()
+        false, true = ("FALSE", "TRUE") if self._use_pg else ("0", "1")
+        self._write(f"UPDATE user_favorite_lakes SET is_home = {false} WHERE email = ?", [(email_norm,)])
+        if lake_id:
+            self._write(f"UPDATE user_favorite_lakes SET is_home = {true} "
+                        "WHERE email = ? AND lake_id = ? AND lake_type = ?", [(email_norm, lake_id, lake_type)])
+
     def list_by_user(self, email: str) -> List[FavoriteLake]:
         """List all favorite lakes for a user."""
         email_norm = email.lower().strip()
@@ -215,7 +262,7 @@ class UserLakeStore:
                     """
                     SELECT * FROM user_favorite_lakes 
                     WHERE email = %s 
-                    ORDER BY added_at DESC
+                    ORDER BY (position IS NULL), position, added_at DESC
                     """,
                     (email_norm,),
                 ).fetchall()
@@ -225,7 +272,7 @@ class UserLakeStore:
                     """
                     SELECT * FROM user_favorite_lakes 
                     WHERE email = ? 
-                    ORDER BY added_at DESC
+                    ORDER BY (position IS NULL), position, added_at DESC
                     """,
                     (email_norm,),
                 ).fetchall()
