@@ -57,6 +57,7 @@ from app.routes.sessions import router as sessions_router
 from app.routes.waypoints import router as waypoints_router
 from app.routes.quick_picks import router as quick_picks_router
 from app.routes.account import router as account_router
+from app.routes.trips import router as trips_router
 
 # ----------------------------------------
 # FREE MODE CONFIGURATION
@@ -87,6 +88,7 @@ app.include_router(sessions_router)
 app.include_router(waypoints_router)
 app.include_router(quick_picks_router)
 app.include_router(account_router)
+app.include_router(trips_router)
 
 # [DELETED] The premature app.include_router(billing.router) was here. GONE.
 
