@@ -13,6 +13,7 @@ import DepthPanel, { isDepthTapActive } from "@/components/depth/DepthPanel";
 import { getLiveWeather } from "@/lib/live-weather";
 import FinderOverlay from "@/components/finder/FinderOverlay";
 import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
+import MapToolsMenu from "@/components/MapToolsMenu";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import FinderLakeBlock from "@/components/finder/FinderLakeBlock";
 import { useSession, sessionVisible, sessionRunning } from "@/lib/session/useSession";
@@ -2658,6 +2659,7 @@ export function Members() {
 
       {!finderVisible && <DepthPanel map={mapRef.current} mapReady={mapReady} email={nativeAuth.userEmail} />}
       <WaypointsPanel map={mapRef.current} mapReady={mapReady} inSession={finderVisible} />
+      <MapToolsMenu inSession={finderVisible} />
 
       <CatchLogModal
         {...catchLog}

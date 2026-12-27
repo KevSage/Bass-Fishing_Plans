@@ -4,8 +4,10 @@
 // sessions. Works with no depth chart, no AI and no connection (lib/waypoints.ts
 // saves on the phone and syncs later).
 //
-//   - "Waypoints" button: list (nearest first, search), add at my location, add
-//     on the map (crosshair), and the points as dots on the map.
+//   - Opened from the Map tools menu (components/MapToolsMenu): list (nearest
+//     first, search), add at my location, add on the map (crosshair), and the
+//     points as dots on the map.
+//   - Cast Guide card -> "Full screen" (CastGuideFocus): casting clock + data.
 //   - Tap a dot: details, Fish this, edit, move, delete.
 //   - Fish this = Cast Guide: line to the target, casting-range ring, distance in
 //     yards, in/out of range, bottom depth at the target and a depth profile
@@ -25,7 +27,10 @@ import {
 import { distanceM, formatDistance } from "@/lib/geo";
 import { RANGE_LIMITS_YD, RANGE_PRESETS_YD, clockFor, guidance, loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
 import { startCompass, stopCompass, useHeading } from "@/lib/heading";
-import { profileAlong, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
+import { profileAlong, targetDepth, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
+import ProfileChart from "./ProfileChart";
+import CastGuideFocus from "./CastGuideFocus";
+import { setMapTools, useMapTools } from "@/lib/map-tools";
 import { useDepthBand } from "@/lib/depth-band";
 import { setSimPosition, useSimPosition } from "@/lib/sim-position";
 import type { DepthModel } from "@/lib/depth-maps";
@@ -51,10 +56,21 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const [rangeYd, setRangeYd] = useState(loadRangeYd);
   const [notice, setNotice] = useState<string | null>(null);
   const sim = useSimPosition();
+  const { waypointsNonce, focus } = useMapTools();
   const guiding = !!target;
   const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
   const chart = useChartAt(target);
+
+  // "Waypoints" in the Map tools menu opens the list.
+  useEffect(() => {
+    if (waypointsNonce > 0) setSheet({ kind: "list" });
+  }, [waypointsNonce]);
+
+  // Full screen needs a target.
+  useEffect(() => {
+    if (!guiding && focus) setMapTools({ focus: false });
+  }, [guiding, focus]);
 
   // Compass runs only while guiding (Clock on); off when you stop or leave.
   useEffect(() => {
@@ -224,11 +240,6 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
 
   return (
     <>
-      <button style={{ ...st.toggle, ...(sheet?.kind === "list" ? st.toggleOn : {}) }} aria-label="Waypoints"
-        onClick={() => setSheet((s) => (s?.kind === "list" ? null : { kind: "list" }))}>
-        <PinIcon /> Waypoints
-      </button>
-
       {sim && (
         <div style={st.simPill} role="status">
           <span style={{ ...st.dot, background: SIM_COLOR }} />
@@ -238,10 +249,16 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
         </div>
       )}
 
-      {guiding && target && !sheet && (
+      {guiding && target && focus && (
+        <CastGuideFocus target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} chart={chart}
+          onRange={(yd) => setRangeYd(saveRangeYd(yd))} onClose={() => setMapTools({ focus: false })}
+          onStop={() => { setMapTools({ focus: false }); void setTarget(null); }} />
+      )}
+
+      {guiding && target && !sheet && !focus && (
         <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession} chart={chart}
           onRange={(yd) => setRangeYd(saveRangeYd(yd))} onStop={() => void setTarget(null)}
-          onOpen={() => setSheet({ kind: "detail", id: target.id })} onProfile={() => setSheet({ kind: "profile" })} />
+          onOpen={() => setSheet({ kind: "detail", id: target.id })} onProfile={() => setSheet({ kind: "profile" })} onFocus={() => setMapTools({ focus: true })} />
       )}
 
       {sheet?.kind === "profile" && target && (
@@ -290,17 +307,10 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
 const IN_RANGE = "#3ecfa8";
 const BEYOND = "#ffb020";
 
-/** Bottom depth at the target: what you entered on the waypoint, else the chart. */
-function targetDepth(w: Waypoint, chart: DepthModel | null): { ft: number; from: "you" | "chart" } | null {
-  if (w.depth_ft != null) return { ft: w.depth_ft, from: "you" };
-  const r = chart?.depthAt(w.lng, w.lat, 3);
-  return r && Number.isFinite(r.depthFt) ? { ft: Math.max(0, r.depthFt), from: "chart" } : null;
-}
-
 function CastGuideCard(p: {
   target: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; ageMs: number | null; denied: boolean; rangeYd: number; inSession: boolean;
   chart: DepthModel | null;
-  onRange: (yd: number) => void; onStop: () => void; onOpen: () => void; onProfile: () => void;
+  onRange: (yd: number) => void; onStop: () => void; onOpen: () => void; onProfile: () => void; onFocus: () => void;
 }) {
   const g = guidance(p.fix, p.ageMs, p.target, p.rangeYd);
   const [custom, setCustom] = useState(false);
@@ -345,7 +355,8 @@ function CastGuideCard(p: {
         <button style={st.cardName} onClick={p.onOpen}>
           <span style={{ ...st.dot, background: CATEGORY_COLOR[p.target.category] }} />{p.target.name}
         </button>
-        <button style={st.stop} onClick={p.onStop}>Stop</button>
+        <button style={st.expand} onClick={p.onFocus} aria-label="Full screen">⤢ Full screen</button>
+        <button style={{ ...st.stop, marginLeft: 0 }} onClick={p.onStop}>Stop</button>
       </div>
 
       <div style={{ ...st.big, color: bigColor }}>
@@ -441,65 +452,6 @@ function ProfileSheet(p: {
       </div>
       <div style={st.row}><button style={st.primary} onClick={p.onClose}>Back to map</button></div>
     </div>
-  );
-}
-
-function ProfileChart({ pts, band, rangeYd }: { pts: ProfilePoint[]; band: { minFt: number; maxFt: number } | null; rangeYd: number }) {
-  const W = 320, H = 170, L = 34, R = 10, T = 8, B = 22;
-  const totalYd = Math.max(1, pts[pts.length - 1].yd);
-  const depths = pts.map((q) => q.depthFt).filter((d): d is number => d != null);
-  const maxD = Math.max(5, ...depths, band ? band.maxFt + 2 : 0);
-  const top = 0, bottom = Math.ceil(maxD / 5) * 5;
-  const x = (yd: number) => L + (yd / totalYd) * (W - L - R);
-  const y = (ft: number) => T + ((ft - top) / (bottom - top)) * (H - T - B);
-
-  // Bottom line, split at gaps (dry / off chart).
-  const segs: string[] = [];
-  let cur = "";
-  for (const q of pts) {
-    if (q.depthFt == null) {
-      if (cur) segs.push(cur);
-      cur = "";
-      continue;
-    }
-    cur += `${cur ? "L" : "M"}${x(q.yd).toFixed(1)},${y(q.depthFt).toFixed(1)}`;
-  }
-  if (cur) segs.push(cur);
-  const area = segs.map((d) => {
-    const nums = d.match(/[\d.]+,[\d.]+/g) || [];
-    const first = nums[0]?.split(",")[0], last = nums[nums.length - 1]?.split(",")[0];
-    return `${d}L${last},${H - B}L${first},${H - B}Z`;
-  });
-  const last = pts[pts.length - 1];
-  const ticks = [];
-  for (let f = 0; f <= bottom; f += bottom > 20 ? 10 : 5) ticks.push(f);
-
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", marginTop: 8 }} role="img" aria-label="Bottom depth from the boat to the target">
-      {band && (
-        <g>
-          <rect x={L} y={y(band.minFt)} width={W - L - R} height={y(band.maxFt) - y(band.minFt)} fill="rgba(62,207,168,0.18)" />
-          <text x={L + 6} y={y(band.minFt) + 12} fill="#3ecfa8" fontSize="10.5" fontWeight="700">{band.minFt}–{band.maxFt} ft</text>
-        </g>
-      )}
-      {ticks.map((f) => (
-        <g key={f}>
-          <line x1={L} x2={W - R} y1={y(f)} y2={y(f)} stroke="rgba(255,255,255,0.07)" />
-          <text x={L - 5} y={y(f) + 3.5} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="10">{f} ft</text>
-        </g>
-      ))}
-      {area.map((d, i) => <path key={`a${i}`} d={d} fill="rgba(79,179,255,0.16)" />)}
-      {segs.map((d, i) => <path key={`l${i}`} d={d} fill="none" stroke="#7cc4ff" strokeWidth="2" strokeLinejoin="round" />)}
-      {rangeYd < totalYd && (
-        <g>
-          <line x1={x(rangeYd)} x2={x(rangeYd)} y1={T} y2={H - B} stroke="rgba(255,255,255,0.5)" strokeDasharray="3 3" />
-          <text x={x(rangeYd)} y={T + 9} textAnchor="middle" fill="rgba(255,255,255,0.7)" fontSize="9.5">your cast</text>
-        </g>
-      )}
-      {last.depthFt != null && <circle cx={x(last.yd)} cy={y(last.depthFt)} r="5" fill="#3ecfa8" stroke="#0b0f16" strokeWidth="2" />}
-      <text x={L} y={H - 6} fill="rgba(255,255,255,0.55)" fontSize="10">boat</text>
-      <text x={W - R} y={H - 6} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="10">{Math.round(totalYd)} yd</text>
-    </svg>
   );
 }
 
@@ -766,8 +718,9 @@ const st: Record<string, React.CSSProperties> = {
   sep: { color: "rgba(255,255,255,0.25)" },
   cardLine: { fontSize: 12, color: "#ffd88a", marginTop: 4, textAlign: "center" },
   chipLabel: { fontSize: 11, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.04em", marginRight: 2 },
+  expand: { marginLeft: "auto", background: "rgba(62,207,168,0.16)", border: "1px solid rgba(62,207,168,0.55)", color: "#c9f5e8", borderRadius: 10, padding: "5px 10px", fontSize: 13, fontWeight: 700, flex: "none" },
   simPill: {
-    position: "fixed", left: 14, top: "calc(40% + 112px)", zIndex: 20, display: "flex", alignItems: "center", gap: 8,
+    position: "fixed", left: 14, top: "calc(40% + 34px)", zIndex: 20, display: "flex", alignItems: "center", gap: 8,
     background: "rgba(20,24,32,0.94)", color: "#e9e3ff", border: `1px solid ${SIM_COLOR}`, borderRadius: 999,
     padding: "5px 6px 5px 12px", fontSize: 13, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
   },

@@ -30,6 +30,13 @@ export function profileAlong(model: DepthLookup, from: LatLng, to: LatLng, sampl
   return out;
 }
 
+/** Bottom depth at a target: what you entered on the waypoint, else the chart. */
+export function targetDepth(w: LatLng & { depth_ft: number | null }, chart: DepthLookup | null): { ft: number; from: "you" | "chart" } | null {
+  if (w.depth_ft != null) return { ft: w.depth_ft, from: "you" };
+  const r = chart?.depthAt(w.lng, w.lat, 3);
+  return r && Number.isFinite(r.depthFt) ? { ft: Math.max(0, r.depthFt), from: "chart" } : null;
+}
+
 const cache = new Map<string, Promise<DepthModel | null>>();
 
 function contains(m: DepthModel, p: LatLng) {
