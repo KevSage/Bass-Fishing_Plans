@@ -673,7 +673,7 @@ class MobileRemoveFavoriteRequest(BaseModel):
     email: EmailStr
     user_id: str
     lake_id: str
-    lake_type: str  # 'known' or 'custom'
+    lake_type: str  # 'known', 'custom' or 'usgs' (official USGS water: GNIS or NHD id)
 
 
 @router.post("/remove-favorite")
@@ -684,8 +684,8 @@ async def mobile_remove_favorite(request: MobileRemoveFavoriteRequest, authoriza
     request.email = await authenticated_email(request.email, authorization, "remove-favorite")
     from app.services.user_lakes import UserLakeStore
 
-    if request.lake_type not in ("known", "custom"):
-        return {"success": False, "error": "lake_type must be 'known' or 'custom'"}
+    if request.lake_type not in ("known", "custom", "usgs"):
+        return {"success": False, "error": "lake_type must be 'known', 'custom' or 'usgs'"}
 
     user_lake_store = UserLakeStore()
 
@@ -707,7 +707,7 @@ class MobileAddFavoriteRequest(BaseModel):
     email: EmailStr
     user_id: str
     lake_id: str
-    lake_type: str  # 'known' or 'custom'
+    lake_type: str  # 'known', 'custom' or 'usgs' (official USGS water: GNIS or NHD id)
     lat: Optional[float] = None  # the lake's position: tells apart catalog lakes that share a name
     lng: Optional[float] = None
 
@@ -723,8 +723,8 @@ async def mobile_add_favorite(request: MobileAddFavoriteRequest, authorization: 
     from app.services.custom_lakes import CustomLakeStore
     from app.services.subscribers import SubscriberStore
 
-    if request.lake_type not in ("known", "custom"):
-        return {"success": False, "error": "lake_type must be 'known' or 'custom'"}
+    if request.lake_type not in ("known", "custom", "usgs"):
+        return {"success": False, "error": "lake_type must be 'known', 'custom' or 'usgs'"}
 
     user_lake_store = UserLakeStore()
 

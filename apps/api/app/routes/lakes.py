@@ -195,7 +195,7 @@ class CustomLakeResponse(BaseModel):
 
 class AddFavoriteRequest(BaseModel):
     lake_id: str
-    lake_type: str  # 'known' or 'custom'
+    lake_type: str  # 'known', 'custom' or 'usgs' (official USGS water: GNIS or NHD id)
     lat: Optional[float] = None  # the lake's position: tells apart catalog lakes that share a name
     lng: Optional[float] = None
 
@@ -453,8 +453,8 @@ async def add_favorite(
     """
     email = await verify_clerk_session(authorization)
 
-    if request.lake_type not in ("known", "custom"):
-        raise HTTPException(status_code=400, detail="lake_type must be 'known' or 'custom'")
+    if request.lake_type not in ("known", "custom", "usgs"):
+        raise HTTPException(status_code=400, detail="lake_type must be 'known', 'custom' or 'usgs'")
 
     # Check free tier limit: 1 favorite max for non-Pro users
     subscriber_store = SubscriberStore()
@@ -498,8 +498,8 @@ async def remove_favorite(
     """
     email = await verify_clerk_session(authorization)
     
-    if lake_type not in ("known", "custom"):
-        raise HTTPException(status_code=400, detail="lake_type must be 'known' or 'custom'")
+    if lake_type not in ("known", "custom", "usgs"):
+        raise HTTPException(status_code=400, detail="lake_type must be 'known', 'custom' or 'usgs'")
     
     removed = user_lake_store.remove(email, lake_id, lake_type)
     

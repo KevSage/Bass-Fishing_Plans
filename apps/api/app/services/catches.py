@@ -498,6 +498,19 @@ class CatchStore:
                 result = conn.execute(f"SELECT COUNT(*) as count FROM catches WHERE {where}", args).fetchone()
         return result["count"] if result else 0
 
+    def counts_by_lake_key(self, email: str) -> dict:
+        """{lake_key: catches} for the user's keyed catches."""
+        p = "%s" if self._use_pg else "?"
+        sql = (f"SELECT lake_key, COUNT(*) AS n FROM catches WHERE email = {p} AND lake_key IS NOT NULL "
+               "GROUP BY lake_key")
+        if self._use_pg:
+            with self._pg_conn() as conn:
+                rows = conn.execute(sql, (email.lower().strip(),)).fetchall()
+        else:
+            with self._sqlite_conn() as conn:
+                rows = conn.execute(sql, (email.lower().strip(),)).fetchall()
+        return {r["lake_key"]: int(r["n"]) for r in rows}
+
     def page(self, email: str, limit: int, offset: int, lake_key: Optional[str] = None) -> dict:
         """One page plus paging info, for the list endpoints."""
         limit = max(1, min(int(limit), self.MAX_PAGE))
