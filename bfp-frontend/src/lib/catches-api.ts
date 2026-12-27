@@ -201,8 +201,29 @@ export async function listCatches(
   token: string,
   limit = 50,
   offset = 0,
-): Promise<{ catches: CatchRecord[]; total: number; has_more: boolean }> {
+): Promise<{ catches: CatchRecord[]; total: number; has_more: boolean; next_offset?: number | null }> {
   return apiRequest(`/catches?limit=${limit}&offset=${offset}`, {}, token);
+}
+
+type CatchPage = { catches: CatchRecord[]; total: number; has_more?: boolean; next_offset?: number | null };
+
+/**
+ * Every catch, newest first, fetched a page at a time. The list used to be one
+ * request for 500 (100 on the web), so older catches silently disappeared from
+ * Insights, Journey and the map. Stops when the server says there's no more
+ * (an older server without paging info returns a single page, as before).
+ */
+export async function listAllCatches(fetchPage: (limit: number, offset: number) => Promise<CatchPage>,
+                                     pageSize = 500, maxPages = 100): Promise<CatchRecord[]> {
+  const all: CatchRecord[] = [];
+  let offset = 0;
+  for (let i = 0; i < maxPages; i++) {
+    const page = await fetchPage(pageSize, offset);
+    all.push(...page.catches);
+    if (!page.has_more || !page.catches.length) break;
+    offset = page.next_offset ?? offset + page.catches.length;
+  }
+  return all;
 }
 
 /**
@@ -214,7 +235,7 @@ export async function listCatchesMobile(
   userId: string,
   limit = 500,
   offset = 0,
-): Promise<{ catches: CatchRecord[]; total: number }> {
+): Promise<CatchPage> {
   const response = await fetch(`${getApiBase()}/mobile-auth/catches`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
