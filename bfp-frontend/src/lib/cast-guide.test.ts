@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { guidance } from "./cast-guide";
+import { clockFor, guidance } from "./cast-guide";
+import { smoothAngle } from "./heading";
 import { destination, yardsToMeters } from "./geo";
 
 const boat = { lat: 33.97, lng: -84.38 };
@@ -39,5 +40,24 @@ describe("cast guide", () => {
     const g = guidance({ ...boat, acc: null }, 0, at(10, 90), 20);
     expect(g.state).toBe("ok");
     if (g.state === "ok") expect(g.accYd).toBeNull();
+  });
+});
+
+describe("clock direction", () => {
+  it("is relative to the heading", () => {
+    expect(clockFor(0, 0).clock).toBe(12);
+    expect(clockFor(90, 0).clock).toBe(3);
+    expect(clockFor(300, 0).clock).toBe(10);
+    expect(clockFor(10, 350).clock).toBe(1);        // 20° right of the bow
+    expect(clockFor(180, 90).clock).toBe(3);
+    expect(clockFor(344, 0).clock).toBe(11);
+    expect(clockFor(346, 0).clock).toBe(12);
+    expect(Math.round(clockFor(10, 350).relDeg)).toBe(20);
+  });
+
+  it("smooths across north without spinning the long way", () => {
+    expect(Math.round(smoothAngle(350, 10, 0.5))).toBe(0);
+    expect(Math.round(smoothAngle(10, 350, 0.5))).toBe(0);
+    expect(Math.round(smoothAngle(90, 100, 0.5))).toBe(95);
   });
 });

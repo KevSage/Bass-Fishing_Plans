@@ -351,6 +351,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
   const waterMeasured = w?.water_temp_source?.type === "usgs";
   const lakeName = s.identity?.lakeName || "Session";
   const unidentified = s.identity?.lakeType === "unidentified";
+  const noChart = s.reading.state === "unmapped" || (s.reading.state === "no_data" && !s.depthLake?.personal);
   const toneColor = dc.tone === "warn" ? "#fbbf24" : dc.tone === "muted" ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.7)";
 
   const tiles = (
@@ -540,13 +541,25 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
         {tapChip}
         <div style={st.instruments}>
           {prompt}
-          <div style={st.instrDepth}>
-            <span style={st.instrBig}>{dc.big}</span><span style={st.instrUnit}>{dc.unit}</span>
-          </div>
-          <div style={{ ...st.depthLine, color: toneColor, textAlign: "center" }}>{dc.line}</div>
-          {bandLine && <div style={{ display: "flex", justifyContent: "center" }}>{bandLine}</div>}
-          <div style={st.traceBox}><Trace points={s.trace} height={130} /></div>
-          <div style={st.traceLabel}>mapped bottom · last 2 min</div>
+          {noChart ? (
+            <div style={st.noChart}>
+              <div style={st.noChartTitle}>No depth chart here</div>
+              <div style={st.noChartBody}>
+                This screen shows the bottom depth under your boat from a depth chart, and how it changed over the last
+                2 minutes. {s.identity?.lakeType === "unidentified" ? "This spot isn't on a charted lake." : "This lake has no chart yet."} Conditions still work.
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={st.instrDepth}>
+                <span style={st.instrBig}>{dc.big}</span><span style={st.instrUnit}>{dc.unit}</span>
+              </div>
+              <div style={{ ...st.depthLine, color: toneColor, textAlign: "center" }}>{dc.line}</div>
+              {bandLine && <div style={{ display: "flex", justifyContent: "center" }}>{bandLine}</div>}
+              <div style={st.traceBox}><Trace points={s.trace} height={130} /></div>
+              <div style={st.traceLabel}>bottom under your boat (from the chart) · last 2 min</div>
+            </>
+          )}
           {tiles}
           {notes}
         </div>
@@ -643,6 +656,9 @@ const st: Record<string, React.CSSProperties> = {
   instrBig: { fontSize: 104, fontWeight: 800, letterSpacing: -4, lineHeight: 1, fontVariantNumeric: "tabular-nums" },
   instrUnit: { fontSize: 30, color: "rgba(255,255,255,0.55)", fontWeight: 600, marginLeft: 6 },
   traceBox: { marginTop: 14, borderRadius: 14, overflow: "hidden", background: "rgba(79,179,255,0.05)", border: "1px solid rgba(255,255,255,0.06)" },
+  noChart: { marginTop: 18, padding: "16px 16px", borderRadius: 14, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)", textAlign: "center" },
+  noChartTitle: { fontSize: 17, fontWeight: 700 },
+  noChartBody: { fontSize: 13, color: "rgba(255,255,255,0.6)", marginTop: 6, lineHeight: 1.45 },
   traceLabel: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", textAlign: "center", marginTop: 4 },
   prompt: { background: "#1b2230", border: "1px solid rgba(79,179,255,0.3)", borderRadius: 14, padding: "10px 12px", marginBottom: 10 },
   promptTitle: { fontWeight: 700, fontSize: 14.5 },

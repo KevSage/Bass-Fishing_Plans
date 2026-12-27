@@ -17,6 +17,9 @@ const L_TARGET = "waypoints-target";
 const L_LABEL = "waypoints-label";
 const L_RING = "cast-guide-ring";
 const L_LINE = "cast-guide-line";
+const SRC_SIM = "sim-position";
+const L_SIM = "sim-position-dot";
+export const SIM_COLOR = "#a78bfa";
 
 export const CATEGORY_COLOR: Record<string, string> = {
   dock: "#4fb3ff", laydown: "#c08457", brush: "#7bd88f", grass: "#3ecf8e", rock: "#b8c2cc", other: "#f5d76e",
@@ -92,10 +95,30 @@ export function drawGuide(map: mapboxgl.Map, from: LatLng | null, target: Waypoi
   }
 }
 
+/** "Set my position" test marker (purple boat dot); null removes it. */
+export function drawSim(map: mapboxgl.Map, pos: LatLng | null) {
+  try {
+    const data: GeoJSON.FeatureCollection = {
+      type: "FeatureCollection",
+      features: pos ? [{ type: "Feature", geometry: { type: "Point", coordinates: [pos.lng, pos.lat] }, properties: {} }] : [],
+    };
+    const src = map.getSource(SRC_SIM) as mapboxgl.GeoJSONSource | undefined;
+    if (src) {
+      src.setData(data);
+      return;
+    }
+    map.addSource(SRC_SIM, { type: "geojson", data });
+    map.addLayer({ id: L_SIM, type: "circle", source: SRC_SIM,
+      paint: { "circle-radius": 8, "circle-color": SIM_COLOR, "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+  } catch {
+    /* style not ready */
+  }
+}
+
 export function removeWaypointLayers(map: mapboxgl.Map) {
   try {
-    for (const id of [L_LABEL, L_DOT, L_TARGET, L_LINE, L_RING]) if (map.getLayer(id)) map.removeLayer(id);
-    for (const id of [SRC_WP, SRC_GUIDE]) if (map.getSource(id)) map.removeSource(id);
+    for (const id of [L_SIM, L_LABEL, L_DOT, L_TARGET, L_LINE, L_RING]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of [SRC_SIM, SRC_WP, SRC_GUIDE]) if (map.getSource(id)) map.removeSource(id);
   } catch {
     /* style reloading */
   }

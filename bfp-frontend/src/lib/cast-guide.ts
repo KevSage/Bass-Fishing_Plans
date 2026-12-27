@@ -69,3 +69,14 @@ export function saveRangeYd(yd: number): number {
   }
   return v;
 }
+
+/**
+ * Clock direction of the target relative to the boat: 12 = straight ahead
+ * (heading), 3 = right, 6 = behind, 9 = left. Also the relative angle for an
+ * arrow (0–360, clockwise from ahead).
+ */
+export function clockFor(bearing: number, heading: number): { clock: number; relDeg: number } {
+  const relDeg = (((bearing - heading) % 360) + 360) % 360;
+  const h = Math.round(relDeg / 30) % 12;
+  return { clock: h === 0 ? 12 : h, relDeg };
+}

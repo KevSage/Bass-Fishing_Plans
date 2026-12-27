@@ -8,7 +8,10 @@
 //     on the map (crosshair), and the points as dots on the map.
 //   - Tap a dot: details, Fish this, edit, move, delete.
 //   - Fish this = Cast Guide: line to the target, casting-range ring, distance in
-//     yards, true bearing, in/out of range. North-up; no clock direction yet.
+//     yards, in/out of range, bottom depth at the target and a depth profile
+//     along the cast (when a chart covers it). Direction is a true bearing, or a
+//     clock direction from the phone compass once you turn Clock on (test).
+//   - "Set my position": a test position on the map instead of GPS (memory only).
 //
 // Map taps on a waypoint belong to this panel: Members, DepthPanel and
 // FinderOverlay call waypointAt() and step aside.
@@ -20,8 +23,13 @@ import {
   type Category, type Waypoint,
 } from "@/lib/waypoints";
 import { distanceM, formatDistance } from "@/lib/geo";
-import { RANGE_LIMITS_YD, RANGE_PRESETS_YD, guidance, loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
-import { drawGuide, drawWaypoints, removeWaypointLayers, waypointAt, CATEGORY_COLOR } from "./waypoint-layers";
+import { RANGE_LIMITS_YD, RANGE_PRESETS_YD, clockFor, guidance, loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
+import { startCompass, stopCompass, useHeading } from "@/lib/heading";
+import { profileAlong, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
+import { useDepthBand } from "@/lib/depth-band";
+import { setSimPosition, useSimPosition } from "@/lib/sim-position";
+import type { DepthModel } from "@/lib/depth-maps";
+import { drawGuide, drawSim, drawWaypoints, removeWaypointLayers, waypointAt, CATEGORY_COLOR, SIM_COLOR } from "./waypoint-layers";
 import { useLiveFix } from "./useLiveFix";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { ABOVE_DOCK, BELOW_HEADER } from "@/components/finder/FinderOverlay";
@@ -31,9 +39,10 @@ type Props = { map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean }
 type Sheet =
   | { kind: "list" }
   | { kind: "detail"; id: string }
-  | { kind: "edit"; id: string; isNew: boolean };
+  | { kind: "edit"; id: string; isNew: boolean }
+  | { kind: "profile" };
 
-type Placing = { mode: "new" } | { mode: "move"; id: string };
+type Placing = { mode: "new" } | { mode: "move"; id: string } | { mode: "sim" };
 
 export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const { waypoints, target, pending, lastSyncOk } = useWaypoints();
@@ -41,9 +50,28 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [rangeYd, setRangeYd] = useState(loadRangeYd);
   const [notice, setNotice] = useState<string | null>(null);
+  const sim = useSimPosition();
   const guiding = !!target;
-  const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail";
+  const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
+  const chart = useChartAt(target);
+
+  // Compass runs only while guiding (Clock on); off when you stop or leave.
+  useEffect(() => {
+    if (!guiding) stopCompass();
+  }, [guiding]);
+  useEffect(() => () => stopCompass(), []);
+
+  // Test position marker.
+  useEffect(() => {
+    if (!map || !mapReady) return;
+    const draw = () => drawSim(map, sim);
+    draw();
+    map.on("style.load", draw);
+    return () => {
+      map.off("style.load", draw);
+    };
+  }, [map, mapReady, sim?.lat, sim?.lng]);
 
   // Dots on the map (and again after a style reload).
   useEffect(() => {
@@ -105,13 +133,19 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
       setNotice(`GPS is weak (±${Math.round(fix.acc)} m). Add on the map instead.`);
       return;
     }
-    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: "gps" });
+    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: fix.simulated ? "manual" : "gps" });
     setSheet({ kind: "edit", id: w.id, isNew: true });
   };
 
   const finishPlacing = async () => {
     if (!map || !placing) return;
     const c = map.getCenter();
+    if (placing.mode === "sim") {
+      setSimPosition({ lat: c.lat, lng: c.lng });
+      setPlacing(null);
+      setNotice("Test position set. Cast Guide uses it instead of GPS until you switch back or close the app.");
+      return;
+    }
     if (placing.mode === "new") {
       const w = await createWaypoint({ lat: c.lat, lng: c.lng, source: "manual" });
       setPlacing(null);
@@ -127,6 +161,7 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const startPlacing = (p: Placing) => {
     setSheet(null);
     setPlacing(p);
+    if (map && p.mode === "sim" && sim) map.easeTo({ center: [sim.lng, sim.lat] });
     if (map && p.mode === "move") {
       const w = byId.get(p.id);
       if (w) map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
@@ -138,7 +173,7 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
     setSheet(null);
     if (map && fix) {
       map.fitBounds([[Math.min(fix.lng, w.lng), Math.min(fix.lat, w.lat)], [Math.max(fix.lng, w.lng), Math.max(fix.lat, w.lat)]],
-        { padding: 110, maxZoom: 18, duration: 600 });
+        { padding: inSession ? { top: 470, bottom: 140, left: 110, right: 60 } : { top: 130, bottom: 420, left: 110, right: 60 }, maxZoom: 18, duration: 600 });   // clear of the Cast Guide card
     } else map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
   };
 
@@ -150,14 +185,17 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
           <div style={st.crossH} /><div style={st.crossV} /><div style={st.crossDot} />
         </div>
         <div style={{ ...st.placeBar, bottom: ABOVE_DOCK }}>
-          <div style={st.placeHint}>{placing.mode === "new" ? "Move the map to put the cross on the spot" : "Move the map to the new position"}</div>
+          <div style={st.placeHint}>{placing.mode === "new" ? "Move the map to put the cross on the spot"
+            : placing.mode === "sim" ? "Move the map to put the cross where your boat is (test)" : "Move the map to the new position"}</div>
           <div style={st.row}>
             <button style={st.secondary} onClick={() => {
               const p = placing;
               setPlacing(null);
               if (p.mode === "move") setSheet({ kind: "detail", id: p.id });
             }}>Cancel</button>
-            <button style={st.primary} onClick={() => void finishPlacing()}>{placing.mode === "new" ? "Save here" : "Move here"}</button>
+            <button style={st.primary} onClick={() => void finishPlacing()}>
+              {placing.mode === "new" ? "Save here" : placing.mode === "sim" ? "Put me here" : "Move here"}
+            </button>
           </div>
         </div>
       </>
@@ -171,14 +209,28 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
         <PinIcon /> Waypoints
       </button>
 
+      {sim && (
+        <div style={st.simPill} role="status">
+          <span style={{ ...st.dot, background: SIM_COLOR }} />
+          <span>Test position</span>
+          <button style={st.simBtn} onClick={() => startPlacing({ mode: "sim" })}>Move</button>
+          <button style={st.simBtn} onClick={() => { setSimPosition(null); setNotice("Back to real GPS"); }}>Use GPS</button>
+        </div>
+      )}
+
       {guiding && target && !sheet && (
-        <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession}
+        <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession} chart={chart}
           onRange={(yd) => setRangeYd(saveRangeYd(yd))} onStop={() => void setTarget(null)}
-          onOpen={() => setSheet({ kind: "detail", id: target.id })} />
+          onOpen={() => setSheet({ kind: "detail", id: target.id })} onProfile={() => setSheet({ kind: "profile" })} />
+      )}
+
+      {sheet?.kind === "profile" && target && (
+        <ProfileSheet target={target} fix={usableFix} chart={chart} rangeYd={rangeYd} onClose={() => setSheet(null)} />
       )}
 
       {sheet?.kind === "list" && (
         <ListSheet waypoints={waypoints} from={from} fromIsGps={!!fix} pending={pending} lastSyncOk={lastSyncOk}
+          simulated={!!sim} onSim={() => startPlacing({ mode: "sim" })} onRealGps={() => setSimPosition(null)}
           onClose={() => setSheet(null)} onAddHere={() => void addAtMyLocation()} onAddOnMap={() => startPlacing({ mode: "new" })}
           onPick={(w) => {
             setSheet({ kind: "detail", id: w.id });
@@ -215,27 +267,57 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
 }
 
 // ------------------------------------------------------------------ Cast Guide
+const IN_RANGE = "#3ecfa8";
+const BEYOND = "#ffb020";
+
+/** Bottom depth at the target: what you entered on the waypoint, else the chart. */
+function targetDepth(w: Waypoint, chart: DepthModel | null): { ft: number; from: "you" | "chart" } | null {
+  if (w.depth_ft != null) return { ft: w.depth_ft, from: "you" };
+  const r = chart?.depthAt(w.lng, w.lat, 3);
+  return r && Number.isFinite(r.depthFt) ? { ft: Math.max(0, r.depthFt), from: "chart" } : null;
+}
+
 function CastGuideCard(p: {
   target: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; ageMs: number | null; denied: boolean; rangeYd: number; inSession: boolean;
-  onRange: (yd: number) => void; onStop: () => void; onOpen: () => void;
+  chart: DepthModel | null;
+  onRange: (yd: number) => void; onStop: () => void; onOpen: () => void; onProfile: () => void;
 }) {
   const g = guidance(p.fix, p.ageMs, p.target, p.rangeYd);
   const [custom, setCustom] = useState(false);
+  const { status: compass, heading } = useHeading();
+  const clockOn = compass === "on" || compass === "asking";
   const pos = p.inSession ? { top: `calc(${BELOW_HEADER} + 52px)` } : { bottom: ABOVE_DOCK };
+  const depth = targetDepth(p.target, p.chart);
+  const has = g.state === "ok" || g.state === "weak" || g.state === "stale";
 
   let big = "--";
-  let line = "";
-  let tone: "ok" | "warn" | "muted" = "muted";
-  if (g.state === "no_fix") line = p.denied ? "Location is off for Clarity" : "Waiting for GPS…";
-  else if (g.state === "unusable") line = `GPS too weak to guide (±${Math.round(g.accM)} m)`;
+  let unit = "yd";
+  let dirText = "";
+  let arrowDeg: number | null = null;
+  let status = "";
+  if (g.state === "no_fix") status = p.denied ? "Location is off for Clarity" : "Waiting for GPS…";
+  else if (g.state === "unusable") status = `GPS too weak to guide (±${Math.round(g.accM)} m)`;
   else {
-    big = `${Math.round(g.yards)}`;
-    line = `${g.compass} · ${Math.round(g.bearing)}° true` +
-      (g.state === "weak" && g.accYd != null ? ` · GPS ±${g.accYd} yd` : "") +
-      (g.state === "stale" ? ` · last fix ${g.ageS} s ago` : "");
-    tone = g.state === "ok" ? "ok" : "warn";
+    if (g.yards >= 1000) {
+      big = (g.yards / 1760).toFixed(1);   // far away: miles, not "6966 yd"
+      unit = "mi";
+    } else big = `${Math.round(g.yards)}`;
+    if (clockOn && heading != null) {
+      const c = clockFor(g.bearing, heading);
+      dirText = `${c.clock} o'clock`;
+      arrowDeg = c.relDeg;
+    } else {
+      dirText = `${g.compass} · ${Math.round(g.bearing)}°`;
+      arrowDeg = g.bearing;   // north-up
+    }
+    if (g.state === "weak" && g.accYd != null) status = `GPS ±${g.accYd} yd`;
+    if (g.state === "stale") status = `Last GPS fix ${g.ageS} s ago`;
+    if (p.fix?.simulated) status = "Test position, not GPS";
   }
-  const showRange = g.state === "ok" || g.state === "weak" || g.state === "stale";
+  const clockNote = compass === "denied" ? "Compass not allowed: Settings › Clarity › Motion & Orientation"
+    : compass === "unavailable" ? "No compass on this device"
+      : clockOn && heading == null ? "Starting compass…" : "";
+  const bigColor = g.state === "ok" ? "#fff" : has ? "#ffd88a" : "rgba(255,255,255,0.4)";
 
   return (
     <div style={{ ...st.card, ...pos }} role="status" aria-label="Cast Guide">
@@ -245,20 +327,39 @@ function CastGuideCard(p: {
         </button>
         <button style={st.stop} onClick={p.onStop}>Stop</button>
       </div>
-      <div style={st.cardMain}>
-        <div style={{ ...st.big, color: tone === "ok" ? "#fff" : tone === "warn" ? "#ffd88a" : "rgba(255,255,255,0.4)" }}>
-          {big}{big !== "--" && <span style={st.bigUnit}> yd</span>}
-        </div>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {showRange && "inRange" in g && (
-            <div style={{ ...st.rangeState, color: g.inRange ? "#7bd88f" : "#ffb020" }}>
-              {g.inRange ? `In range (${p.rangeYd} yd)` : `${g.beyondYd} yd beyond your ${p.rangeYd} yd cast`}
-            </div>
-          )}
-          <div style={st.cardLine}>{line}</div>
-        </div>
+
+      <div style={{ ...st.big, color: bigColor }}>
+        {big}{big !== "--" && <span style={st.bigUnit}> {unit}</span>}
       </div>
+      {has && (
+        <div style={st.dirRow}>
+          {arrowDeg != null && <Arrow deg={arrowDeg} />}
+          <span>{dirText}</span>
+        </div>
+      )}
+      <div style={st.factRow}>
+        {depth && <span>Target depth <b style={{ color: "#fff" }}>{Math.round(depth.ft)} ft</b>{depth.from === "chart" ? " (chart)" : ""}</span>}
+        {depth && has && <span style={st.sep}>|</span>}
+        {has && "inRange" in g && (
+          <span style={{ color: g.inRange ? IN_RANGE : BEYOND, fontWeight: 700 }}>
+            {g.inRange ? "In range" : `${g.beyondYd} yd beyond your cast`}
+          </span>
+        )}
+      </div>
+      {(status || clockNote) && <div style={st.cardLine}>{[status, clockNote].filter(Boolean).join(" · ")}</div>}
+
+      <div style={st.row}>
+        <button style={{ ...st.secondary, opacity: p.chart ? 1 : 0.45 }} disabled={!p.chart} onClick={p.onProfile}>
+          {p.chart ? "Profile" : "Profile (no chart here)"}
+        </button>
+        <button style={{ ...st.secondary, flex: "none", padding: "11px 14px", ...(clockOn ? st.chipOn : {}) }}
+          onClick={() => (clockOn ? stopCompass() : void startCompass())} aria-pressed={clockOn}>
+          Clock {clockOn ? "on" : "off"}
+        </button>
+      </div>
+
       <div style={st.chips}>
+        <span style={st.chipLabel}>Cast</span>
         {RANGE_PRESETS_YD.map((yd) => (
           <button key={yd} style={{ ...st.chip, ...(p.rangeYd === yd && !custom ? st.chipOn : {}) }}
             onClick={() => { setCustom(false); p.onRange(yd); }}>{yd} yd</button>
@@ -274,14 +375,118 @@ function CastGuideCard(p: {
             onClick={() => setCustom(true)}>{(RANGE_PRESETS_YD as readonly number[]).includes(p.rangeYd) ? "Custom" : `${p.rangeYd} yd`}</button>
         )}
       </div>
-      <div style={st.fine}>Straight line from your GPS, not a route. North is up.</div>
+      <div style={st.fine}>
+        Straight line, not a route. {clockOn ? "12 o'clock = where the top of your phone points." : "Bearing from north."}
+      </div>
     </div>
+  );
+}
+
+/** Direction arrow: 0° = up (north, or the bow in clock mode). */
+function Arrow({ deg }: { deg: number }) {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" style={{ transform: `rotate(${deg}deg)`, transition: "transform 0.25s linear", flex: "none" }} aria-hidden>
+      <path d="M12 3 L19 19 L12 15 L5 19 Z" fill={IN_RANGE} />
+    </svg>
+  );
+}
+
+// ------------------------------------------------------------------ profile
+function ProfileSheet(p: {
+  target: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; chart: DepthModel | null; rangeYd: number; onClose: () => void;
+}) {
+  const band = useDepthBand();
+  const pts = useMemo<ProfilePoint[] | null>(
+    () => (p.chart && p.fix ? profileAlong(p.chart, p.fix, p.target, 60) : null),
+    [p.chart, p.fix?.lat, p.fix?.lng, p.target.lat, p.target.lng],
+  );
+  const depth = targetDepth(p.target, p.chart);
+  const totalYd = pts ? pts[pts.length - 1].yd : 0;
+
+  return (
+    <div style={{ ...st.sheet, bottom: ABOVE_DOCK, maxHeight: "70vh" }} role="dialog" aria-label="Depth profile">
+      <div style={st.head}>
+        <div>
+          <div style={st.title}>{pts ? `${Math.round(totalYd)} yd` : "Depth profile"} to {p.target.name}</div>
+          {depth && <div style={st.sub}>Target depth {Math.round(depth.ft)} ft{depth.from === "chart" ? " (chart)" : " (you entered)"}</div>}
+        </div>
+        <button style={st.x} onClick={p.onClose} aria-label="Close">×</button>
+      </div>
+      {!p.chart && <div style={st.empty}>No depth chart covers this spot yet.</div>}
+      {p.chart && !p.fix && <div style={st.empty}>Waiting for a good GPS fix…</div>}
+      {pts && <ProfileChart pts={pts} band={band.on ? band : null} rangeYd={p.rangeYd} />}
+      <div style={st.fine}>
+        Bottom from your chart at today's lake level, along the straight line from the boat. It is not your lure's depth.
+        {band.on ? ` Shaded: your ${band.minFt}–${band.maxFt} ft band.` : ""}
+      </div>
+      <div style={st.row}><button style={st.primary} onClick={p.onClose}>Back to map</button></div>
+    </div>
+  );
+}
+
+function ProfileChart({ pts, band, rangeYd }: { pts: ProfilePoint[]; band: { minFt: number; maxFt: number } | null; rangeYd: number }) {
+  const W = 320, H = 170, L = 34, R = 10, T = 8, B = 22;
+  const totalYd = Math.max(1, pts[pts.length - 1].yd);
+  const depths = pts.map((q) => q.depthFt).filter((d): d is number => d != null);
+  const maxD = Math.max(5, ...depths, band ? band.maxFt + 2 : 0);
+  const top = 0, bottom = Math.ceil(maxD / 5) * 5;
+  const x = (yd: number) => L + (yd / totalYd) * (W - L - R);
+  const y = (ft: number) => T + ((ft - top) / (bottom - top)) * (H - T - B);
+
+  // Bottom line, split at gaps (dry / off chart).
+  const segs: string[] = [];
+  let cur = "";
+  for (const q of pts) {
+    if (q.depthFt == null) {
+      if (cur) segs.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += `${cur ? "L" : "M"}${x(q.yd).toFixed(1)},${y(q.depthFt).toFixed(1)}`;
+  }
+  if (cur) segs.push(cur);
+  const area = segs.map((d) => {
+    const nums = d.match(/[\d.]+,[\d.]+/g) || [];
+    const first = nums[0]?.split(",")[0], last = nums[nums.length - 1]?.split(",")[0];
+    return `${d}L${last},${H - B}L${first},${H - B}Z`;
+  });
+  const last = pts[pts.length - 1];
+  const ticks = [];
+  for (let f = 0; f <= bottom; f += bottom > 20 ? 10 : 5) ticks.push(f);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", marginTop: 8 }} role="img" aria-label="Bottom depth from the boat to the target">
+      {band && (
+        <g>
+          <rect x={L} y={y(band.minFt)} width={W - L - R} height={y(band.maxFt) - y(band.minFt)} fill="rgba(62,207,168,0.18)" />
+          <text x={L + 6} y={y(band.minFt) + 12} fill="#3ecfa8" fontSize="10.5" fontWeight="700">{band.minFt}–{band.maxFt} ft</text>
+        </g>
+      )}
+      {ticks.map((f) => (
+        <g key={f}>
+          <line x1={L} x2={W - R} y1={y(f)} y2={y(f)} stroke="rgba(255,255,255,0.07)" />
+          <text x={L - 5} y={y(f) + 3.5} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="10">{f} ft</text>
+        </g>
+      ))}
+      {area.map((d, i) => <path key={`a${i}`} d={d} fill="rgba(79,179,255,0.16)" />)}
+      {segs.map((d, i) => <path key={`l${i}`} d={d} fill="none" stroke="#7cc4ff" strokeWidth="2" strokeLinejoin="round" />)}
+      {rangeYd < totalYd && (
+        <g>
+          <line x1={x(rangeYd)} x2={x(rangeYd)} y1={T} y2={H - B} stroke="rgba(255,255,255,0.5)" strokeDasharray="3 3" />
+          <text x={x(rangeYd)} y={T + 9} textAnchor="middle" fill="rgba(255,255,255,0.7)" fontSize="9.5">your cast</text>
+        </g>
+      )}
+      {last.depthFt != null && <circle cx={x(last.yd)} cy={y(last.depthFt)} r="5" fill="#3ecfa8" stroke="#0b0f16" strokeWidth="2" />}
+      <text x={L} y={H - 6} fill="rgba(255,255,255,0.55)" fontSize="10">boat</text>
+      <text x={W - R} y={H - 6} textAnchor="end" fill="rgba(255,255,255,0.55)" fontSize="10">{Math.round(totalYd)} yd</text>
+    </svg>
   );
 }
 
 // ------------------------------------------------------------------ sheets
 function ListSheet(p: {
   waypoints: Waypoint[]; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
+  simulated: boolean; onSim: () => void; onRealGps: () => void;
   onClose: () => void; onAddHere: () => void; onAddOnMap: () => void; onPick: (w: Waypoint) => void;
 }) {
   const [q, setQ] = useState("");
@@ -302,7 +507,7 @@ function ListSheet(p: {
           <div style={st.title}>Waypoints</div>
           <div style={st.sub}>
             {p.waypoints.length === 0 ? "Private to you. Saved on this phone, backed up when online."
-              : `${p.waypoints.length} saved · nearest ${p.fromIsGps ? "to you" : "to the map centre"}`}
+              : `${p.waypoints.length} saved · nearest ${p.simulated ? "to your test position" : p.fromIsGps ? "to you" : "to the map centre"}`}
             {p.pending > 0 && p.lastSyncOk === false ? ` · ${p.pending} change${p.pending > 1 ? "s" : ""} will back up when online` : ""}
           </div>
         </div>
@@ -311,6 +516,20 @@ function ListSheet(p: {
       <div style={st.row}>
         <button style={st.primary} onClick={p.onAddHere}>Add at my location</button>
         <button style={st.secondary} onClick={p.onAddOnMap}>Add on the map</button>
+      </div>
+      <div style={st.simRow}>
+        {p.simulated ? (
+          <>
+            <span style={{ color: "#c4b5fd" }}>Using a test position instead of GPS.</span>
+            <button style={st.link} onClick={p.onSim}>Move it</button>
+            <button style={st.link} onClick={p.onRealGps}>Use real GPS</button>
+          </>
+        ) : (
+          <>
+            <span>Not on the water?</span>
+            <button style={st.link} onClick={p.onSim}>Set my position on the map (test)</button>
+          </>
+        )}
       </div>
       {p.waypoints.length > 6 && (
         <input style={st.input} placeholder="Search name, note, lake, tag" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -520,12 +739,22 @@ const st: Record<string, React.CSSProperties> = {
     fontSize: 14, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
   },
   stop: { marginLeft: "auto", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: "#eef2f7", borderRadius: 10, padding: "5px 12px", fontSize: 13, fontWeight: 600, flex: "none" },
-  cardMain: { display: "flex", alignItems: "center", gap: 14, marginTop: 4 },
-  big: { fontSize: 44, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", flex: "none" },
-  bigUnit: { fontSize: 16, fontWeight: 700, color: "rgba(255,255,255,0.6)" },
-  rangeState: { fontSize: 15, fontWeight: 700 },
-  cardLine: { fontSize: 13, color: "rgba(255,255,255,0.7)", marginTop: 2 },
-  fine: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", marginTop: 6 },
+  big: { fontSize: 58, fontWeight: 800, lineHeight: 1, letterSpacing: -1.5, fontVariantNumeric: "tabular-nums", textAlign: "center", marginTop: 2 },
+  bigUnit: { fontSize: 26, fontWeight: 700, letterSpacing: 0, color: "rgba(255,255,255,0.85)" },
+  dirRow: { display: "flex", alignItems: "center", justifyContent: "center", gap: 8, fontSize: 22, fontWeight: 700, marginTop: 4 },
+  factRow: { display: "flex", alignItems: "center", justifyContent: "center", gap: 10, flexWrap: "wrap", fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 6 },
+  sep: { color: "rgba(255,255,255,0.25)" },
+  cardLine: { fontSize: 12, color: "#ffd88a", marginTop: 4, textAlign: "center" },
+  chipLabel: { fontSize: 11, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.04em", marginRight: 2 },
+  simPill: {
+    position: "fixed", left: 14, top: "calc(40% + 112px)", zIndex: 20, display: "flex", alignItems: "center", gap: 8,
+    background: "rgba(20,24,32,0.94)", color: "#e9e3ff", border: `1px solid ${SIM_COLOR}`, borderRadius: 999,
+    padding: "5px 6px 5px 12px", fontSize: 13, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+  },
+  simBtn: { background: "rgba(167,139,250,0.2)", color: "#e9e3ff", border: "none", borderRadius: 999, padding: "5px 10px", fontSize: 12.5, fontWeight: 700 },
+  simRow: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5, color: "rgba(255,255,255,0.55)", marginTop: 10 },
+  link: { background: "none", border: "none", padding: 0, color: "#c4b5fd", fontSize: 12.5, fontWeight: 700, textDecoration: "underline" },
+  fine: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", marginTop: 6, textAlign: "center" },
   crosshair: { position: "fixed", left: "50%", top: "50%", width: 0, height: 0, zIndex: 35, pointerEvents: "none" },
   crossH: { position: "absolute", left: -22, top: -1, width: 44, height: 2, background: "#ffb020", boxShadow: "0 0 0 1px rgba(0,0,0,0.6)" },
   crossV: { position: "absolute", left: -1, top: -22, width: 2, height: 44, background: "#ffb020", boxShadow: "0 0 0 1px rgba(0,0,0,0.6)" },

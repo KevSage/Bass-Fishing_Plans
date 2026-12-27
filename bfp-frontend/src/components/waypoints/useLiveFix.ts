@@ -2,18 +2,21 @@
 //
 // Where am I, for Cast Guide. During a recording Finder session the session's
 // fixes are used (one GPS owner, keeps recording while locked). Otherwise, only
-// while `active`, a foreground GPS watch runs. No network needed.
+// while `active`, a foreground GPS watch runs. No network needed. A test
+// position (lib/sim-position) overrides both.
 
 import { useEffect, useState } from "react";
 import { Geolocation } from "@capacitor/geolocation";
 import { useSession } from "@/lib/session/useSession";
+import { useSimPosition } from "@/lib/sim-position";
 
-export type LiveFix = { lat: number; lng: number; acc: number | null; ts: number };
+export type LiveFix = { lat: number; lng: number; acc: number | null; ts: number; simulated?: boolean };
 
 export const STALE_MS = 15_000;
 
 export function useLiveFix(active: boolean): { fix: LiveFix | null; ageMs: number | null; denied: boolean } {
   const s = useSession();
+  const sim = useSimPosition();
   const sessionFix = s.status === "active" && !s.preview && s.lastFix ? s.lastFix : null;
   const [own, setOwn] = useState<LiveFix | null>(null);
   const [denied, setDenied] = useState(false);
@@ -48,8 +51,11 @@ export function useLiveFix(active: boolean): { fix: LiveFix | null; ageMs: numbe
     return () => window.clearInterval(t);
   }, [active]);
 
-  const fix: LiveFix | null = sessionFix
-    ? { lat: sessionFix.lat, lng: sessionFix.lng, acc: sessionFix.acc, ts: sessionFix.ts }
-    : own;
+  // A test position from "Set my position" wins over GPS (always fresh, ±3 m).
+  const fix: LiveFix | null = sim
+    ? { lat: sim.lat, lng: sim.lng, acc: 3, ts: now, simulated: true }
+    : sessionFix
+      ? { lat: sessionFix.lat, lng: sessionFix.lng, acc: sessionFix.acc, ts: sessionFix.ts }
+      : own;
   return { fix, ageMs: fix ? Math.max(0, now - fix.ts) : null, denied };
 }
