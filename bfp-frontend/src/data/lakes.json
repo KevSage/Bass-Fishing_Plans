@@ -46,7 +46,8 @@
         "lat": 26.689251125249797,
         "lng": -80.8191259855027
       }
-    ]
+    ],
+    "catalog_id": "lake-okeechobee-fl"
   },
   {
     "name": "Toledo Bend Reservoir",
@@ -159,7 +160,8 @@
         "lat": 31.16429383020845,
         "lng": -93.67990866524714
       }
-    ]
+    ],
+    "catalog_id": "toledo-bend-reservoir-tx"
   },
   {
     "name": "Lake Fork",
@@ -280,7 +282,8 @@
         "lat": 32.7947121623567,
         "lng": -95.58894081895343
       }
-    ]
+    ],
+    "catalog_id": "lake-fork-tx"
   },
   {
     "name": "Kentucky Lake",
@@ -405,7 +408,8 @@
         "lat": 35.91160543919922,
         "lng": -87.97582253009742
       }
-    ]
+    ],
+    "catalog_id": "kentucky-lake-tn"
   },
   {
     "name": "Lake Guntersville",
@@ -498,7 +502,8 @@
         "lat": 34.43060665517635,
         "lng": -86.40306795257534
       }
-    ]
+    ],
+    "catalog_id": "lake-guntersville-al"
   },
   {
     "name": "Santee Cooper Lakes",
@@ -507,7 +512,8 @@
     "longitude": -80.4779,
     "tier": 1,
     "city": "Santee",
-    "acres": 171000
+    "acres": 171000,
+    "catalog_id": "santee-cooper-lakes-sc"
   },
   {
     "name": "Lake Champlain",
@@ -640,7 +646,8 @@
         "lat": 43.907264808516686,
         "lng": -73.36902733515916
       }
-    ]
+    ],
+    "catalog_id": "lake-champlain-vt"
   },
   {
     "name": "Lake St. Clair",
@@ -705,7 +712,8 @@
         "lat": 42.64272878425629,
         "lng": -82.8258750470007
       }
-    ]
+    ],
+    "catalog_id": "lake-st-clair-mi"
   },
   {
     "name": "Sam Rayburn Reservoir",
@@ -842,7 +850,8 @@
         "lat": 31.056534807449992,
         "lng": -94.10821426695588
       }
-    ]
+    ],
+    "catalog_id": "sam-rayburn-reservoir-tx"
   },
   {
     "name": "Falcon Lake",
@@ -851,7 +860,8 @@
     "longitude": -99.1753,
     "tier": 1,
     "city": "Zapata",
-    "acres": 87210
+    "acres": 87210,
+    "catalog_id": "falcon-lake-tx"
   },
   {
     "name": "Lake Havasu",
@@ -996,7 +1006,8 @@
         "lat": 34.30546925811217,
         "lng": -114.15664570159555
       }
-    ]
+    ],
+    "catalog_id": "lake-havasu-az"
   },
   {
     "name": "Clear Lake",
@@ -1081,7 +1092,8 @@
         "lat": 39.01626302217167,
         "lng": -122.65096273850773
       }
-    ]
+    ],
+    "catalog_id": "clear-lake-ca"
   },
   {
     "name": "Lake Erie",
@@ -1158,7 +1170,8 @@
         "lat": 41.310779748787326,
         "lng": -82.44642181554703
       }
-    ]
+    ],
+    "catalog_id": "lake-erie-oh"
   },
   {
     "name": "Pickwick Lake",
@@ -1211,7 +1224,8 @@
         "lat": 35.089172787547284,
         "lng": -88.20469485993266
       }
-    ]
+    ],
+    "catalog_id": "pickwick-lake-tn"
   },
   {
     "name": "Lake of the Ozarks",
@@ -1328,7 +1342,8 @@
         "lat": 37.95141469101688,
         "lng": -92.80885123575428
       }
-    ]
+    ],
+    "catalog_id": "lake-of-the-ozarks-mo"
   },
   {
     "name": "Lake Dardanelle",
@@ -1405,7 +1420,8 @@
         "lat": 35.3061816556567,
         "lng": -93.12344576109446
       }
-    ]
+    ],
+    "catalog_id": "lake-dardanelle-ar"
   },
   {
     "name": "Dale Hollow Lake",
@@ -1554,7 +1570,8 @@
         "lat": 36.49526687854927,
         "lng": -85.38246412064228
       }
-    ]
+    ],
+    "catalog_id": "dale-hollow-lake-tn"
   },
   {
     "name": "Watts Bar Lake",
@@ -1631,7 +1648,8 @@
         "lat": 35.702273751475815,
         "lng": -84.85843258780436
       }
-    ]
+    ],
+    "catalog_id": "watts-bar-lake-tn"
   },
   {
     "name": "Lake Chickamauga",
@@ -1668,7 +1686,8 @@
         "lat": 35.39684990525873,
         "lng": -85.0899761313682
       }
-    ]
+    ],
+    "catalog_id": "lake-chickamauga-tn"
   },
   {
     "name": "Lake Hartwell",
@@ -1861,7 +1880,8 @@
         "lat": 34.340325272515514,
         "lng": -82.88627100204296
       }
-    ]
+    ],
+    "catalog_id": "lake-hartwell-ga"
   },
   {
     "name": "Lake Lanier",
@@ -1926,7 +1946,8 @@
         "lat": 34.188543138280295,
         "lng": -84.11968211771028
       }
-    ]
+    ],
+    "catalog_id": "lake-lanier-ga"
   },
   {
     "name": "Lake Tohopekaliga",
@@ -1999,7 +2020,8 @@
         "lat": 28.13779775551069,
         "lng": -81.36469511528425
       }
-    ]
+    ],
+    "catalog_id": "lake-tohopekaliga-fl"
   },
   {
     "name": "Lake Seminole",
@@ -2196,7 +2218,8 @@
         "lat": 30.72388394712189,
         "lng": -84.90530476551852
       }
-    ]
+    ],
+    "catalog_id": "lake-seminole-ga"
   },
   {
     "name": "Raystown Lake",
@@ -2277,7 +2300,8 @@
         "lat": 40.3057651313037,
         "lng": -78.21599148902443
       }
-    ]
+    ],
+    "catalog_id": "raystown-lake-pa"
   },
   {
     "name": "Lake Murray",
@@ -2354,7 +2378,8 @@
         "lat": 33.99964761280269,
         "lng": -81.45237242784756
       }
-    ]
+    ],
+    "catalog_id": "lake-murray-sc"
   },
   {
     "name": "Lake Eufaula",
@@ -2455,7 +2480,8 @@
         "lat": 31.637976763090663,
         "lng": -85.11365537782555
       }
-    ]
+    ],
+    "catalog_id": "lake-eufaula-al"
   },
   {
     "name": "Lake Ouachita",
@@ -2632,7 +2658,8 @@
         "lat": 34.535474081007976,
         "lng": -93.37853715325971
       }
-    ]
+    ],
+    "catalog_id": "lake-ouachita-ar"
   },
   {
     "name": "Bull Shoals Lake",
@@ -2733,7 +2760,8 @@
         "lat": 36.44223932780331,
         "lng": -93.01441116598261
       }
-    ]
+    ],
+    "catalog_id": "bull-shoals-lake-ar"
   },
   {
     "name": "Greers Ferry Lake",
@@ -2938,7 +2966,8 @@
         "lat": 35.505524906963686,
         "lng": -92.148262628448
       }
-    ]
+    ],
+    "catalog_id": "greers-ferry-lake-ar"
   },
   {
     "name": "Lake Palestine",
@@ -3067,7 +3096,8 @@
         "lat": 32.081707258463695,
         "lng": -95.47582999800109
       }
-    ]
+    ],
+    "catalog_id": "lake-palestine-tx"
   },
   {
     "name": "Amistad Reservoir",
@@ -3184,7 +3214,8 @@
         "lat": 29.458634254809922,
         "lng": -101.21537490145789
       }
-    ]
+    ],
+    "catalog_id": "amistad-reservoir-tx"
   },
   {
     "name": "Lake Texoma",
@@ -3285,7 +3316,8 @@
         "lat": 33.81008009648116,
         "lng": -96.68943792673305
       }
-    ]
+    ],
+    "catalog_id": "lake-texoma-tx"
   },
   {
     "name": "Conroe Lake",
@@ -3390,7 +3422,8 @@
         "lat": 30.36770534986924,
         "lng": -95.63584504070103
       }
-    ]
+    ],
+    "catalog_id": "conroe-lake-tx"
   },
   {
     "name": "Lake Livingston",
@@ -3535,7 +3568,8 @@
         "lat": 30.608975362813737,
         "lng": -95.08531324076483
       }
-    ]
+    ],
+    "catalog_id": "lake-livingston-tx"
   },
   {
     "name": "Choke Canyon Reservoir",
@@ -3640,7 +3674,8 @@
         "lat": 28.453512835869162,
         "lng": -98.33419587936072
       }
-    ]
+    ],
+    "catalog_id": "choke-canyon-reservoir-tx"
   },
   {
     "name": "Lake Travis",
@@ -3701,7 +3736,8 @@
         "lat": 30.356860992154765,
         "lng": -98.04138113305127
       }
-    ]
+    ],
+    "catalog_id": "lake-travis-tx"
   },
   {
     "name": "Canyon Lake",
@@ -3710,7 +3746,8 @@
     "longitude": -98.2044,
     "tier": 2,
     "city": "Canyon Lake",
-    "acres": 8230
+    "acres": 8230,
+    "catalog_id": "canyon-lake-tx"
   },
   {
     "name": "Possum Kingdom Lake",
@@ -3787,7 +3824,8 @@
         "lat": 32.842302745131946,
         "lng": -98.46364613533467
       }
-    ]
+    ],
+    "catalog_id": "possum-kingdom-lake-tx"
   },
   {
     "name": "Lake Belton",
@@ -3844,7 +3882,8 @@
         "lat": 31.11011973287586,
         "lng": -97.51151660233151
       }
-    ]
+    ],
+    "catalog_id": "lake-belton-tx"
   },
   {
     "name": "Lake Buchanan",
@@ -3921,7 +3960,8 @@
         "lat": 30.741045652359304,
         "lng": -98.45314995865594
       }
-    ]
+    ],
+    "catalog_id": "lake-buchanan-tx"
   },
   {
     "name": "Lake Whitney",
@@ -3978,7 +4018,8 @@
         "lat": 31.87605569101703,
         "lng": -97.40702610922493
       }
-    ]
+    ],
+    "catalog_id": "lake-whitney-tx"
   },
   {
     "name": "Lake Allatoona",
@@ -4051,7 +4092,8 @@
         "lat": 34.04518993329556,
         "lng": -84.72100304272284
       }
-    ]
+    ],
+    "catalog_id": "lake-allatoona-ga"
   },
   {
     "name": "West Point Lake",
@@ -4116,7 +4158,8 @@
         "lat": 32.91980839490759,
         "lng": -85.19094525466542
       }
-    ]
+    ],
+    "catalog_id": "west-point-lake-ga"
   },
   {
     "name": "Lake Sinclair",
@@ -4321,7 +4364,8 @@
         "lat": 33.14663167167515,
         "lng": -83.247155537994
       }
-    ]
+    ],
+    "catalog_id": "lake-sinclair-ga"
   },
   {
     "name": "Lake Jackson",
@@ -4422,7 +4466,8 @@
         "lat": 33.315193054775676,
         "lng": -83.84300392455508
       }
-    ]
+    ],
+    "catalog_id": "lake-jackson-ga"
   },
   {
     "name": "Lake Blackshear",
@@ -4483,7 +4528,8 @@
         "lat": 31.854842718207635,
         "lng": -83.95233754428847
       }
-    ]
+    ],
+    "catalog_id": "lake-blackshear-ga"
   },
   {
     "name": "Lake Russell",
@@ -4632,7 +4678,8 @@
         "lat": 34.05616396555605,
         "lng": -82.64981688120312
       }
-    ]
+    ],
+    "catalog_id": "lake-russell-ga"
   },
   {
     "name": "Lake Strom Thurmond",
@@ -4641,7 +4688,8 @@
     "longitude": -82.2044,
     "tier": 2,
     "city": "Clarks Hill",
-    "acres": 71100
+    "acres": 71100,
+    "catalog_id": "lake-strom-thurmond-ga"
   },
   {
     "name": "Lake Kissimmee",
@@ -4722,7 +4770,8 @@
         "lat": 27.80457145202209,
         "lng": -81.18093249085933
       }
-    ]
+    ],
+    "catalog_id": "lake-kissimmee-fl"
   },
   {
     "name": "Lake Istokpoga",
@@ -4775,7 +4824,8 @@
         "lat": 27.301678747538674,
         "lng": -81.31783615188891
       }
-    ]
+    ],
+    "catalog_id": "lake-istokpoga-fl"
   },
   {
     "name": "Lake Talquin",
@@ -4852,7 +4902,8 @@
         "lat": 30.397517574996414,
         "lng": -84.65568791487276
       }
-    ]
+    ],
+    "catalog_id": "lake-talquin-fl"
   },
   {
     "name": "Orange Lake",
@@ -4941,7 +4992,8 @@
         "lat": 29.424173182003997,
         "lng": -82.20845687424455
       }
-    ]
+    ],
+    "catalog_id": "orange-lake-fl"
   },
   {
     "name": "Lake George",
@@ -5006,7 +5058,8 @@
         "lat": 29.20177127749143,
         "lng": -81.64431075065916
       }
-    ]
+    ],
+    "catalog_id": "lake-george-fl"
   },
   {
     "name": "Rodman Reservoir",
@@ -5091,7 +5144,8 @@
         "lat": 29.37201216588997,
         "lng": -81.88620074692021
       }
-    ]
+    ],
+    "catalog_id": "rodman-reservoir-fl"
   },
   {
     "name": "Lake Weir",
@@ -5152,7 +5206,8 @@
         "lat": 28.989395996913473,
         "lng": -81.97914291749444
       }
-    ]
+    ],
+    "catalog_id": "lake-weir-fl"
   },
   {
     "name": "Lake Harris",
@@ -5269,7 +5324,8 @@
         "lat": 28.709323462868753,
         "lng": -81.77426204682645
       }
-    ]
+    ],
+    "catalog_id": "lake-harris-fl"
   },
   {
     "name": "Lake Griffin",
@@ -5362,7 +5418,8 @@
         "lat": 28.833977966535613,
         "lng": -81.88280789718469
       }
-    ]
+    ],
+    "catalog_id": "lake-griffin-fl"
   },
   {
     "name": "Lake Wateree",
@@ -5491,7 +5548,8 @@
         "lat": 34.354836505153386,
         "lng": -80.80095158306135
       }
-    ]
+    ],
+    "catalog_id": "lake-wateree-sc"
   },
   {
     "name": "Lake Wylie",
@@ -5600,7 +5658,8 @@
         "lat": 35.006800134647975,
         "lng": -81.06310065434305
       }
-    ]
+    ],
+    "catalog_id": "lake-wylie-sc"
   },
   {
     "name": "Lake Marion",
@@ -5657,7 +5716,8 @@
         "lat": 33.38490792862709,
         "lng": -80.16487319440488
       }
-    ]
+    ],
+    "catalog_id": "lake-marion-sc"
   },
   {
     "name": "Lake Moultrie",
@@ -5718,7 +5778,8 @@
         "lat": 33.21507606976833,
         "lng": -80.07958460917378
       }
-    ]
+    ],
+    "catalog_id": "lake-moultrie-sc"
   },
   {
     "name": "Lake Keowee",
@@ -5887,7 +5948,8 @@
         "lat": 34.72166480205318,
         "lng": -82.99361569889133
       }
-    ]
+    ],
+    "catalog_id": "lake-keowee-sc"
   },
   {
     "name": "Lake Jocassee",
@@ -6028,7 +6090,8 @@
         "lat": 34.96567402397628,
         "lng": -82.96832068612291
       }
-    ]
+    ],
+    "catalog_id": "lake-jocassee-sc"
   },
   {
     "name": "Lake Greenwood",
@@ -6165,7 +6228,8 @@
         "lat": 34.17174108243316,
         "lng": -81.92373098780996
       }
-    ]
+    ],
+    "catalog_id": "lake-greenwood-sc"
   },
   {
     "name": "Wheeler Lake",
@@ -6234,7 +6298,8 @@
         "lat": 34.642137337640364,
         "lng": -87.10748169297446
       }
-    ]
+    ],
+    "catalog_id": "wheeler-lake-al"
   },
   {
     "name": "Wilson Lake",
@@ -6307,7 +6372,8 @@
         "lat": 34.858148140247195,
         "lng": -87.56100539596822
       }
-    ]
+    ],
+    "catalog_id": "wilson-lake-al"
   },
   {
     "name": "Lay Lake",
@@ -6388,7 +6454,8 @@
         "lat": 32.97487825785208,
         "lng": -86.52642379720035
       }
-    ]
+    ],
+    "catalog_id": "lay-lake-al"
   },
   {
     "name": "Lake Martin",
@@ -6497,7 +6564,8 @@
         "lat": 32.71263090070234,
         "lng": -85.98607259012961
       }
-    ]
+    ],
+    "catalog_id": "lake-martin-al"
   },
   {
     "name": "Weiss Lake",
@@ -6614,7 +6682,8 @@
         "lat": 34.15661801746094,
         "lng": -85.61940847863141
       }
-    ]
+    ],
+    "catalog_id": "weiss-lake-al"
   },
   {
     "name": "Lake Barkley",
@@ -6719,7 +6788,8 @@
         "lat": 36.4857627049754,
         "lng": -87.86445181353352
       }
-    ]
+    ],
+    "catalog_id": "lake-barkley-ky"
   },
   {
     "name": "Lake Cumberland",
@@ -6840,7 +6910,8 @@
         "lat": 36.78588575843017,
         "lng": -85.17122629016974
       }
-    ]
+    ],
+    "catalog_id": "lake-cumberland-ky"
   },
   {
     "name": "Barren River Lake",
@@ -6961,7 +7032,8 @@
         "lat": 36.77920128804614,
         "lng": -86.05578324309963
       }
-    ]
+    ],
+    "catalog_id": "barren-river-lake-ky"
   },
   {
     "name": "Green River Lake",
@@ -7050,7 +7122,8 @@
         "lat": 37.21493009790956,
         "lng": -85.336958818796
       }
-    ]
+    ],
+    "catalog_id": "green-river-lake-ky"
   },
   {
     "name": "Nolin River Lake",
@@ -7183,7 +7256,8 @@
         "lat": 37.27567445244776,
         "lng": -86.2509962554617
       }
-    ]
+    ],
+    "catalog_id": "nolin-river-lake-ky"
   },
   {
     "name": "Rough River Lake",
@@ -7352,7 +7426,8 @@
         "lat": 37.536705146499386,
         "lng": -86.40462981356639
       }
-    ]
+    ],
+    "catalog_id": "rough-river-lake-ky"
   },
   {
     "name": "Taylorsville Lake",
@@ -7485,7 +7560,8 @@
         "lat": 37.95974863922015,
         "lng": -85.13612561254983
       }
-    ]
+    ],
+    "catalog_id": "taylorsville-lake-ky"
   },
   {
     "name": "Lake Shelbyville",
@@ -7606,7 +7682,8 @@
         "lat": 39.41987927147582,
         "lng": -88.78855656567467
       }
-    ]
+    ],
+    "catalog_id": "lake-shelbyville-il"
   },
   {
     "name": "Carlyle Lake",
@@ -7615,7 +7692,8 @@
     "longitude": -89.3544,
     "tier": 2,
     "city": "Carlyle",
-    "acres": 26000
+    "acres": 26000,
+    "catalog_id": "carlyle-lake-il"
   },
   {
     "name": "Rend Lake",
@@ -7624,7 +7702,8 @@
     "longitude": -88.9644,
     "tier": 2,
     "city": "Benton",
-    "acres": 18900
+    "acres": 18900,
+    "catalog_id": "rend-lake-il"
   },
   {
     "name": "Lake Springfield",
@@ -7633,7 +7712,8 @@
     "longitude": -89.6044,
     "tier": 2,
     "city": "Springfield",
-    "acres": 4200
+    "acres": 4200,
+    "catalog_id": "lake-springfield-il"
   },
   {
     "name": "Clinton Lake",
@@ -7642,7 +7722,8 @@
     "longitude": -88.9544,
     "tier": 2,
     "city": "Clinton",
-    "acres": 4900
+    "acres": 4900,
+    "catalog_id": "clinton-lake-il"
   },
   {
     "name": "Patoka Lake",
@@ -7651,7 +7732,8 @@
     "longitude": -86.6644,
     "tier": 2,
     "city": "Birdseye",
-    "acres": 8800
+    "acres": 8800,
+    "catalog_id": "patoka-lake-in"
   },
   {
     "name": "Monroe Lake",
@@ -7660,7 +7742,8 @@
     "longitude": -86.4844,
     "tier": 2,
     "city": "Bloomington",
-    "acres": 10750
+    "acres": 10750,
+    "catalog_id": "monroe-lake-in"
   },
   {
     "name": "Brookville Lake",
@@ -7669,7 +7752,8 @@
     "longitude": -85.0044,
     "tier": 2,
     "city": "Brookville",
-    "acres": 5260
+    "acres": 5260,
+    "catalog_id": "brookville-lake-in"
   },
   {
     "name": "Morse Reservoir",
@@ -7678,7 +7762,8 @@
     "longitude": -86.0244,
     "tier": 2,
     "city": "Noblesville",
-    "acres": 1500
+    "acres": 1500,
+    "catalog_id": "morse-reservoir-in"
   },
   {
     "name": "Geist Reservoir",
@@ -7687,7 +7772,8 @@
     "longitude": -85.9644,
     "tier": 2,
     "city": "Indianapolis",
-    "acres": 1900
+    "acres": 1900,
+    "catalog_id": "geist-reservoir-in"
   },
   {
     "name": "Grand Lake St. Marys",
@@ -7696,7 +7782,8 @@
     "longitude": -84.5544,
     "tier": 2,
     "city": "Celina",
-    "acres": 13500
+    "acres": 13500,
+    "catalog_id": "grand-lake-st-marys-oh"
   },
   {
     "name": "Lake Loramie",
@@ -7705,7 +7792,8 @@
     "longitude": -84.3744,
     "tier": 2,
     "city": "Fort Loramie",
-    "acres": 845
+    "acres": 845,
+    "catalog_id": "lake-loramie-oh"
   },
   {
     "name": "Indian Lake",
@@ -7714,7 +7802,8 @@
     "longitude": -83.8644,
     "tier": 2,
     "city": "Russells Point",
-    "acres": 5800
+    "acres": 5800,
+    "catalog_id": "indian-lake-oh"
   },
   {
     "name": "Buckeye Lake",
@@ -7723,7 +7812,8 @@
     "longitude": -82.4844,
     "tier": 2,
     "city": "Millersport",
-    "acres": 3100
+    "acres": 3100,
+    "catalog_id": "buckeye-lake-oh"
   },
   {
     "name": "Alum Creek Lake",
@@ -7732,7 +7822,8 @@
     "longitude": -82.9544,
     "tier": 2,
     "city": "Delaware",
-    "acres": 3387
+    "acres": 3387,
+    "catalog_id": "alum-creek-lake-oh"
   },
   {
     "name": "Hoover Reservoir",
@@ -7741,7 +7832,8 @@
     "longitude": -82.8644,
     "tier": 2,
     "city": "Westerville",
-    "acres": 3272
+    "acres": 3272,
+    "catalog_id": "hoover-reservoir-oh"
   },
   {
     "name": "Seneca Lake",
@@ -7750,7 +7842,8 @@
     "longitude": -81.4544,
     "tier": 2,
     "city": "Senecaville",
-    "acres": 3550
+    "acres": 3550,
+    "catalog_id": "seneca-lake-oh"
   },
   {
     "name": "Mosquito Lake",
@@ -7759,7 +7852,8 @@
     "longitude": -80.7244,
     "tier": 2,
     "city": "Cortland",
-    "acres": 7850
+    "acres": 7850,
+    "catalog_id": "mosquito-lake-oh"
   },
   {
     "name": "Pymatuning Reservoir",
@@ -7768,7 +7862,8 @@
     "longitude": -80.5144,
     "tier": 2,
     "city": "Andover",
-    "acres": 17088
+    "acres": 17088,
+    "catalog_id": "pymatuning-reservoir-oh"
   },
   {
     "name": "Muskingum River",
@@ -7777,7 +7872,8 @@
     "longitude": -81.9944,
     "tier": 2,
     "city": "Zanesville",
-    "acres": 5800
+    "acres": 5800,
+    "catalog_id": "muskingum-river-oh"
   },
   {
     "name": "Lake Anna",
@@ -7786,7 +7882,8 @@
     "longitude": -77.7944,
     "tier": 2,
     "city": "Mineral",
-    "acres": 13000
+    "acres": 13000,
+    "catalog_id": "lake-anna-va"
   },
   {
     "name": "Smith Mountain Lake",
@@ -7795,7 +7892,8 @@
     "longitude": -79.6044,
     "tier": 2,
     "city": "Huddleston",
-    "acres": 20600
+    "acres": 20600,
+    "catalog_id": "smith-mountain-lake-va"
   },
   {
     "name": "Lake Gaston",
@@ -7804,7 +7902,8 @@
     "longitude": -77.7244,
     "tier": 2,
     "city": "Littleton",
-    "acres": 20300
+    "acres": 20300,
+    "catalog_id": "lake-gaston-va"
   },
   {
     "name": "Kerr Lake",
@@ -7813,7 +7912,8 @@
     "longitude": -78.5544,
     "tier": 2,
     "city": "Clarksville",
-    "acres": 48900
+    "acres": 48900,
+    "catalog_id": "kerr-lake-va"
   },
   {
     "name": "Claytor Lake",
@@ -7822,7 +7922,8 @@
     "longitude": -80.6144,
     "tier": 2,
     "city": "Dublin",
-    "acres": 4500
+    "acres": 4500,
+    "catalog_id": "claytor-lake-va"
   },
   {
     "name": "Lake Moomaw",
@@ -7831,7 +7932,8 @@
     "longitude": -79.8844,
     "tier": 2,
     "city": "Covington",
-    "acres": 2530
+    "acres": 2530,
+    "catalog_id": "lake-moomaw-va"
   },
   {
     "name": "Flannagan Reservoir",
@@ -7840,7 +7942,8 @@
     "longitude": -82.3044,
     "tier": 2,
     "city": "Haysi",
-    "acres": 1145
+    "acres": 1145,
+    "catalog_id": "flannagan-reservoir-va"
   },
   {
     "name": "Philpott Lake",
@@ -7849,7 +7952,8 @@
     "longitude": -80.0344,
     "tier": 2,
     "city": "Bassett",
-    "acres": 2900
+    "acres": 2900,
+    "catalog_id": "philpott-lake-va"
   },
   {
     "name": "Lake Norman",
@@ -7858,7 +7962,8 @@
     "longitude": -80.9444,
     "tier": 2,
     "city": "Cornelius",
-    "acres": 32510
+    "acres": 32510,
+    "catalog_id": "lake-norman-nc"
   },
   {
     "name": "Lake James",
@@ -7867,7 +7972,8 @@
     "longitude": -81.8844,
     "tier": 2,
     "city": "Nebo",
-    "acres": 6510
+    "acres": 6510,
+    "catalog_id": "lake-james-nc"
   },
   {
     "name": "High Rock Lake",
@@ -7876,7 +7982,8 @@
     "longitude": -80.2344,
     "tier": 2,
     "city": "Lexington",
-    "acres": 15180
+    "acres": 15180,
+    "catalog_id": "high-rock-lake-nc"
   },
   {
     "name": "Badin Lake",
@@ -7885,7 +7992,8 @@
     "longitude": -80.1144,
     "tier": 2,
     "city": "Badin",
-    "acres": 5350
+    "acres": 5350,
+    "catalog_id": "badin-lake-nc"
   },
   {
     "name": "Lake Tillery",
@@ -7894,7 +8002,8 @@
     "longitude": -80.0844,
     "tier": 2,
     "city": "Norwood",
-    "acres": 5250
+    "acres": 5250,
+    "catalog_id": "lake-tillery-nc"
   },
   {
     "name": "Lake Hickory",
@@ -7903,7 +8012,8 @@
     "longitude": -81.2544,
     "tier": 2,
     "city": "Hickory",
-    "acres": 4223
+    "acres": 4223,
+    "catalog_id": "lake-hickory-nc"
   },
   {
     "name": "Fontana Lake",
@@ -7912,7 +8022,8 @@
     "longitude": -83.8044,
     "tier": 2,
     "city": "Bryson City",
-    "acres": 10230
+    "acres": 10230,
+    "catalog_id": "fontana-lake-nc"
   },
   {
     "name": "Hiwassee Lake",
@@ -8229,7 +8340,8 @@
         "lat": 35.07947185817471,
         "lng": -84.08702761754441
       }
-    ]
+    ],
+    "catalog_id": "hiwassee-lake-nc"
   },
   {
     "name": "Jordan Lake",
@@ -8238,7 +8350,8 @@
     "longitude": -78.9944,
     "tier": 3,
     "city": "Apex",
-    "acres": 13940
+    "acres": 13940,
+    "catalog_id": "jordan-lake-nc"
   },
   {
     "name": "Falls Lake",
@@ -8247,7 +8360,8 @@
     "longitude": -78.6644,
     "tier": 3,
     "city": "Wake Forest",
-    "acres": 12410
+    "acres": 12410,
+    "catalog_id": "falls-lake-nc"
   },
   {
     "name": "Hyco Lake",
@@ -8256,7 +8370,8 @@
     "longitude": -78.8844,
     "tier": 3,
     "city": "Roxboro",
-    "acres": 3750
+    "acres": 3750,
+    "catalog_id": "hyco-lake-nc"
   },
   {
     "name": "Lake Waccamaw",
@@ -8265,7 +8380,8 @@
     "longitude": -78.5044,
     "tier": 3,
     "city": "Lake Waccamaw",
-    "acres": 9000
+    "acres": 9000,
+    "catalog_id": "lake-waccamaw-nc"
   },
   {
     "name": "Lake Mattamuskeet",
@@ -8274,7 +8390,8 @@
     "longitude": -76.1844,
     "tier": 3,
     "city": "Swan Quarter",
-    "acres": 40000
+    "acres": 40000,
+    "catalog_id": "lake-mattamuskeet-nc"
   },
   {
     "name": "Phelps Lake",
@@ -8283,7 +8400,8 @@
     "longitude": -76.3844,
     "tier": 3,
     "city": "Creswell",
-    "acres": 16600
+    "acres": 16600,
+    "catalog_id": "phelps-lake-nc"
   },
   {
     "name": "Lake Norman of Catawba",
@@ -8292,7 +8410,8 @@
     "longitude": -80.9444,
     "tier": 3,
     "city": "Davidson",
-    "acres": 32510
+    "acres": 32510,
+    "catalog_id": "lake-norman-of-catawba-nc"
   },
   {
     "name": "Mountain Island Lake",
@@ -8301,7 +8420,8 @@
     "longitude": -80.9644,
     "tier": 3,
     "city": "Charlotte",
-    "acres": 3281
+    "acres": 3281,
+    "catalog_id": "mountain-island-lake-nc"
   },
   {
     "name": "Lake Wylie South",
@@ -8310,7 +8430,8 @@
     "longitude": -81.0444,
     "tier": 3,
     "city": "Fort Mill",
-    "acres": 13400
+    "acres": 13400,
+    "catalog_id": "lake-wylie-south-nc"
   },
   {
     "name": "Thurmond Lake",
@@ -8319,7 +8440,8 @@
     "longitude": -82.2444,
     "tier": 3,
     "city": "Modoc",
-    "acres": 71100
+    "acres": 71100,
+    "catalog_id": "thurmond-lake-sc"
   },
   {
     "name": "Lake Secession",
@@ -8328,7 +8450,8 @@
     "longitude": -82.6544,
     "tier": 3,
     "city": "Anderson",
-    "acres": 230
+    "acres": 230,
+    "catalog_id": "lake-secession-sc"
   },
   {
     "name": "Lake Hartwell North",
@@ -8337,7 +8460,8 @@
     "longitude": -82.9644,
     "tier": 3,
     "city": "Fair Play",
-    "acres": 56000
+    "acres": 56000,
+    "catalog_id": "lake-hartwell-north-sc"
   },
   {
     "name": "Lake Russell East",
@@ -8346,7 +8470,8 @@
     "longitude": -82.5944,
     "tier": 3,
     "city": "Calhoun Falls",
-    "acres": 26650
+    "acres": 26650,
+    "catalog_id": "lake-russell-east-sc"
   },
   {
     "name": "Lake Bowen",
@@ -8355,7 +8480,8 @@
     "longitude": -82.0644,
     "tier": 3,
     "city": "Inman",
-    "acres": 1500
+    "acres": 1500,
+    "catalog_id": "lake-bowen-sc"
   },
   {
     "name": "Lake Blalock",
@@ -8364,7 +8490,8 @@
     "longitude": -81.9244,
     "tier": 3,
     "city": "Spartanburg",
-    "acres": 800
+    "acres": 800,
+    "catalog_id": "lake-blalock-sc"
   },
   {
     "name": "Catawba River",
@@ -8373,7 +8500,8 @@
     "longitude": -81.0244,
     "tier": 3,
     "city": "Rock Hill",
-    "acres": 5000
+    "acres": 5000,
+    "catalog_id": "catawba-river-sc"
   },
   {
     "name": "Lake Cunningham",
@@ -8382,7 +8510,8 @@
     "longitude": -82.2144,
     "tier": 3,
     "city": "Greer",
-    "acres": 890
+    "acres": 890,
+    "catalog_id": "lake-cunningham-sc"
   },
   {
     "name": "Lake Robinson",
@@ -8391,7 +8520,8 @@
     "longitude": -82.1844,
     "tier": 3,
     "city": "Greer",
-    "acres": 840
+    "acres": 840,
+    "catalog_id": "lake-robinson-sc"
   },
   {
     "name": "Lake Adger",
@@ -8400,7 +8530,8 @@
     "longitude": -82.1544,
     "tier": 3,
     "city": "Mill Spring",
-    "acres": 440
+    "acres": 440,
+    "catalog_id": "lake-adger-nc"
   },
   {
     "name": "Lake Summit",
@@ -8409,7 +8540,8 @@
     "longitude": -82.4944,
     "tier": 3,
     "city": "Tuxedo",
-    "acres": 200
+    "acres": 200,
+    "catalog_id": "lake-summit-nc"
   },
   {
     "name": "Lake Lure",
@@ -8418,7 +8550,8 @@
     "longitude": -82.2044,
     "tier": 3,
     "city": "Lake Lure",
-    "acres": 720
+    "acres": 720,
+    "catalog_id": "lake-lure-nc"
   },
   {
     "name": "Bear Creek Lake",
@@ -8427,7 +8560,8 @@
     "longitude": -79.9444,
     "tier": 3,
     "city": "High Point",
-    "acres": 110
+    "acres": 110,
+    "catalog_id": "bear-creek-lake-nc"
   },
   {
     "name": "Belews Lake",
@@ -8436,7 +8570,8 @@
     "longitude": -79.9944,
     "tier": 3,
     "city": "Stokesdale",
-    "acres": 3863
+    "acres": 3863,
+    "catalog_id": "belews-lake-nc"
   },
   {
     "name": "Mayo Reservoir",
@@ -8445,7 +8580,8 @@
     "longitude": -78.9444,
     "tier": 3,
     "city": "Roxboro",
-    "acres": 2700
+    "acres": 2700,
+    "catalog_id": "mayo-reservoir-nc"
   },
   {
     "name": "Lake Michie",
@@ -8454,7 +8590,8 @@
     "longitude": -78.9644,
     "tier": 3,
     "city": "Durham",
-    "acres": 520
+    "acres": 520,
+    "catalog_id": "lake-michie-nc"
   },
   {
     "name": "Lake Ben Johnston",
@@ -8463,7 +8600,8 @@
     "longitude": -79.1744,
     "tier": 3,
     "city": "Sanford",
-    "acres": 180
+    "acres": 180,
+    "catalog_id": "lake-ben-johnston-nc"
   },
   {
     "name": "Lake Wheeler",
@@ -8472,7 +8610,8 @@
     "longitude": -78.6944,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 650
+    "acres": 650,
+    "catalog_id": "lake-wheeler-nc"
   },
   {
     "name": "Lake Benson",
@@ -8481,7 +8620,8 @@
     "longitude": -78.5644,
     "tier": 3,
     "city": "Garner",
-    "acres": 250
+    "acres": 250,
+    "catalog_id": "lake-benson-nc"
   },
   {
     "name": "Lake Crabtree",
@@ -8490,7 +8630,8 @@
     "longitude": -78.7844,
     "tier": 3,
     "city": "Morrisville",
-    "acres": 520
+    "acres": 520,
+    "catalog_id": "lake-crabtree-nc"
   },
   {
     "name": "Lake Johnson",
@@ -8499,7 +8640,8 @@
     "longitude": -78.6944,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 150
+    "acres": 150,
+    "catalog_id": "lake-johnson-nc"
   },
   {
     "name": "Lake Raleigh",
@@ -8508,7 +8650,8 @@
     "longitude": -78.6444,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "lake-raleigh-nc"
   },
   {
     "name": "University Lake",
@@ -8517,7 +8660,8 @@
     "longitude": -79.0944,
     "tier": 3,
     "city": "Chapel Hill",
-    "acres": 213
+    "acres": 213,
+    "catalog_id": "university-lake-nc"
   },
   {
     "name": "Cane Creek Reservoir",
@@ -8526,7 +8670,8 @@
     "longitude": -79.1344,
     "tier": 3,
     "city": "Hillsborough",
-    "acres": 540
+    "acres": 540,
+    "catalog_id": "cane-creek-reservoir-nc"
   },
   {
     "name": "Lake Orange",
@@ -8535,7 +8680,8 @@
     "longitude": -79.1544,
     "tier": 3,
     "city": "Hillsborough",
-    "acres": 95
+    "acres": 95,
+    "catalog_id": "lake-orange-nc"
   },
   {
     "name": "Lake Brandt",
@@ -8544,7 +8690,8 @@
     "longitude": -79.8444,
     "tier": 3,
     "city": "Greensboro",
-    "acres": 816
+    "acres": 816,
+    "catalog_id": "lake-brandt-nc"
   },
   {
     "name": "Lake Townsend",
@@ -8553,7 +8700,8 @@
     "longitude": -79.6844,
     "tier": 3,
     "city": "Greensboro",
-    "acres": 1558
+    "acres": 1558,
+    "catalog_id": "lake-townsend-nc"
   },
   {
     "name": "Lake Higgins",
@@ -8562,7 +8710,8 @@
     "longitude": -79.8944,
     "tier": 3,
     "city": "Greensboro",
-    "acres": 250
+    "acres": 250,
+    "catalog_id": "lake-higgins-nc"
   },
   {
     "name": "Randleman Lake",
@@ -8571,7 +8720,8 @@
     "longitude": -79.8444,
     "tier": 3,
     "city": "Randleman",
-    "acres": 3090
+    "acres": 3090,
+    "catalog_id": "randleman-lake-nc"
   },
   {
     "name": "Lake MacIntosh",
@@ -8580,7 +8730,8 @@
     "longitude": -79.4644,
     "tier": 3,
     "city": "Burlington",
-    "acres": 410
+    "acres": 410,
+    "catalog_id": "lake-macintosh-nc"
   },
   {
     "name": "Lake Cammack",
@@ -8589,7 +8740,8 @@
     "longitude": -79.4244,
     "tier": 3,
     "city": "Burlington",
-    "acres": 160
+    "acres": 160,
+    "catalog_id": "lake-cammack-nc"
   },
   {
     "name": "Alamance Lake",
@@ -8598,7 +8750,8 @@
     "longitude": -79.3844,
     "tier": 3,
     "city": "Graham",
-    "acres": 42
+    "acres": 42,
+    "catalog_id": "alamance-lake-nc"
   },
   {
     "name": "Lake Hunt",
@@ -8607,7 +8760,8 @@
     "longitude": -79.5444,
     "tier": 3,
     "city": "Gibsonville",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "lake-hunt-nc"
   },
   {
     "name": "Lake Guilford",
@@ -8616,7 +8770,8 @@
     "longitude": -79.9244,
     "tier": 3,
     "city": "Jamestown",
-    "acres": 230
+    "acres": 230,
+    "catalog_id": "lake-guilford-nc"
   },
   {
     "name": "Oak Hollow Lake",
@@ -8625,7 +8780,8 @@
     "longitude": -79.9644,
     "tier": 3,
     "city": "High Point",
-    "acres": 1200
+    "acres": 1200,
+    "catalog_id": "oak-hollow-lake-nc"
   },
   {
     "name": "Beaverdam Lake",
@@ -8634,7 +8790,8 @@
     "longitude": -78.8544,
     "tier": 3,
     "city": "Apex",
-    "acres": 125
+    "acres": 125,
+    "catalog_id": "beaverdam-lake-nc"
   },
   {
     "name": "Lake Myra",
@@ -8643,7 +8800,8 @@
     "longitude": -78.3644,
     "tier": 3,
     "city": "Wendell",
-    "acres": 52
+    "acres": 52,
+    "catalog_id": "lake-myra-nc"
   },
   {
     "name": "Lake Rogers",
@@ -8652,7 +8810,8 @@
     "longitude": -78.5244,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 68
+    "acres": 68,
+    "catalog_id": "lake-rogers-nc"
   },
   {
     "name": "Shelley Lake",
@@ -8661,7 +8820,8 @@
     "longitude": -78.6444,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 53
+    "acres": 53,
+    "catalog_id": "shelley-lake-nc"
   },
   {
     "name": "Lake Lynn",
@@ -8670,7 +8830,8 @@
     "longitude": -78.7044,
     "tier": 3,
     "city": "Raleigh",
-    "acres": 52
+    "acres": 52,
+    "catalog_id": "lake-lynn-nc"
   },
   {
     "name": "Lake Pine",
@@ -8679,7 +8840,8 @@
     "longitude": -78.8744,
     "tier": 3,
     "city": "Apex",
-    "acres": 34
+    "acres": 34,
+    "catalog_id": "lake-pine-nc"
   },
   {
     "name": "Beaver Dam Lake",
@@ -8688,7 +8850,8 @@
     "longitude": -78.8844,
     "tier": 3,
     "city": "Cary",
-    "acres": 72
+    "acres": 72,
+    "catalog_id": "beaver-dam-lake-nc"
   },
   {
     "name": "Symphony Lake",
@@ -8697,7 +8860,8 @@
     "longitude": -78.7844,
     "tier": 3,
     "city": "Cary",
-    "acres": 23
+    "acres": 23,
+    "catalog_id": "symphony-lake-nc"
   },
   {
     "name": "Bond Lake",
@@ -8706,7 +8870,8 @@
     "longitude": -78.7444,
     "tier": 3,
     "city": "Cary",
-    "acres": 42
+    "acres": 42,
+    "catalog_id": "bond-lake-nc"
   },
   {
     "name": "Jordan Lake Crosswinds",
@@ -8715,7 +8880,8 @@
     "longitude": -79.0544,
     "tier": 3,
     "city": "Pittsboro",
-    "acres": 13940
+    "acres": 13940,
+    "catalog_id": "jordan-lake-crosswinds-nc"
   },
   {
     "name": "Lake Wendell",
@@ -8724,7 +8890,8 @@
     "longitude": -78.3844,
     "tier": 3,
     "city": "Wendell",
-    "acres": 48
+    "acres": 48,
+    "catalog_id": "lake-wendell-nc"
   },
   {
     "name": "Lake Rolesville",
@@ -8733,7 +8900,8 @@
     "longitude": -78.4544,
     "tier": 3,
     "city": "Rolesville",
-    "acres": 35
+    "acres": 35,
+    "catalog_id": "lake-rolesville-nc"
   },
   {
     "name": "Anderson Creek",
@@ -8742,7 +8910,8 @@
     "longitude": -78.9444,
     "tier": 3,
     "city": "Spring Lake",
-    "acres": 240
+    "acres": 240,
+    "catalog_id": "anderson-creek-nc"
   },
   {
     "name": "Lake Rim",
@@ -8751,7 +8920,8 @@
     "longitude": -78.9644,
     "tier": 3,
     "city": "Fayetteville",
-    "acres": 380
+    "acres": 380,
+    "catalog_id": "lake-rim-nc"
   },
   {
     "name": "Little River Reservoir",
@@ -8760,7 +8930,8 @@
     "longitude": -79.2244,
     "tier": 3,
     "city": "Raeford",
-    "acres": 520
+    "acres": 520,
+    "catalog_id": "little-river-reservoir-nc"
   },
   {
     "name": "Jones Lake",
@@ -8769,7 +8940,8 @@
     "longitude": -78.5844,
     "tier": 3,
     "city": "Elizabethtown",
-    "acres": 224
+    "acres": 224,
+    "catalog_id": "jones-lake-nc"
   },
   {
     "name": "Singletary Lake",
@@ -8778,7 +8950,8 @@
     "longitude": -78.4344,
     "tier": 3,
     "city": "Kelly",
-    "acres": 572
+    "acres": 572,
+    "catalog_id": "singletary-lake-nc"
   },
   {
     "name": "White Lake",
@@ -8787,7 +8960,8 @@
     "longitude": -78.4844,
     "tier": 3,
     "city": "White Lake",
-    "acres": 1068
+    "acres": 1068,
+    "catalog_id": "white-lake-nc"
   },
   {
     "name": "Lake Columbus",
@@ -8796,7 +8970,8 @@
     "longitude": -82.2044,
     "tier": 3,
     "city": "Columbus",
-    "acres": 178
+    "acres": 178,
+    "catalog_id": "lake-columbus-nc"
   },
   {
     "name": "Lake Junaluska",
@@ -8805,7 +8980,8 @@
     "longitude": -82.9644,
     "tier": 3,
     "city": "Waynesville",
-    "acres": 200
+    "acres": 200,
+    "catalog_id": "lake-junaluska-nc"
   },
   {
     "name": "Lake Santeetlah",
@@ -8814,7 +8990,8 @@
     "longitude": -83.8344,
     "tier": 3,
     "city": "Robbinsville",
-    "acres": 2880
+    "acres": 2880,
+    "catalog_id": "lake-santeetlah-nc"
   },
   {
     "name": "Lake Chatuge",
@@ -8823,7 +9000,8 @@
     "longitude": -83.8044,
     "tier": 3,
     "city": "Hayesville",
-    "acres": 7050
+    "acres": 7050,
+    "catalog_id": "lake-chatuge-nc"
   },
   {
     "name": "Lake Nantahala",
@@ -8832,7 +9010,8 @@
     "longitude": -83.6644,
     "tier": 3,
     "city": "Topton",
-    "acres": 1605
+    "acres": 1605,
+    "catalog_id": "lake-nantahala-nc"
   },
   {
     "name": "Glenville Lake",
@@ -8841,7 +9020,8 @@
     "longitude": -83.1444,
     "tier": 3,
     "city": "Glenville",
-    "acres": 1462
+    "acres": 1462,
+    "catalog_id": "glenville-lake-nc"
   },
   {
     "name": "Bear Lake",
@@ -8850,7 +9030,8 @@
     "longitude": -83.1144,
     "tier": 3,
     "city": "Tuckasegee",
-    "acres": 43
+    "acres": 43,
+    "catalog_id": "bear-lake-nc"
   },
   {
     "name": "Cedar Cliff Lake",
@@ -8859,7 +9040,8 @@
     "longitude": -83.0944,
     "tier": 3,
     "city": "Tuckasegee",
-    "acres": 35
+    "acres": 35,
+    "catalog_id": "cedar-cliff-lake-nc"
   },
   {
     "name": "Lake Glenville East",
@@ -8868,7 +9050,8 @@
     "longitude": -83.0644,
     "tier": 3,
     "city": "Cashiers",
-    "acres": 1462
+    "acres": 1462,
+    "catalog_id": "lake-glenville-east-nc"
   },
   {
     "name": "Lake Thorpe",
@@ -8877,7 +9060,8 @@
     "longitude": -83.0944,
     "tier": 3,
     "city": "Cashiers",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "lake-thorpe-nc"
   },
   {
     "name": "Cheoah Lake",
@@ -8886,7 +9070,8 @@
     "longitude": -83.7944,
     "tier": 3,
     "city": "Robbinsville",
-    "acres": 644
+    "acres": 644,
+    "catalog_id": "cheoah-lake-nc"
   },
   {
     "name": "Calderwood Lake",
@@ -8895,7 +9080,8 @@
     "longitude": -84.0644,
     "tier": 3,
     "city": "Maryville",
-    "acres": 523
+    "acres": 523,
+    "catalog_id": "calderwood-lake-tn"
   },
   {
     "name": "Chilhowee Lake",
@@ -8904,7 +9090,8 @@
     "longitude": -84.0044,
     "tier": 3,
     "city": "Maryville",
-    "acres": 1730
+    "acres": 1730,
+    "catalog_id": "chilhowee-lake-tn"
   },
   {
     "name": "Douglas Lake",
@@ -8913,7 +9100,8 @@
     "longitude": -83.4644,
     "tier": 3,
     "city": "Dandridge",
-    "acres": 30400
+    "acres": 30400,
+    "catalog_id": "douglas-lake-tn"
   },
   {
     "name": "Cherokee Lake",
@@ -8922,7 +9110,8 @@
     "longitude": -83.4944,
     "tier": 3,
     "city": "Jefferson City",
-    "acres": 30300
+    "acres": 30300,
+    "catalog_id": "cherokee-lake-tn"
   },
   {
     "name": "Fort Loudoun Lake",
@@ -8931,7 +9120,8 @@
     "longitude": -84.2644,
     "tier": 3,
     "city": "Lenoir City",
-    "acres": 14600
+    "acres": 14600,
+    "catalog_id": "fort-loudoun-lake-tn"
   },
   {
     "name": "Tellico Lake",
@@ -8940,7 +9130,8 @@
     "longitude": -84.2044,
     "tier": 3,
     "city": "Vonore",
-    "acres": 16500
+    "acres": 16500,
+    "catalog_id": "tellico-lake-tn"
   },
   {
     "name": "Melton Hill Lake",
@@ -8949,7 +9140,8 @@
     "longitude": -84.1844,
     "tier": 3,
     "city": "Oak Ridge",
-    "acres": 5470
+    "acres": 5470,
+    "catalog_id": "melton-hill-lake-tn"
   },
   {
     "name": "Norris Lake",
@@ -8958,7 +9150,8 @@
     "longitude": -83.8144,
     "tier": 3,
     "city": "Lafollette",
-    "acres": 33840
+    "acres": 33840,
+    "catalog_id": "norris-lake-tn"
   },
   {
     "name": "Center Hill Lake",
@@ -8967,7 +9160,8 @@
     "longitude": -85.6044,
     "tier": 3,
     "city": "Smithville",
-    "acres": 18220
+    "acres": 18220,
+    "catalog_id": "center-hill-lake-tn"
   },
   {
     "name": "Cordell Hull Lake",
@@ -8976,7 +9170,8 @@
     "longitude": -85.9544,
     "tier": 3,
     "city": "Carthage",
-    "acres": 11960
+    "acres": 11960,
+    "catalog_id": "cordell-hull-lake-tn"
   },
   {
     "name": "Old Hickory Lake",
@@ -8985,7 +9180,8 @@
     "longitude": -86.6044,
     "tier": 3,
     "city": "Hendersonville",
-    "acres": 22500
+    "acres": 22500,
+    "catalog_id": "old-hickory-lake-tn"
   },
   {
     "name": "Percy Priest Lake",
@@ -8994,7 +9190,8 @@
     "longitude": -86.6244,
     "tier": 3,
     "city": "Nashville",
-    "acres": 14200
+    "acres": 14200,
+    "catalog_id": "percy-priest-lake-tn"
   },
   {
     "name": "Cheatham Lake",
@@ -9003,7 +9200,8 @@
     "longitude": -87.0444,
     "tier": 3,
     "city": "Ashland City",
-    "acres": 7450
+    "acres": 7450,
+    "catalog_id": "cheatham-lake-tn"
   },
   {
     "name": "Reelfoot Lake",
@@ -9012,7 +9210,8 @@
     "longitude": -89.3844,
     "tier": 3,
     "city": "Tiptonville",
-    "acres": 15000
+    "acres": 15000,
+    "catalog_id": "reelfoot-lake-tn"
   },
   {
     "name": "Pickwick Lake North",
@@ -9021,7 +9220,8 @@
     "longitude": -88.2844,
     "tier": 3,
     "city": "Savannah",
-    "acres": 43100
+    "acres": 43100,
+    "catalog_id": "pickwick-lake-north-tn"
   },
   {
     "name": "South Holston Lake",
@@ -9030,7 +9230,8 @@
     "longitude": -81.8944,
     "tier": 3,
     "city": "Bristol",
-    "acres": 7580
+    "acres": 7580,
+    "catalog_id": "south-holston-lake-tn"
   },
   {
     "name": "Watauga Lake",
@@ -9039,7 +9240,8 @@
     "longitude": -82.1444,
     "tier": 3,
     "city": "Elizabethton",
-    "acres": 6430
+    "acres": 6430,
+    "catalog_id": "watauga-lake-tn"
   },
   {
     "name": "Boone Lake",
@@ -9048,7 +9250,8 @@
     "longitude": -82.3944,
     "tier": 3,
     "city": "Kingsport",
-    "acres": 4390
+    "acres": 4390,
+    "catalog_id": "boone-lake-tn"
   },
   {
     "name": "Fort Patrick Henry Lake",
@@ -9057,7 +9260,8 @@
     "longitude": -82.4644,
     "tier": 3,
     "city": "Kingsport",
-    "acres": 872
+    "acres": 872,
+    "catalog_id": "fort-patrick-henry-lake-tn"
   },
   {
     "name": "Woods Reservoir",
@@ -9066,7 +9270,8 @@
     "longitude": -86.0844,
     "tier": 3,
     "city": "Tullahoma",
-    "acres": 3880
+    "acres": 3880,
+    "catalog_id": "woods-reservoir-tn"
   },
   {
     "name": "Tims Ford Lake",
@@ -9075,7 +9280,8 @@
     "longitude": -86.2244,
     "tier": 3,
     "city": "Winchester",
-    "acres": 10700
+    "acres": 10700,
+    "catalog_id": "tims-ford-lake-tn"
   },
   {
     "name": "Normandy Lake",
@@ -9084,7 +9290,8 @@
     "longitude": -86.2744,
     "tier": 3,
     "city": "Normandy",
-    "acres": 3100
+    "acres": 3100,
+    "catalog_id": "normandy-lake-tn"
   },
   {
     "name": "Woods Reservoir East",
@@ -9093,7 +9300,8 @@
     "longitude": -86.0244,
     "tier": 3,
     "city": "Manchester",
-    "acres": 3880
+    "acres": 3880,
+    "catalog_id": "woods-reservoir-east-tn"
   },
   {
     "name": "Great Falls Lake",
@@ -9102,7 +9310,8 @@
     "longitude": -85.6444,
     "tier": 3,
     "city": "Rock Island",
-    "acres": 2270
+    "acres": 2270,
+    "catalog_id": "great-falls-lake-tn"
   },
   {
     "name": "DeGray Lake",
@@ -9111,7 +9320,8 @@
     "longitude": -93.1844,
     "tier": 3,
     "city": "Arkadelphia",
-    "acres": 13800
+    "acres": 13800,
+    "catalog_id": "degray-lake-ar"
   },
   {
     "name": "Lake Ouachita East",
@@ -9120,7 +9330,8 @@
     "longitude": -93.1444,
     "tier": 3,
     "city": "Mountain Pine",
-    "acres": 40100
+    "acres": 40100,
+    "catalog_id": "lake-ouachita-east-ar"
   },
   {
     "name": "Lake Hamilton",
@@ -9129,7 +9340,8 @@
     "longitude": -93.1044,
     "tier": 3,
     "city": "Hot Springs",
-    "acres": 7200
+    "acres": 7200,
+    "catalog_id": "lake-hamilton-ar"
   },
   {
     "name": "Lake Catherine",
@@ -9138,7 +9350,8 @@
     "longitude": -93.0444,
     "tier": 3,
     "city": "Hot Springs",
-    "acres": 1940
+    "acres": 1940,
+    "catalog_id": "lake-catherine-ar"
   },
   {
     "name": "Lake Nimrod",
@@ -9147,7 +9360,8 @@
     "longitude": -93.0644,
     "tier": 3,
     "city": "Plainview",
-    "acres": 3550
+    "acres": 3550,
+    "catalog_id": "lake-nimrod-ar"
   },
   {
     "name": "Blue Mountain Lake",
@@ -9156,7 +9370,8 @@
     "longitude": -93.6044,
     "tier": 3,
     "city": "Havana",
-    "acres": 2910
+    "acres": 2910,
+    "catalog_id": "blue-mountain-lake-ar"
   },
   {
     "name": "Lake Dardanelle East",
@@ -9165,7 +9380,8 @@
     "longitude": -93.0544,
     "tier": 3,
     "city": "Dover",
-    "acres": 34300
+    "acres": 34300,
+    "catalog_id": "lake-dardanelle-east-ar"
   },
   {
     "name": "Lake Conway",
@@ -9174,7 +9390,8 @@
     "longitude": -92.5044,
     "tier": 3,
     "city": "Conway",
-    "acres": 6700
+    "acres": 6700,
+    "catalog_id": "lake-conway-ar"
   },
   {
     "name": "Beaver Lake",
@@ -9183,7 +9400,8 @@
     "longitude": -93.9644,
     "tier": 3,
     "city": "Rogers",
-    "acres": 28220
+    "acres": 28220,
+    "catalog_id": "beaver-lake-ar"
   },
   {
     "name": "Table Rock Lake",
@@ -9192,7 +9410,8 @@
     "longitude": -93.4044,
     "tier": 3,
     "city": "Eureka Springs",
-    "acres": 43100
+    "acres": 43100,
+    "catalog_id": "table-rock-lake-ar"
   },
   {
     "name": "Norfork Lake",
@@ -9201,7 +9420,8 @@
     "longitude": -92.2644,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 22000
+    "acres": 22000,
+    "catalog_id": "norfork-lake-ar"
   },
   {
     "name": "Crown Lake",
@@ -9210,7 +9430,8 @@
     "longitude": -91.7644,
     "tier": 3,
     "city": "Horseshoe Bend",
-    "acres": 1770
+    "acres": 1770,
+    "catalog_id": "crown-lake-ar"
   },
   {
     "name": "Lake Charles",
@@ -9219,7 +9440,8 @@
     "longitude": -91.8844,
     "tier": 3,
     "city": "Melbourne",
-    "acres": 640
+    "acres": 640,
+    "catalog_id": "lake-charles-ar"
   },
   {
     "name": "Atkins Lake",
@@ -9228,7 +9450,8 @@
     "longitude": -92.9344,
     "tier": 3,
     "city": "Atkins",
-    "acres": 1450
+    "acres": 1450,
+    "catalog_id": "atkins-lake-ar"
   },
   {
     "name": "Lake Hinkle",
@@ -9237,7 +9460,8 @@
     "longitude": -92.7544,
     "tier": 3,
     "city": "Morrilton",
-    "acres": 250
+    "acres": 250,
+    "catalog_id": "lake-hinkle-ar"
   },
   {
     "name": "Lake Bennett",
@@ -9246,7 +9470,8 @@
     "longitude": -92.7244,
     "tier": 3,
     "city": "Morrilton",
-    "acres": 180
+    "acres": 180,
+    "catalog_id": "lake-bennett-ar"
   },
   {
     "name": "Millwood Lake",
@@ -9255,7 +9480,8 @@
     "longitude": -94.0544,
     "tier": 3,
     "city": "Ashdown",
-    "acres": 29500
+    "acres": 29500,
+    "catalog_id": "millwood-lake-ar"
   },
   {
     "name": "Lake Columbia",
@@ -9264,7 +9490,8 @@
     "longitude": -93.2344,
     "tier": 3,
     "city": "Magnolia",
-    "acres": 3600
+    "acres": 3600,
+    "catalog_id": "lake-columbia-ar"
   },
   {
     "name": "Lake Erling",
@@ -9273,7 +9500,8 @@
     "longitude": -92.3744,
     "tier": 3,
     "city": "Sheridan",
-    "acres": 2400
+    "acres": 2400,
+    "catalog_id": "lake-erling-ar"
   },
   {
     "name": "Lake Maumelle",
@@ -9282,7 +9510,8 @@
     "longitude": -92.4144,
     "tier": 3,
     "city": "Little Rock",
-    "acres": 8900
+    "acres": 8900,
+    "catalog_id": "lake-maumelle-ar"
   },
   {
     "name": "Greason Lake",
@@ -9291,7 +9520,8 @@
     "longitude": -92.2844,
     "tier": 3,
     "city": "Little Rock",
-    "acres": 650
+    "acres": 650,
+    "catalog_id": "greason-lake-ar"
   },
   {
     "name": "Lake Winona",
@@ -9300,7 +9530,8 @@
     "longitude": -92.3244,
     "tier": 3,
     "city": "Little Rock",
-    "acres": 320
+    "acres": 320,
+    "catalog_id": "lake-winona-ar"
   },
   {
     "name": "Gillham Lake",
@@ -9309,7 +9540,8 @@
     "longitude": -94.3144,
     "tier": 3,
     "city": "Gillham",
-    "acres": 1370
+    "acres": 1370,
+    "catalog_id": "gillham-lake-ar"
   },
   {
     "name": "Greeson Lake",
@@ -9318,7 +9550,8 @@
     "longitude": -93.6644,
     "tier": 3,
     "city": "Murfreesboro",
-    "acres": 7260
+    "acres": 7260,
+    "catalog_id": "greeson-lake-ar"
   },
   {
     "name": "Cossatot Lake",
@@ -9327,7 +9560,8 @@
     "longitude": -94.1144,
     "tier": 3,
     "city": "Umpire",
-    "acres": 420
+    "acres": 420,
+    "catalog_id": "cossatot-lake-ar"
   },
   {
     "name": "Lake Wedington",
@@ -9336,7 +9570,8 @@
     "longitude": -94.3644,
     "tier": 3,
     "city": "Fayetteville",
-    "acres": 98
+    "acres": 98,
+    "catalog_id": "lake-wedington-ar"
   },
   {
     "name": "Lake Sequoyah",
@@ -9345,7 +9580,8 @@
     "longitude": -94.1244,
     "tier": 3,
     "city": "Fayetteville",
-    "acres": 165
+    "acres": 165,
+    "catalog_id": "lake-sequoyah-ar"
   },
   {
     "name": "Lake Fayetteville",
@@ -9354,7 +9590,8 @@
     "longitude": -94.2044,
     "tier": 3,
     "city": "Fayetteville",
-    "acres": 194
+    "acres": 194,
+    "catalog_id": "lake-fayetteville-ar"
   },
   {
     "name": "Lake Wilson",
@@ -9363,7 +9600,8 @@
     "longitude": -94.1644,
     "tier": 3,
     "city": "Fayetteville",
-    "acres": 780
+    "acres": 780,
+    "catalog_id": "lake-wilson-ar"
   },
   {
     "name": "Beaver Lake West",
@@ -9372,7 +9610,8 @@
     "longitude": -94.0844,
     "tier": 3,
     "city": "Springdale",
-    "acres": 28220
+    "acres": 28220,
+    "catalog_id": "beaver-lake-west-ar"
   },
   {
     "name": "Lake Atalanta",
@@ -9381,7 +9620,8 @@
     "longitude": -94.1344,
     "tier": 3,
     "city": "Rogers",
-    "acres": 140
+    "acres": 140,
+    "catalog_id": "lake-atalanta-ar"
   },
   {
     "name": "Lake Bella Vista",
@@ -9390,7 +9630,8 @@
     "longitude": -94.2644,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 483
+    "acres": 483,
+    "catalog_id": "lake-bella-vista-ar"
   },
   {
     "name": "Lake Ann",
@@ -9399,7 +9640,8 @@
     "longitude": -94.2844,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 272
+    "acres": 272,
+    "catalog_id": "lake-ann-ar"
   },
   {
     "name": "Lake Avalon",
@@ -9408,7 +9650,8 @@
     "longitude": -94.2444,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 145
+    "acres": 145,
+    "catalog_id": "lake-avalon-ar"
   },
   {
     "name": "Lake Brittany",
@@ -9417,7 +9660,8 @@
     "longitude": -94.2244,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 98
+    "acres": 98,
+    "catalog_id": "lake-brittany-ar"
   },
   {
     "name": "Lake Norwood",
@@ -9426,7 +9670,8 @@
     "longitude": -94.2344,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 115
+    "acres": 115,
+    "catalog_id": "lake-norwood-ar"
   },
   {
     "name": "Lake Rayburn",
@@ -9435,7 +9680,8 @@
     "longitude": -94.2544,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 78
+    "acres": 78,
+    "catalog_id": "lake-rayburn-ar"
   },
   {
     "name": "Lake Windsor",
@@ -9444,7 +9690,8 @@
     "longitude": -94.2044,
     "tier": 3,
     "city": "Bella Vista",
-    "acres": 62
+    "acres": 62,
+    "catalog_id": "lake-windsor-ar"
   },
   {
     "name": "Lake Bentonville",
@@ -9453,7 +9700,8 @@
     "longitude": -94.2344,
     "tier": 3,
     "city": "Bentonville",
-    "acres": 185
+    "acres": 185,
+    "catalog_id": "lake-bentonville-ar"
   },
   {
     "name": "Swepco Lake",
@@ -9462,7 +9710,8 @@
     "longitude": -94.4844,
     "tier": 3,
     "city": "Gentry",
-    "acres": 520
+    "acres": 520,
+    "catalog_id": "swepco-lake-ar"
   },
   {
     "name": "Lake Elmdale",
@@ -9471,7 +9720,8 @@
     "longitude": -94.1844,
     "tier": 3,
     "city": "Springdale",
-    "acres": 92
+    "acres": 92,
+    "catalog_id": "lake-elmdale-ar"
   },
   {
     "name": "Lake Springdale",
@@ -9480,7 +9730,8 @@
     "longitude": -94.1544,
     "tier": 3,
     "city": "Springdale",
-    "acres": 265
+    "acres": 265,
+    "catalog_id": "lake-springdale-ar"
   },
   {
     "name": "Lake Rogers",
@@ -9489,7 +9740,8 @@
     "longitude": -94.2144,
     "tier": 3,
     "city": "Bentonville",
-    "acres": 142
+    "acres": 142,
+    "catalog_id": "lake-rogers-ar"
   },
   {
     "name": "Lake Leatherwood",
@@ -9498,7 +9750,8 @@
     "longitude": -93.7344,
     "tier": 3,
     "city": "Eureka Springs",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "lake-leatherwood-ar"
   },
   {
     "name": "Lake Lucerne",
@@ -9507,7 +9760,8 @@
     "longitude": -93.7144,
     "tier": 3,
     "city": "Eureka Springs",
-    "acres": 65
+    "acres": 65,
+    "catalog_id": "lake-lucerne-ar"
   },
   {
     "name": "Shepherd Springs Lake",
@@ -9516,7 +9770,8 @@
     "longitude": -93.5644,
     "tier": 3,
     "city": "Berryville",
-    "acres": 225
+    "acres": 225,
+    "catalog_id": "shepherd-springs-lake-ar"
   },
   {
     "name": "Bull Shoals Lake East",
@@ -9525,7 +9780,8 @@
     "longitude": -92.5844,
     "tier": 3,
     "city": "Bull Shoals",
-    "acres": 45440
+    "acres": 45440,
+    "catalog_id": "bull-shoals-lake-east-ar"
   },
   {
     "name": "Lake Norfolk",
@@ -9534,7 +9790,8 @@
     "longitude": -92.2844,
     "tier": 3,
     "city": "Norfolk",
-    "acres": 22000
+    "acres": 22000,
+    "catalog_id": "lake-norfolk-ar"
   },
   {
     "name": "Dry Run Lake",
@@ -9543,7 +9800,8 @@
     "longitude": -92.3644,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 48
+    "acres": 48,
+    "catalog_id": "dry-run-lake-ar"
   },
   {
     "name": "Lake Big Creek",
@@ -9552,7 +9810,8 @@
     "longitude": -92.4044,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 125
+    "acres": 125,
+    "catalog_id": "lake-big-creek-ar"
   },
   {
     "name": "Elizabeth Lake",
@@ -9561,7 +9820,8 @@
     "longitude": -92.3844,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 87
+    "acres": 87,
+    "catalog_id": "elizabeth-lake-ar"
   },
   {
     "name": "Cranfield Lake",
@@ -9570,7 +9830,8 @@
     "longitude": -92.3944,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 52
+    "acres": 52,
+    "catalog_id": "cranfield-lake-ar"
   },
   {
     "name": "Twin Lakes",
@@ -9579,7 +9840,8 @@
     "longitude": -92.3744,
     "tier": 3,
     "city": "Mountain Home",
-    "acres": 234
+    "acres": 234,
+    "catalog_id": "twin-lakes-ar"
   },
   {
     "name": "Lake Norfolk East",
@@ -9588,7 +9850,8 @@
     "longitude": -92.1344,
     "tier": 3,
     "city": "Calico Rock",
-    "acres": 22000
+    "acres": 22000,
+    "catalog_id": "lake-norfolk-east-ar"
   },
   {
     "name": "White River Lake",
@@ -9597,7 +9860,8 @@
     "longitude": -92.5944,
     "tier": 3,
     "city": "Flippin",
-    "acres": 640
+    "acres": 640,
+    "catalog_id": "white-river-lake-ar"
   },
   {
     "name": "Cotter Lake",
@@ -9606,7 +9870,8 @@
     "longitude": -92.5244,
     "tier": 3,
     "city": "Cotter",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "cotter-lake-ar"
   },
   {
     "name": "Salesville Lake",
@@ -9615,7 +9880,8 @@
     "longitude": -92.4944,
     "tier": 3,
     "city": "Salesville",
-    "acres": 125
+    "acres": 125,
+    "catalog_id": "salesville-lake-ar"
   },
   {
     "name": "Big Flat Lake",
@@ -9624,7 +9890,8 @@
     "longitude": -92.4144,
     "tier": 3,
     "city": "Big Flat",
-    "acres": 42
+    "acres": 42,
+    "catalog_id": "big-flat-lake-ar"
   },
   {
     "name": "Marshall Lake",
@@ -9633,7 +9900,8 @@
     "longitude": -92.6344,
     "tier": 3,
     "city": "Marshall",
-    "acres": 78
+    "acres": 78,
+    "catalog_id": "marshall-lake-ar"
   },
   {
     "name": "Clinton Lake",
@@ -9642,7 +9910,8 @@
     "longitude": -92.4644,
     "tier": 3,
     "city": "Clinton",
-    "acres": 165
+    "acres": 165,
+    "catalog_id": "clinton-lake-ar"
   },
   {
     "name": "Fairfield Bay Lake",
@@ -9651,7 +9920,8 @@
     "longitude": -92.2744,
     "tier": 3,
     "city": "Fairfield Bay",
-    "acres": 320
+    "acres": 320,
+    "catalog_id": "fairfield-bay-lake-ar"
   },
   {
     "name": "Greer's Ferry Lake East",
@@ -9660,7 +9930,8 @@
     "longitude": -92.0044,
     "tier": 3,
     "city": "Greer's Ferry",
-    "acres": 31500
+    "acres": 31500,
+    "catalog_id": "greer-s-ferry-lake-east-ar"
   },
   {
     "name": "Little Red River Lake",
@@ -9669,7 +9940,8 @@
     "longitude": -92.0344,
     "tier": 3,
     "city": "Heber Springs",
-    "acres": 1850
+    "acres": 1850,
+    "catalog_id": "little-red-river-lake-ar"
   },
   {
     "name": "Bald Knob Lake",
@@ -9678,7 +9950,8 @@
     "longitude": -91.5644,
     "tier": 3,
     "city": "Bald Knob",
-    "acres": 285
+    "acres": 285,
+    "catalog_id": "bald-knob-lake-ar"
   },
   {
     "name": "Brewer Lake",
@@ -9687,7 +9960,8 @@
     "longitude": -92.1544,
     "tier": 3,
     "city": "Faulkner",
-    "acres": 220
+    "acres": 220,
+    "catalog_id": "brewer-lake-ar"
   },
   {
     "name": "Harris Brake Lake",
@@ -9696,7 +9970,8 @@
     "longitude": -92.4544,
     "tier": 3,
     "city": "Conway",
-    "acres": 145
+    "acres": 145,
+    "catalog_id": "harris-brake-lake-ar"
   },
   {
     "name": "Lake Conway West",
@@ -9705,7 +9980,8 @@
     "longitude": -92.5244,
     "tier": 3,
     "city": "Mayflower",
-    "acres": 6700
+    "acres": 6700,
+    "catalog_id": "lake-conway-west-ar"
   },
   {
     "name": "Overcup Lake",
@@ -9714,7 +9990,8 @@
     "longitude": -92.7744,
     "tier": 3,
     "city": "Solgohachia",
-    "acres": 380
+    "acres": 380,
+    "catalog_id": "overcup-lake-ar"
   },
   {
     "name": "Palarm Creek Lake",
@@ -9723,7 +10000,8 @@
     "longitude": -92.3844,
     "tier": 3,
     "city": "Greenbrier",
-    "acres": 95
+    "acres": 95,
+    "catalog_id": "palarm-creek-lake-ar"
   },
   {
     "name": "Quitman Lake",
@@ -9732,7 +10010,8 @@
     "longitude": -92.1844,
     "tier": 3,
     "city": "Quitman",
-    "acres": 42
+    "acres": 42,
+    "catalog_id": "quitman-lake-ar"
   },
   {
     "name": "Woolly Hollow Lake",
@@ -9741,7 +10020,8 @@
     "longitude": -92.5244,
     "tier": 3,
     "city": "Greenbrier",
-    "acres": 64
+    "acres": 64,
+    "catalog_id": "woolly-hollow-lake-ar"
   },
   {
     "name": "Bee Branch Lake",
@@ -9750,7 +10030,8 @@
     "longitude": -92.4644,
     "tier": 3,
     "city": "Bee Branch",
-    "acres": 85
+    "acres": 85,
+    "catalog_id": "bee-branch-lake-ar"
   },
   {
     "name": "Guy Lake",
@@ -9759,7 +10040,8 @@
     "longitude": -92.3444,
     "tier": 3,
     "city": "Guy",
-    "acres": 78
+    "acres": 78,
+    "catalog_id": "guy-lake-ar"
   },
   {
     "name": "Blakely Mountain Dam",
@@ -9768,7 +10050,8 @@
     "longitude": -93.5844,
     "tier": 3,
     "city": "Mount Ida",
-    "acres": 175
+    "acres": 175,
+    "catalog_id": "blakely-mountain-dam-ar"
   },
   {
     "name": "Denby Point",
@@ -9777,7 +10060,8 @@
     "longitude": -93.6244,
     "tier": 3,
     "city": "Mount Ida",
-    "acres": 240
+    "acres": 240,
+    "catalog_id": "denby-point-ar"
   },
   {
     "name": "Joplin Lake",
@@ -9786,7 +10070,8 @@
     "longitude": -93.5544,
     "tier": 3,
     "city": "Mount Ida",
-    "acres": 95
+    "acres": 95,
+    "catalog_id": "joplin-lake-ar"
   },
   {
     "name": "Brady Mountain",
@@ -9795,7 +10080,8 @@
     "longitude": -93.3544,
     "tier": 3,
     "city": "Royal",
-    "acres": 185
+    "acres": 185,
+    "catalog_id": "brady-mountain-ar"
   },
   {
     "name": "Caddo Lake",
@@ -9804,7 +10090,8 @@
     "longitude": -94.1844,
     "tier": 3,
     "city": "Uncertain",
-    "acres": 26810
+    "acres": 26810,
+    "catalog_id": "caddo-lake-tx"
   },
   {
     "name": "Lake Athens",
@@ -9813,7 +10100,8 @@
     "longitude": -95.8544,
     "tier": 3,
     "city": "Athens",
-    "acres": 1799
+    "acres": 1799,
+    "catalog_id": "lake-athens-tx"
   },
   {
     "name": "Cedar Creek Reservoir",
@@ -9822,7 +10110,8 @@
     "longitude": -96.1444,
     "tier": 3,
     "city": "Gun Barrel City",
-    "acres": 32623
+    "acres": 32623,
+    "catalog_id": "cedar-creek-reservoir-tx"
   },
   {
     "name": "Richland-Chambers Reservoir",
@@ -9831,7 +10120,8 @@
     "longitude": -96.3044,
     "tier": 3,
     "city": "Corsicana",
-    "acres": 44751
+    "acres": 44751,
+    "catalog_id": "richland-chambers-reservoir-tx"
   },
   {
     "name": "Lake Tawakoni",
@@ -9840,7 +10130,8 @@
     "longitude": -95.9344,
     "tier": 3,
     "city": "Wills Point",
-    "acres": 36700
+    "acres": 36700,
+    "catalog_id": "lake-tawakoni-tx"
   },
   {
     "name": "Lake O' the Pines",
@@ -9849,7 +10140,8 @@
     "longitude": -94.5444,
     "tier": 3,
     "city": "Jefferson",
-    "acres": 18700
+    "acres": 18700,
+    "catalog_id": "lake-o-the-pines-tx"
   },
   {
     "name": "Lake Bob Sandlin",
@@ -9858,7 +10150,8 @@
     "longitude": -94.9544,
     "tier": 3,
     "city": "Mount Pleasant",
-    "acres": 9460
+    "acres": 9460,
+    "catalog_id": "lake-bob-sandlin-tx"
   },
   {
     "name": "Lake Cypress Springs",
@@ -9867,7 +10160,8 @@
     "longitude": -95.2644,
     "tier": 3,
     "city": "Mount Vernon",
-    "acres": 3461
+    "acres": 3461,
+    "catalog_id": "lake-cypress-springs-tx"
   },
   {
     "name": "Lake Monticello",
@@ -9876,7 +10170,8 @@
     "longitude": -94.9044,
     "tier": 3,
     "city": "Mount Pleasant",
-    "acres": 1996
+    "acres": 1996,
+    "catalog_id": "lake-monticello-tx"
   },
   {
     "name": "Lake Wright Patman",
@@ -9885,7 +10180,8 @@
     "longitude": -94.1644,
     "tier": 3,
     "city": "Texarkana",
-    "acres": 20300
+    "acres": 20300,
+    "catalog_id": "lake-wright-patman-tx"
   },
   {
     "name": "Jim Chapman Lake",
@@ -9894,7 +10190,8 @@
     "longitude": -95.5844,
     "tier": 3,
     "city": "Cooper",
-    "acres": 39930
+    "acres": 39930,
+    "catalog_id": "jim-chapman-lake-tx"
   },
   {
     "name": "Lewisville Lake",
@@ -9903,7 +10200,8 @@
     "longitude": -96.9644,
     "tier": 3,
     "city": "Lewisville",
-    "acres": 29592
+    "acres": 29592,
+    "catalog_id": "lewisville-lake-tx"
   },
   {
     "name": "Lake Ray Hubbard",
@@ -9912,7 +10210,8 @@
     "longitude": -96.4944,
     "tier": 3,
     "city": "Rowlett",
-    "acres": 22745
+    "acres": 22745,
+    "catalog_id": "lake-ray-hubbard-tx"
   },
   {
     "name": "Grapevine Lake",
@@ -9921,7 +10220,8 @@
     "longitude": -97.0644,
     "tier": 3,
     "city": "Grapevine",
-    "acres": 7380
+    "acres": 7380,
+    "catalog_id": "grapevine-lake-tx"
   },
   {
     "name": "Joe Pool Lake",
@@ -9930,7 +10230,8 @@
     "longitude": -96.9844,
     "tier": 3,
     "city": "Grand Prairie",
-    "acres": 7470
+    "acres": 7470,
+    "catalog_id": "joe-pool-lake-tx"
   },
   {
     "name": "Benbrook Lake",
@@ -9939,7 +10240,8 @@
     "longitude": -97.4344,
     "tier": 3,
     "city": "Fort Worth",
-    "acres": 3770
+    "acres": 3770,
+    "catalog_id": "benbrook-lake-tx"
   },
   {
     "name": "Eagle Mountain Lake",
@@ -9948,7 +10250,8 @@
     "longitude": -97.4844,
     "tier": 3,
     "city": "Fort Worth",
-    "acres": 9200
+    "acres": 9200,
+    "catalog_id": "eagle-mountain-lake-tx"
   },
   {
     "name": "Lake Worth",
@@ -10081,7 +10384,8 @@
         "lat": 32.78178434213561,
         "lng": -97.46119767412543
       }
-    ]
+    ],
+    "catalog_id": "lake-worth-tx"
   },
   {
     "name": "Lake Bridgeport",
@@ -10090,7 +10394,8 @@
     "longitude": -97.8144,
     "tier": 3,
     "city": "Bridgeport",
-    "acres": 11935
+    "acres": 11935,
+    "catalog_id": "lake-bridgeport-tx"
   },
   {
     "name": "Lake Ray Roberts",
@@ -10099,7 +10404,8 @@
     "longitude": -97.0444,
     "tier": 3,
     "city": "Denton",
-    "acres": 29350
+    "acres": 29350,
+    "catalog_id": "lake-ray-roberts-tx"
   },
   {
     "name": "Lake Lavon",
@@ -10108,7 +10414,8 @@
     "longitude": -96.4844,
     "tier": 3,
     "city": "Wylie",
-    "acres": 21400
+    "acres": 21400,
+    "catalog_id": "lake-lavon-tx"
   },
   {
     "name": "Lake Bardwell",
@@ -10117,7 +10424,8 @@
     "longitude": -96.6544,
     "tier": 3,
     "city": "Ennis",
-    "acres": 3570
+    "acres": 3570,
+    "catalog_id": "lake-bardwell-tx"
   },
   {
     "name": "Navarro Mills Lake",
@@ -10126,7 +10434,8 @@
     "longitude": -96.8244,
     "tier": 3,
     "city": "Corsicana",
-    "acres": 5070
+    "acres": 5070,
+    "catalog_id": "navarro-mills-lake-tx"
   },
   {
     "name": "Aquilla Lake",
@@ -10135,7 +10444,8 @@
     "longitude": -97.2044,
     "tier": 3,
     "city": "Hillsboro",
-    "acres": 3280
+    "acres": 3280,
+    "catalog_id": "aquilla-lake-tx"
   },
   {
     "name": "Waco Lake",
@@ -10144,7 +10454,8 @@
     "longitude": -97.2044,
     "tier": 3,
     "city": "Waco",
-    "acres": 7270
+    "acres": 7270,
+    "catalog_id": "waco-lake-tx"
   },
   {
     "name": "Granger Lake",
@@ -10153,7 +10464,8 @@
     "longitude": -97.4444,
     "tier": 3,
     "city": "Granger",
-    "acres": 4400
+    "acres": 4400,
+    "catalog_id": "granger-lake-tx"
   },
   {
     "name": "Somerville Lake",
@@ -10162,7 +10474,8 @@
     "longitude": -96.5544,
     "tier": 3,
     "city": "Somerville",
-    "acres": 11460
+    "acres": 11460,
+    "catalog_id": "somerville-lake-tx"
   },
   {
     "name": "Lake Bastrop",
@@ -10171,7 +10484,8 @@
     "longitude": -97.3144,
     "tier": 3,
     "city": "Bastrop",
-    "acres": 906
+    "acres": 906,
+    "catalog_id": "lake-bastrop-tx"
   },
   {
     "name": "Lake Walter E. Long",
@@ -10180,7 +10494,8 @@
     "longitude": -97.6044,
     "tier": 3,
     "city": "Austin",
-    "acres": 1269
+    "acres": 1269,
+    "catalog_id": "lake-walter-e-long-tx"
   },
   {
     "name": "Lady Bird Lake",
@@ -10189,7 +10504,8 @@
     "longitude": -97.7344,
     "tier": 3,
     "city": "Austin",
-    "acres": 416
+    "acres": 416,
+    "catalog_id": "lady-bird-lake-tx"
   },
   {
     "name": "Lake Austin",
@@ -10198,7 +10514,8 @@
     "longitude": -97.7844,
     "tier": 3,
     "city": "Austin",
-    "acres": 1599
+    "acres": 1599,
+    "catalog_id": "lake-austin-tx"
   },
   {
     "name": "Inks Lake",
@@ -10207,7 +10524,8 @@
     "longitude": -98.3644,
     "tier": 3,
     "city": "Burnet",
-    "acres": 803
+    "acres": 803,
+    "catalog_id": "inks-lake-tx"
   },
   {
     "name": "Lake LBJ",
@@ -10216,7 +10534,8 @@
     "longitude": -98.3344,
     "tier": 3,
     "city": "Horseshoe Bay",
-    "acres": 6534
+    "acres": 6534,
+    "catalog_id": "lake-lbj-tx"
   },
   {
     "name": "Lake Marble Falls",
@@ -10225,7 +10544,8 @@
     "longitude": -98.2744,
     "tier": 3,
     "city": "Marble Falls",
-    "acres": 611
+    "acres": 611,
+    "catalog_id": "lake-marble-falls-tx"
   },
   {
     "name": "Stillhouse Hollow Lake",
@@ -10234,7 +10554,8 @@
     "longitude": -97.5444,
     "tier": 3,
     "city": "Belton",
-    "acres": 6430
+    "acres": 6430,
+    "catalog_id": "stillhouse-hollow-lake-tx"
   },
   {
     "name": "Proctor Lake",
@@ -10243,7 +10564,8 @@
     "longitude": -98.4844,
     "tier": 3,
     "city": "Comanche",
-    "acres": 4610
+    "acres": 4610,
+    "catalog_id": "proctor-lake-tx"
   },
   {
     "name": "Lake Brownwood",
@@ -10252,7 +10574,8 @@
     "longitude": -99.0044,
     "tier": 3,
     "city": "Brownwood",
-    "acres": 7300
+    "acres": 7300,
+    "catalog_id": "lake-brownwood-tx"
   },
   {
     "name": "O.H. Ivie Reservoir",
@@ -10261,7 +10584,8 @@
     "longitude": -99.6444,
     "tier": 3,
     "city": "Coleman",
-    "acres": 19100
+    "acres": 19100,
+    "catalog_id": "o-h-ivie-reservoir-tx"
   },
   {
     "name": "Lake Colorado City",
@@ -10270,7 +10594,8 @@
     "longitude": -100.9244,
     "tier": 3,
     "city": "Colorado City",
-    "acres": 1655
+    "acres": 1655,
+    "catalog_id": "lake-colorado-city-tx"
   },
   {
     "name": "E.V. Spence Reservoir",
@@ -10279,7 +10604,8 @@
     "longitude": -100.5244,
     "tier": 3,
     "city": "Robert Lee",
-    "acres": 14950
+    "acres": 14950,
+    "catalog_id": "e-v-spence-reservoir-tx"
   },
   {
     "name": "O.C. Fisher Lake",
@@ -10288,7 +10614,8 @@
     "longitude": -100.5244,
     "tier": 3,
     "city": "San Angelo",
-    "acres": 5440
+    "acres": 5440,
+    "catalog_id": "o-c-fisher-lake-tx"
   },
   {
     "name": "Twin Buttes Reservoir",
@@ -10297,7 +10624,8 @@
     "longitude": -100.5744,
     "tier": 3,
     "city": "San Angelo",
-    "acres": 9080
+    "acres": 9080,
+    "catalog_id": "twin-buttes-reservoir-tx"
   },
   {
     "name": "Lake Nasworthy",
@@ -10306,7 +10634,8 @@
     "longitude": -100.4844,
     "tier": 3,
     "city": "San Angelo",
-    "acres": 1558
+    "acres": 1558,
+    "catalog_id": "lake-nasworthy-tx"
   },
   {
     "name": "Medina Lake",
@@ -10315,7 +10644,8 @@
     "longitude": -98.9244,
     "tier": 3,
     "city": "Lakehills",
-    "acres": 5575
+    "acres": 5575,
+    "catalog_id": "medina-lake-tx"
   },
   {
     "name": "Calaveras Lake",
@@ -10324,7 +10654,8 @@
     "longitude": -98.3044,
     "tier": 3,
     "city": "San Antonio",
-    "acres": 3450
+    "acres": 3450,
+    "catalog_id": "calaveras-lake-tx"
   },
   {
     "name": "Braunig Lake",
@@ -10333,7 +10664,8 @@
     "longitude": -98.3444,
     "tier": 3,
     "city": "San Antonio",
-    "acres": 1350
+    "acres": 1350,
+    "catalog_id": "braunig-lake-tx"
   },
   {
     "name": "Coleto Creek Reservoir",
@@ -10342,7 +10674,8 @@
     "longitude": -97.2844,
     "tier": 3,
     "city": "Goliad",
-    "acres": 3100
+    "acres": 3100,
+    "catalog_id": "coleto-creek-reservoir-tx"
   },
   {
     "name": "Lake Corpus Christi",
@@ -10351,7 +10684,8 @@
     "longitude": -97.8644,
     "tier": 3,
     "city": "Mathis",
-    "acres": 18256
+    "acres": 18256,
+    "catalog_id": "lake-corpus-christi-tx"
   },
   {
     "name": "Lake Casa Blanca",
@@ -10360,7 +10694,8 @@
     "longitude": -99.4544,
     "tier": 3,
     "city": "Laredo",
-    "acres": 1656
+    "acres": 1656,
+    "catalog_id": "lake-casa-blanca-tx"
   },
   {
     "name": "Lake Gibbons",
@@ -10369,7 +10704,8 @@
     "longitude": -82.3244,
     "tier": 4,
     "city": "Lyons",
-    "acres": 240
+    "acres": 240,
+    "catalog_id": "lake-gibbons-tx"
   },
   {
     "name": "Lake Rabun",
@@ -10378,7 +10714,8 @@
     "longitude": -83.3944,
     "tier": 4,
     "city": "Lakemont",
-    "acres": 834
+    "acres": 834,
+    "catalog_id": "lake-rabun-ga"
   },
   {
     "name": "Lake Burton",
@@ -10387,7 +10724,8 @@
     "longitude": -83.5444,
     "tier": 4,
     "city": "Clayton",
-    "acres": 2775
+    "acres": 2775,
+    "catalog_id": "lake-burton-ga"
   },
   {
     "name": "Lake Seed",
@@ -10396,7 +10734,8 @@
     "longitude": -83.5844,
     "tier": 4,
     "city": "Clayton",
-    "acres": 240
+    "acres": 240,
+    "catalog_id": "lake-seed-ga"
   },
   {
     "name": "Lake Tugalo",
@@ -10405,7 +10744,8 @@
     "longitude": -83.3644,
     "tier": 4,
     "city": "Tallulah Falls",
-    "acres": 597
+    "acres": 597,
+    "catalog_id": "lake-tugalo-ga"
   },
   {
     "name": "Lake Yonah",
@@ -10414,7 +10754,8 @@
     "longitude": -83.4044,
     "tier": 4,
     "city": "Tallulah Falls",
-    "acres": 325
+    "acres": 325,
+    "catalog_id": "lake-yonah-ga"
   },
   {
     "name": "Lake Nottely",
@@ -10423,7 +10764,8 @@
     "longitude": -83.9844,
     "tier": 4,
     "city": "Blairsville",
-    "acres": 4180
+    "acres": 4180,
+    "catalog_id": "lake-nottely-ga"
   },
   {
     "name": "Lake Chatuge North",
@@ -10432,7 +10774,8 @@
     "longitude": -83.7644,
     "tier": 4,
     "city": "Hiawassee",
-    "acres": 7050
+    "acres": 7050,
+    "catalog_id": "lake-chatuge-north-ga"
   },
   {
     "name": "Lake Trahlyta",
@@ -10441,7 +10784,8 @@
     "longitude": -83.9644,
     "tier": 4,
     "city": "Dahlonega",
-    "acres": 57
+    "acres": 57,
+    "catalog_id": "lake-trahlyta-ga"
   },
   {
     "name": "Lake Winfield Scott",
@@ -10450,7 +10794,8 @@
     "longitude": -84.0044,
     "tier": 4,
     "city": "Suches",
-    "acres": 18
+    "acres": 18,
+    "catalog_id": "lake-winfield-scott-ga"
   },
   {
     "name": "Lake Zwerner",
@@ -10459,7 +10804,8 @@
     "longitude": -83.8544,
     "tier": 4,
     "city": "Gainesville",
-    "acres": 185
+    "acres": 185,
+    "catalog_id": "lake-zwerner-ga"
   },
   {
     "name": "Lake Warner Robins",
@@ -10468,7 +10814,8 @@
     "longitude": -83.6244,
     "tier": 4,
     "city": "Warner Robins",
-    "acres": 280
+    "acres": 280,
+    "catalog_id": "lake-warner-robins-ga"
   },
   {
     "name": "Lake Tobesofkee",
@@ -10477,7 +10824,8 @@
     "longitude": -83.7944,
     "tier": 4,
     "city": "Macon",
-    "acres": 1800
+    "acres": 1800,
+    "catalog_id": "lake-tobesofkee-ga"
   },
   {
     "name": "Lake Juliette",
@@ -10670,7 +11018,8 @@
         "lat": 33.02469064150159,
         "lng": -83.77325854222374
       }
-    ]
+    ],
+    "catalog_id": "lake-juliette-ga"
   },
   {
     "name": "Lake Horton",
@@ -10731,7 +11080,8 @@
         "lat": 33.31973654380724,
         "lng": -84.42965998798931
       }
-    ]
+    ],
+    "catalog_id": "lake-horton-ga"
   },
   {
     "name": "Lake McIntosh",
@@ -10928,7 +11278,8 @@
         "lat": 33.35851672102261,
         "lng": -84.58712384787287
       }
-    ]
+    ],
+    "catalog_id": "lake-mcintosh-ga"
   },
   {
     "name": "Lake Kedron",
@@ -11077,7 +11428,8 @@
         "lat": 33.42280054815416,
         "lng": -84.57335311457541
       }
-    ]
+    ],
+    "catalog_id": "lake-kedron-ga"
   },
   {
     "name": "Lake Peachtree",
@@ -11086,7 +11438,8 @@
     "longitude": -84.5444,
     "tier": 4,
     "city": "Peachtree City",
-    "acres": 245
+    "acres": 245,
+    "catalog_id": "lake-peachtree-ga"
   },
   {
     "name": "Lake Spivey",
@@ -11235,7 +11588,8 @@
         "lat": 33.51218690681178,
         "lng": -84.28393019125818
       }
-    ]
+    ],
+    "catalog_id": "lake-spivey-ga"
   },
   {
     "name": "Lake Dow",
@@ -11244,7 +11598,8 @@
     "longitude": -84.1644,
     "tier": 4,
     "city": "McDonough",
-    "acres": 845
+    "acres": 845,
+    "catalog_id": "lake-dow-ga"
   },
   {
     "name": "High Falls Lake",
@@ -11469,7 +11824,8 @@
         "lat": 33.17852464548643,
         "lng": -84.020764727266
       }
-    ]
+    ],
+    "catalog_id": "high-falls-lake-ga"
   },
   {
     "name": "Lake Varner",
@@ -11558,7 +11914,8 @@
         "lat": 33.652202550444954,
         "lng": -83.80947205920947
       }
-    ]
+    ],
+    "catalog_id": "lake-varner-ga"
   },
   {
     "name": "Hard Labor Creek Lake",
@@ -11599,7 +11956,8 @@
         "lat": 33.649009713207036,
         "lng": -83.59585936621681
       }
-    ]
+    ],
+    "catalog_id": "hard-labor-creek-lake-ga"
   },
   {
     "name": "Hard Labor Creek Reservoir",
@@ -11664,7 +12022,8 @@
         "lat": 33.689190974901024,
         "lng": -83.66618397341719
       }
-    ]
+    ],
+    "catalog_id": "hard-labor-creek-reservoir-ga"
   },
   {
     "name": "Lake Oconee",
@@ -11725,7 +12084,8 @@
         "lat": 33.36684633029763,
         "lng": -83.22707931931443
       }
-    ]
+    ],
+    "catalog_id": "lake-oconee-ga"
   },
   {
     "name": "Lake Harding",
@@ -12082,7 +12442,8 @@
         "lat": 32.65531078404875,
         "lng": -85.10282012590123
       }
-    ]
+    ],
+    "catalog_id": "lake-harding-ga"
   },
   {
     "name": "Lake Oliver",
@@ -12311,7 +12672,8 @@
         "lat": 32.469068909084015,
         "lng": -85.00070436643766
       }
-    ]
+    ],
+    "catalog_id": "lake-oliver-ga"
   },
   {
     "name": "Goat Rock Lake",
@@ -12320,7 +12682,8 @@
     "longitude": -85.0644,
     "tier": 4,
     "city": "Columbus",
-    "acres": 3200
+    "acres": 3200,
+    "catalog_id": "goat-rock-lake-ga"
   },
   {
     "name": "Lake Worth",
@@ -12329,7 +12692,8 @@
     "longitude": -80.0408,
     "tier": 4,
     "city": "Lake Worth",
-    "acres": 2455
+    "acres": 2455,
+    "catalog_id": "lake-worth-fl"
   },
   {
     "name": "Lake Osborne",
@@ -12482,7 +12846,8 @@
         "lat": 26.57717123138849,
         "lng": -80.08196597234696
       }
-    ]
+    ],
+    "catalog_id": "lake-osborne-fl"
   },
   {
     "name": "Lake Ida",
@@ -12579,7 +12944,8 @@
         "lat": 26.478627923211647,
         "lng": -80.08575974679121
       }
-    ]
+    ],
+    "catalog_id": "lake-ida-fl"
   },
   {
     "name": "Lake Wyman",
@@ -12588,7 +12954,8 @@
     "longitude": -80.08,
     "tier": 4,
     "city": "Boca Raton",
-    "acres": 145
+    "acres": 145,
+    "catalog_id": "lake-wyman-fl"
   },
   {
     "name": "Lake Boca Raton",
@@ -12597,7 +12964,8 @@
     "longitude": -80.083,
     "tier": 4,
     "city": "Boca Raton",
-    "acres": 268
+    "acres": 268,
+    "catalog_id": "lake-boca-raton-fl"
   },
   {
     "name": "Silver Lake",
@@ -12606,7 +12974,8 @@
     "longitude": -80.11,
     "tier": 4,
     "city": "Boca Raton",
-    "acres": 78
+    "acres": 78,
+    "catalog_id": "silver-lake-fl"
   },
   {
     "name": "Lake Lotus",
@@ -12615,7 +12984,8 @@
     "longitude": -81.355,
     "tier": 4,
     "city": "Altamonte Springs",
-    "acres": 112
+    "acres": 112,
+    "catalog_id": "lake-lotus-fl"
   },
   {
     "name": "Lake Orienta",
@@ -12792,7 +13162,8 @@
         "lat": 28.64979158159018,
         "lng": -81.37783744632193
       }
-    ]
+    ],
+    "catalog_id": "lake-orienta-fl"
   },
   {
     "name": "Lake Adelaide",
@@ -12905,7 +13276,8 @@
         "lat": 28.664336166524933,
         "lng": -81.36529714728815
       }
-    ]
+    ],
+    "catalog_id": "lake-adelaide-fl"
   },
   {
     "name": "Lake Destiny",
@@ -12914,7 +13286,8 @@
     "longitude": -81.415,
     "tier": 4,
     "city": "Altamonte Springs",
-    "acres": 48
+    "acres": 48,
+    "catalog_id": "lake-destiny-fl"
   },
   {
     "name": "Cranes Roost Lake",
@@ -12923,7 +13296,8 @@
     "longitude": -81.3533,
     "tier": 4,
     "city": "Altamonte Springs",
-    "acres": 52
+    "acres": 52,
+    "catalog_id": "cranes-roost-lake-fl"
   },
   {
     "name": "Lake Gem Mary",
@@ -12932,7 +13306,8 @@
     "longitude": -81.375,
     "tier": 4,
     "city": "Orlando",
-    "acres": 145
+    "acres": 145,
+    "catalog_id": "lake-gem-mary-fl"
   },
   {
     "name": "Lake Sue",
@@ -12941,7 +13316,8 @@
     "longitude": -81.3678,
     "tier": 4,
     "city": "Orlando",
-    "acres": 78
+    "acres": 78,
+    "catalog_id": "lake-sue-fl"
   },
   {
     "name": "Lake Baldwin",
@@ -12950,7 +13326,8 @@
     "longitude": -81.3217,
     "tier": 4,
     "city": "Orlando",
-    "acres": 168
+    "acres": 168,
+    "catalog_id": "lake-baldwin-fl"
   },
   {
     "name": "Lake Conway",
@@ -12959,7 +13336,8 @@
     "longitude": -81.3492,
     "tier": 4,
     "city": "Orlando",
-    "acres": 1645
+    "acres": 1645,
+    "catalog_id": "lake-conway-fl"
   },
   {
     "name": "Lake Jesup",
@@ -13072,7 +13450,8 @@
         "lat": 28.69459605151667,
         "lng": -81.2383795886647
       }
-    ]
+    ],
+    "catalog_id": "lake-jesup-fl"
   },
   {
     "name": "Lake Monroe",
@@ -13137,7 +13516,8 @@
         "lat": 28.81552130878292,
         "lng": -81.28848569567523
       }
-    ]
+    ],
+    "catalog_id": "lake-monroe-fl"
   },
   {
     "name": "Lake Harney",
@@ -13210,7 +13590,8 @@
         "lat": 28.731958540106476,
         "lng": -81.07994210902372
       }
-    ]
+    ],
+    "catalog_id": "lake-harney-fl"
   },
   {
     "name": "Lake Poinsett",
@@ -13219,7 +13600,8 @@
     "longitude": -80.8167,
     "tier": 4,
     "city": "Cocoa",
-    "acres": 4334
+    "acres": 4334,
+    "catalog_id": "lake-poinsett-fl"
   },
   {
     "name": "Lake Washington",
@@ -13228,7 +13610,8 @@
     "longitude": -80.7455,
     "tier": 4,
     "city": "Melbourne",
-    "acres": 4229
+    "acres": 4229,
+    "catalog_id": "lake-washington-fl"
   },
   {
     "name": "Lake Winder",
@@ -13237,7 +13620,8 @@
     "longitude": -80.7833,
     "tier": 4,
     "city": "Melbourne",
-    "acres": 1496
+    "acres": 1496,
+    "catalog_id": "lake-winder-fl"
   },
   {
     "name": "Lake Hell 'n Blazes",
@@ -13246,7 +13630,8 @@
     "longitude": -80.7959,
     "tier": 4,
     "city": "Christmas",
-    "acres": 780
+    "acres": 780,
+    "catalog_id": "lake-hell-n-blazes-fl"
   },
   {
     "name": "Puzzle Lake",
@@ -13395,7 +13780,8 @@
         "lat": 28.712339957846027,
         "lng": -81.03894895732108
       }
-    ]
+    ],
+    "catalog_id": "puzzle-lake-fl"
   },
   {
     "name": "Lake Eustis",
@@ -13456,7 +13842,8 @@
         "lat": 28.811433083538702,
         "lng": -81.74904146094477
       }
-    ]
+    ],
+    "catalog_id": "lake-eustis-fl"
   },
   {
     "name": "Lake Dora",
@@ -13781,7 +14168,8 @@
         "lat": 28.786960054326087,
         "lng": -81.7322751648819
       }
-    ]
+    ],
+    "catalog_id": "lake-dora-fl"
   },
   {
     "name": "Lake Beauclair",
@@ -13906,7 +14294,8 @@
         "lat": 28.765293006871943,
         "lng": -81.67343863810689
       }
-    ]
+    ],
+    "catalog_id": "lake-beauclair-fl"
   },
   {
     "name": "Lake Carlton",
@@ -13975,7 +14364,8 @@
         "lat": 28.753520827238418,
         "lng": -81.65952875342022
       }
-    ]
+    ],
+    "catalog_id": "lake-carlton-fl"
   },
   {
     "name": "Lake Gertrude",
@@ -13984,7 +14374,8 @@
     "longitude": -81.65,
     "tier": 4,
     "city": "Mount Dora",
-    "acres": 265
+    "acres": 265,
+    "catalog_id": "lake-gertrude-fl"
   },
   {
     "name": "Little Lake Harris",
@@ -13993,7 +14384,8 @@
     "longitude": -81.785,
     "tier": 4,
     "city": "Howey-in-the-Hills",
-    "acres": 2058
+    "acres": 2058,
+    "catalog_id": "little-lake-harris-fl"
   },
   {
     "name": "Lake Yale",
@@ -14106,7 +14498,8 @@
         "lat": 28.888225297009853,
         "lng": -81.71898606462624
       }
-    ]
+    ],
+    "catalog_id": "lake-yale-fl"
   },
   {
     "name": "Lake Denham",
@@ -14115,7 +14508,8 @@
     "longitude": -81.65,
     "tier": 4,
     "city": "Umatilla",
-    "acres": 452
+    "acres": 452,
+    "catalog_id": "lake-denham-fl"
   },
   {
     "name": "Lake Joanna",
@@ -14124,7 +14518,8 @@
     "longitude": -81.6451,
     "tier": 4,
     "city": "Umatilla",
-    "acres": 325
+    "acres": 325,
+    "catalog_id": "lake-joanna-fl"
   },
   {
     "name": "Lake Jem",
@@ -14133,7 +14528,8 @@
     "longitude": -81.667,
     "tier": 4,
     "city": "Mount Plymouth",
-    "acres": 1548
+    "acres": 1548,
+    "catalog_id": "lake-jem-fl"
   },
   {
     "name": "Lake Mack",
@@ -14142,7 +14538,8 @@
     "longitude": -81.63,
     "tier": 4,
     "city": "Sorrento",
-    "acres": 987
+    "acres": 987,
+    "catalog_id": "lake-mack-fl"
   },
   {
     "name": "Lake Saunders",
@@ -14151,7 +14548,8 @@
     "longitude": -81.6931,
     "tier": 4,
     "city": "Sorrento",
-    "acres": 642
+    "acres": 642,
+    "catalog_id": "lake-saunders-fl"
   },
   {
     "name": "Lake Norris",
@@ -14216,7 +14614,8 @@
         "lat": 28.924791294719498,
         "lng": -81.5434572503189
       }
-    ]
+    ],
+    "catalog_id": "lake-norris-fl"
   },
   {
     "name": "Lake Minnehaha",
@@ -14329,7 +14728,8 @@
         "lat": 28.52086109015802,
         "lng": -81.75461929067322
       }
-    ]
+    ],
+    "catalog_id": "lake-minnehaha-fl"
   },
   {
     "name": "Lake Minneola",
@@ -14410,7 +14810,8 @@
         "lat": 28.55854198925381,
         "lng": -81.77288206833414
       }
-    ]
+    ],
+    "catalog_id": "lake-minneola-fl"
   },
   {
     "name": "Lake Louisa",
@@ -14487,7 +14888,8 @@
         "lat": 28.459724339759845,
         "lng": -81.74135830145022
       }
-    ]
+    ],
+    "catalog_id": "lake-louisa-fl"
   },
   {
     "name": "Lake Hiawatha",
@@ -14608,7 +15010,8 @@
         "lat": 28.56089382083752,
         "lng": -81.80005131531526
       }
-    ]
+    ],
+    "catalog_id": "lake-hiawatha-fl"
   },
   {
     "name": "Lake Susan",
@@ -14617,7 +15020,8 @@
     "longitude": -81.705,
     "tier": 4,
     "city": "Clermont",
-    "acres": 425
+    "acres": 425,
+    "catalog_id": "lake-susan-fl"
   },
   {
     "name": "East Crooked Lake",
@@ -14626,7 +15030,8 @@
     "longitude": -81.54,
     "tier": 4,
     "city": "Babson Park",
-    "acres": 3680
+    "acres": 3680,
+    "catalog_id": "east-crooked-lake-fl"
   },
   {
     "name": "Crooked Lake",
@@ -14755,7 +15160,8 @@
         "lat": 27.760967985983797,
         "lng": -81.57322847360085
       }
-    ]
+    ],
+    "catalog_id": "crooked-lake-fl"
   },
   {
     "name": "Lake Clinch",
@@ -14836,7 +15242,8 @@
         "lat": 27.73074721555399,
         "lng": -81.55560918752045
       }
-    ]
+    ],
+    "catalog_id": "lake-clinch-fl"
   },
   {
     "name": "Lake Reedy",
@@ -14937,7 +15344,8 @@
         "lat": 27.71986477991868,
         "lng": -81.48554966413089
       }
-    ]
+    ],
+    "catalog_id": "lake-reedy-fl"
   },
   {
     "name": "Lake Arbuckle",
@@ -15042,7 +15450,8 @@
         "lat": 27.664481489154625,
         "lng": -81.38210492931218
       }
-    ]
+    ],
+    "catalog_id": "lake-arbuckle-fl"
   },
   {
     "name": "Lake Mead North",
@@ -15051,7 +15460,8 @@
     "longitude": -114.4444,
     "tier": 2,
     "city": "Overton",
-    "acres": 157000
+    "acres": 157000,
+    "catalog_id": "lake-mead-north-nv"
   },
   {
     "name": "Lake Mohave South",
@@ -15060,7 +15470,8 @@
     "longitude": -114.5644,
     "tier": 2,
     "city": "Laughlin",
-    "acres": 28260
+    "acres": 28260,
+    "catalog_id": "lake-mohave-south-nv"
   },
   {
     "name": "Quabog Pond",
@@ -15069,7 +15480,8 @@
     "longitude": -72.1244,
     "tier": 4,
     "city": "Brookfield",
-    "acres": 515
+    "acres": 515,
+    "catalog_id": "quabog-pond-ma"
   },
   {
     "name": "Lake Wallenpaupack",
@@ -15078,7 +15490,8 @@
     "longitude": -75.1944,
     "tier": 3,
     "city": "Hawley",
-    "acres": 5700
+    "acres": 5700,
+    "catalog_id": "lake-wallenpaupack-pa"
   },
   {
     "name": "Chautauqua Lake",
@@ -15087,7 +15500,8 @@
     "longitude": -79.3444,
     "tier": 3,
     "city": "Jamestown",
-    "acres": 13156
+    "acres": 13156,
+    "catalog_id": "chautauqua-lake-ny"
   },
   {
     "name": "Otsego Lake",
@@ -15096,7 +15510,8 @@
     "longitude": -74.9244,
     "tier": 3,
     "city": "Cooperstown",
-    "acres": 4046
+    "acres": 4046,
+    "catalog_id": "otsego-lake-ny"
   },
   {
     "name": "Lake George NY",
@@ -15105,7 +15520,8 @@
     "longitude": -73.6944,
     "tier": 2,
     "city": "Lake George",
-    "acres": 28160
+    "acres": 28160,
+    "catalog_id": "lake-george-ny-ny"
   },
   {
     "name": "Saratoga Lake",
@@ -15114,7 +15530,8 @@
     "longitude": -73.7044,
     "tier": 3,
     "city": "Saratoga Springs",
-    "acres": 4228
+    "acres": 4228,
+    "catalog_id": "saratoga-lake-ny"
   },
   {
     "name": "Canadice Lake",
@@ -15123,7 +15540,8 @@
     "longitude": -77.5544,
     "tier": 4,
     "city": "Canadice",
-    "acres": 642
+    "acres": 642,
+    "catalog_id": "canadice-lake-ny"
   },
   {
     "name": "Honeoye Lake",
@@ -15132,7 +15550,8 @@
     "longitude": -77.5144,
     "tier": 3,
     "city": "Honeoye",
-    "acres": 1772
+    "acres": 1772,
+    "catalog_id": "honeoye-lake-ny"
   },
   {
     "name": "Stone Mountain Lake",
@@ -15197,7 +15616,8 @@
         "lat": 33.801421658333936,
         "lng": -84.13489008390786
       }
-    ]
+    ],
+    "catalog_id": "stone-mountain-lake-ga"
   },
   {
     "name": "Lower Alexander Lake",
@@ -15254,7 +15674,8 @@
         "lat": 33.63369833089115,
         "lng": -84.14877950061023
       }
-    ]
+    ],
+    "catalog_id": "lower-alexander-lake-ga"
   },
   {
     "name": "Upper Alexander Lake",
@@ -15295,7 +15716,8 @@
         "lat": 33.63161696566782,
         "lng": -84.15412573464113
       }
-    ]
+    ],
+    "catalog_id": "upper-alexander-lake-ga"
   },
   {
     "name": "Fox Lake",
@@ -15348,7 +15770,8 @@
         "lat": 33.441547124020175,
         "lng": -83.73709434259099
       }
-    ]
+    ],
+    "catalog_id": "fox-lake-ga"
   },
   {
     "name": "Bennet Lake",
@@ -15393,7 +15816,8 @@
         "lat": 33.45460728122514,
         "lng": -83.72877871726867
       }
-    ]
+    ],
+    "catalog_id": "bennet-lake-ga"
   },
   {
     "name": "Shepherd Lake",
@@ -15426,7 +15850,8 @@
         "lat": 33.43503886653269,
         "lng": -83.74704698207607
       }
-    ]
+    ],
+    "catalog_id": "shepherd-lake-ga"
   },
   {
     "name": "Lower Raleigh Lake",
@@ -15463,7 +15888,8 @@
         "lat": 33.451009988943454,
         "lng": -83.72004873001853
       }
-    ]
+    ],
+    "catalog_id": "lower-raleigh-lake-ga"
   },
   {
     "name": "Upper Raleigh Lake",
@@ -15504,7 +15930,8 @@
         "lat": 33.4536242513653,
         "lng": -83.71801955827759
       }
-    ]
+    ],
+    "catalog_id": "upper-raleigh-lake-ga"
   },
   {
     "name": "Little Raleigh Lake",
@@ -15541,7 +15968,8 @@
         "lat": 33.456527195895944,
         "lng": -83.72071518112769
       }
-    ]
+    ],
+    "catalog_id": "little-raleigh-lake-ga"
   },
   {
     "name": "Dairy Lake",
@@ -15578,7 +16006,8 @@
         "lat": 33.45889442598569,
         "lng": -83.72343149417841
       }
-    ]
+    ],
+    "catalog_id": "dairy-lake-ga"
   },
   {
     "name": "Margery Lake",
@@ -15623,7 +16052,8 @@
         "lat": 33.452528546334136,
         "lng": -83.73092232617654
       }
-    ]
+    ],
+    "catalog_id": "margery-lake-ga"
   },
   {
     "name": "Falcon International Reservoir",
@@ -15780,7 +16210,8 @@
         "lat": 26.56416845376647,
         "lng": -99.2054831058918
       }
-    ]
+    ],
+    "catalog_id": "falcon-international-reservoir-mx-tam"
   },
   {
     "name": "Parkers Lake",
@@ -15861,7 +16292,8 @@
         "lat": 33.7294296293217,
         "lng": -83.94180807001302
       }
-    ]
+    ],
+    "catalog_id": "parkers-lake-ga"
   },
   {
     "name": "Tussahaw Reservoir",
@@ -16162,7 +16594,8 @@
         "lat": 33.34708408292495,
         "lng": -83.99629731691475
       }
-    ]
+    ],
+    "catalog_id": "tussahaw-reservoir-ga"
   },
   {
     "name": "Lake Ola",
@@ -16227,7 +16660,8 @@
         "lat": 28.74983911110371,
         "lng": -81.6319694494555
       }
-    ]
+    ],
+    "catalog_id": "lake-ola-fl"
   },
   {
     "name": "Lake Apopka",
@@ -16372,7 +16806,8 @@
         "lat": 28.5584992913942,
         "lng": -81.67093961131816
       }
-    ]
+    ],
+    "catalog_id": "lake-apopka-fl"
   },
   {
     "name": "Lake Nellie",
@@ -16477,7 +16912,8 @@
         "lat": 28.4622823527324,
         "lng": -81.77207416648828
       }
-    ]
+    ],
+    "catalog_id": "lake-nellie-fl"
   },
   {
     "name": "Lake Gary",
@@ -16550,7 +16986,8 @@
         "lat": 28.46414240594129,
         "lng": -81.78936454670375
       }
-    ]
+    ],
+    "catalog_id": "lake-gary-fl"
   },
   {
     "name": "Kirkland Lake",
@@ -16627,7 +17064,8 @@
         "lat": 28.441353410786263,
         "lng": -81.80734729508951
       }
-    ]
+    ],
+    "catalog_id": "kirkland-lake-fl"
   },
   {
     "name": "Pretty Lake",
@@ -16716,7 +17154,8 @@
         "lat": 28.453382028321897,
         "lng": -81.82287869990591
       }
-    ]
+    ],
+    "catalog_id": "pretty-lake-fl"
   },
   {
     "name": "Pine Island Lake",
@@ -16809,7 +17248,8 @@
         "lat": 28.48810735298511,
         "lng": -81.82129355370154
       }
-    ]
+    ],
+    "catalog_id": "pine-island-lake-fl"
   },
   {
     "name": "Lake Felter",
@@ -16874,7 +17314,8 @@
         "lat": 28.51570208605432,
         "lng": -81.72576801277158
       }
-    ]
+    ],
+    "catalog_id": "lake-felter-fl"
   },
   {
     "name": "Trout Lake",
@@ -16931,7 +17372,8 @@
         "lat": 28.44520327279119,
         "lng": -81.71326708941929
       }
-    ]
+    ],
+    "catalog_id": "trout-lake-fl"
   },
   {
     "name": "Lake Mary Jane",
@@ -17008,7 +17450,8 @@
         "lat": 28.359122039980974,
         "lng": -81.1830467439019
       }
-    ]
+    ],
+    "catalog_id": "lake-mary-jane-fl"
   },
   {
     "name": "Lake Hart",
@@ -17089,7 +17532,8 @@
         "lat": 28.365013959659564,
         "lng": -81.22368742847128
       }
-    ]
+    ],
+    "catalog_id": "lake-hart-fl"
   },
   {
     "name": "Lake Dorr",
@@ -17162,7 +17606,8 @@
         "lat": 28.984424590601847,
         "lng": -81.6161736064124
       }
-    ]
+    ],
+    "catalog_id": "lake-dorr-fl"
   },
   {
     "name": "Crescent Lake",
@@ -17299,7 +17744,8 @@
         "lat": 29.38153306915048,
         "lng": -81.48698247926733
       }
-    ]
+    ],
+    "catalog_id": "crescent-lake-fl"
   },
   {
     "name": "Tiger Lake",
@@ -17348,7 +17794,8 @@
         "lat": 27.874464323432278,
         "lng": -81.36005859175255
       }
-    ]
+    ],
+    "catalog_id": "tiger-lake-fl"
   },
   {
     "name": "Lake Weohyakapka",
@@ -17433,7 +17880,8 @@
         "lat": 27.795655347994185,
         "lng": -81.43967885189704
       }
-    ]
+    ],
+    "catalog_id": "lake-weohyakapka-fl"
   },
   {
     "name": "Lake Moody",
@@ -17494,7 +17942,8 @@
         "lat": 27.774536496805467,
         "lng": -81.53723952629309
       }
-    ]
+    ],
+    "catalog_id": "lake-moody-fl"
   },
   {
     "name": "Lake Leonore",
@@ -17563,7 +18012,8 @@
         "lat": 27.791058105136784,
         "lng": -81.519563328923
       }
-    ]
+    ],
+    "catalog_id": "lake-leonore-fl"
   },
   {
     "name": "Lake Rosalie",
@@ -17632,7 +18082,8 @@
         "lat": 27.91430493414481,
         "lng": -81.42474390075465
       }
-    ]
+    ],
+    "catalog_id": "lake-rosalie-fl"
   },
   {
     "name": "Lake Pierce",
@@ -17753,7 +18204,8 @@
         "lat": 27.955237480734766,
         "lng": -81.52973779382104
       }
-    ]
+    ],
+    "catalog_id": "lake-pierce-fl"
   },
   {
     "name": "Lake Hatchineha",
@@ -17906,7 +18358,8 @@
         "lat": 28.00244089126322,
         "lng": -81.42224211101917
       }
-    ]
+    ],
+    "catalog_id": "lake-hatchineha-fl"
   },
   {
     "name": "Lake Marion",
@@ -17987,7 +18440,8 @@
         "lat": 28.05298535673242,
         "lng": -81.536948174392
       }
-    ]
+    ],
+    "catalog_id": "lake-marion-fl"
   },
   {
     "name": "Cypress Lake",
@@ -18088,7 +18542,8 @@
         "lat": 28.058700075026366,
         "lng": -81.33953674706557
       }
-    ]
+    ],
+    "catalog_id": "cypress-lake-fl"
   },
   {
     "name": "Lake Gentry",
@@ -18189,7 +18644,8 @@
         "lat": 28.125021599044175,
         "lng": -81.25905709505389
       }
-    ]
+    ],
+    "catalog_id": "lake-gentry-fl"
   },
   {
     "name": "Alligator Lake",
@@ -18322,7 +18778,8 @@
         "lat": 28.18322713779716,
         "lng": -81.21999901971732
       }
-    ]
+    ],
+    "catalog_id": "alligator-lake-fl"
   },
   {
     "name": "Live Oak Lake",
@@ -18415,7 +18872,8 @@
         "lat": 28.229262802785513,
         "lng": -81.23901643894514
       }
-    ]
+    ],
+    "catalog_id": "live-oak-lake-fl"
   },
   {
     "name": "Gaines Lake",
@@ -18508,7 +18966,8 @@
         "lat": 33.71871051677685,
         "lng": -84.05204018106107
       }
-    ]
+    ],
+    "catalog_id": "gaines-lake-ga"
   },
   {
     "name": "Lake Carpri",
@@ -18625,7 +19084,8 @@
         "lat": 33.71117413861417,
         "lng": -84.05815764947887
       }
-    ]
+    ],
+    "catalog_id": "lake-carpri-ga"
   },
   {
     "name": "Lake Rockaway",
@@ -18726,7 +19186,8 @@
         "lat": 33.70612199951259,
         "lng": -84.04191891427826
       }
-    ]
+    ],
+    "catalog_id": "lake-rockaway-ga"
   },
   {
     "name": "Rockdale Lake",
@@ -18831,7 +19292,8 @@
         "lat": 33.70355558588662,
         "lng": -83.97876350959355
       }
-    ]
+    ],
+    "catalog_id": "rockdale-lake-ga"
   },
   {
     "name": "Hi-Roc Lake",
@@ -18920,7 +19382,8 @@
         "lat": 33.707447013922575,
         "lng": -83.97192755375636
       }
-    ]
+    ],
+    "catalog_id": "hi-roc-lake-ga"
   },
   {
     "name": "Jones Farm Pond",
@@ -19069,7 +19532,8 @@
         "lat": 33.30866715873198,
         "lng": -83.91058222669822
       }
-    ]
+    ],
+    "catalog_id": "jones-farm-pond-ga"
   },
   {
     "name": "Lake Jodeco",
@@ -19178,7 +19642,8 @@
         "lat": 33.50617537514583,
         "lng": -84.30092361277897
       }
-    ]
+    ],
+    "catalog_id": "lake-jodeco-ga"
   },
   {
     "name": "Cole Reservoir",
@@ -19395,7 +19860,8 @@
         "lat": 33.32237353812003,
         "lng": -84.21126081673616
       }
-    ]
+    ],
+    "catalog_id": "cole-reservoir-ga"
   },
   {
     "name": "Lake Summergrove",
@@ -19516,7 +19982,8 @@
         "lat": 33.360761546740676,
         "lng": -84.72662863443601
       }
-    ]
+    ],
+    "catalog_id": "lake-summergrove-ga"
   },
   {
     "name": "Lake Redwine",
@@ -19621,7 +20088,8 @@
         "lat": 33.45755986569968,
         "lng": -84.78271846350346
       }
-    ]
+    ],
+    "catalog_id": "lake-redwine-ga"
   },
   {
     "name": "B.T. Brown Reservoir",
@@ -19798,7 +20266,8 @@
         "lat": 33.4761489659934,
         "lng": -84.72981911956828
       }
-    ]
+    ],
+    "catalog_id": "b-t-brown-reservoir-ga"
   },
   {
     "name": "R.L. Harris Rerservoir",
@@ -20067,7 +20536,8 @@
         "lat": 33.25726607273877,
         "lng": -85.62029674908787
       }
-    ]
+    ],
+    "catalog_id": "r-l-harris-rerservoir-al"
   },
   {
     "name": "Reregulation Reservoir",
@@ -20180,7 +20650,8 @@
         "lat": 34.58200416980803,
         "lng": -84.66168078924697
       }
-    ]
+    ],
+    "catalog_id": "reregulation-reservoir-al"
   },
   {
     "name": "Carters Lake",
@@ -20357,7 +20828,8 @@
         "lat": 34.59133641122405,
         "lng": -84.63339826650969
       }
-    ]
+    ],
+    "catalog_id": "carters-lake-ga"
   },
   {
     "name": "Hickory Log Reservoir",
@@ -20546,7 +21018,8 @@
         "lat": 34.26853900837692,
         "lng": -84.48569223317337
       }
-    ]
+    ],
+    "catalog_id": "hickory-log-reservoir-ga"
   },
   {
     "name": "Lake Blue Ridge",
@@ -20959,7 +21432,8 @@
         "lat": 34.80635541305847,
         "lng": -84.2532956377746
       }
-    ]
+    ],
+    "catalog_id": "lake-blue-ridge-ga"
   },
   {
     "name": "Hollis G. Latham Reservoir",
@@ -21184,7 +21658,8 @@
         "lat": 34.354690115666585,
         "lng": -84.25686589944445
       }
-    ]
+    ],
+    "catalog_id": "hollis-g-latham-reservoir-ga"
   },
   {
     "name": "Lake Arrowhead",
@@ -21353,7 +21828,8 @@
         "lat": 34.29043476013493,
         "lng": -84.59631552513297
       }
-    ]
+    ],
+    "catalog_id": "lake-arrowhead-ga"
   },
   {
     "name": "Clarks Hill Lake",
@@ -21986,252 +22462,8 @@
         "lat": 33.56578818730682,
         "lng": -82.5369494876361
       }
-    ]
-  },
-  {
-    "name": "Lake Blackshear",
-    "state": "SC",
-    "latitude": 31.94025418970279,
-    "longitude": -83.93291689800185,
-    "tier": 3,
-    "city": "Summerton",
-    "acres": 15722,
-    "bbox": [
-      -83.97679661908029,
-      31.835888294323652,
-      -83.89079897673513,
-      32.05040379982982
     ],
-    "anchors": [
-      {
-        "lat": 31.843770171135674,
-        "lng": -83.89176083358144
-      },
-      {
-        "lat": 31.849653516463874,
-        "lng": -83.91176916241446
-      },
-      {
-        "lat": 31.854556017572108,
-        "lng": -83.92081138794492
-      },
-      {
-        "lat": 31.866157565170695,
-        "lng": -83.92138855127615
-      },
-      {
-        "lat": 31.877267537670946,
-        "lng": -83.91542453018171
-      },
-      {
-        "lat": 31.889029588021103,
-        "lng": -83.92312012331148
-      },
-      {
-        "lat": 31.90291339647257,
-        "lng": -83.91888759221223
-      },
-      {
-        "lat": 31.91271247112408,
-        "lng": -83.89079897673513
-      },
-      {
-        "lat": 31.916141900719836,
-        "lng": -83.89137614006712
-      },
-      {
-        "lat": 31.91532538145961,
-        "lng": -83.90099552892885
-      },
-      {
-        "lat": 31.91597859744789,
-        "lng": -83.91234640778652
-      },
-      {
-        "lat": 31.93296058494944,
-        "lng": -83.91369312222656
-      },
-      {
-        "lat": 31.9383483616936,
-        "lng": -83.91638667111039
-      },
-      {
-        "lat": 31.945694934298672,
-        "lng": -83.91446279333759
-      },
-      {
-        "lat": 31.94667443293777,
-        "lng": -83.89772505671743
-      },
-      {
-        "lat": 31.963161092628766,
-        "lng": -83.89984132226705
-      },
-      {
-        "lat": 31.96622398099153,
-        "lng": -83.91099999609128
-      },
-      {
-        "lat": 31.968019319193928,
-        "lng": -83.91984983384495
-      },
-      {
-        "lat": 31.97928018523706,
-        "lng": -83.91600207830012
-      },
-      {
-        "lat": 31.98499169057537,
-        "lng": -83.92138893606256
-      },
-      {
-        "lat": 31.993313533285573,
-        "lng": -83.93235503936586
-      },
-      {
-        "lat": 32.00130831804488,
-        "lng": -83.93851144823715
-      },
-      {
-        "lat": 32.00767101589905,
-        "lng": -83.93312459047468
-      },
-      {
-        "lat": 32.00930240575347,
-        "lng": -83.93562563157872
-      },
-      {
-        "lat": 32.005876453523,
-        "lng": -83.94120487711876
-      },
-      {
-        "lat": 32.01533825285105,
-        "lng": -83.94389830917194
-      },
-      {
-        "lat": 32.02643020315983,
-        "lng": -83.94332114583995
-      },
-      {
-        "lat": 32.0376838976146,
-        "lng": -83.95005471804323
-      },
-      {
-        "lat": 32.043391764665586,
-        "lng": -83.95948171912812
-      },
-      {
-        "lat": 32.05040379982982,
-        "lng": -83.9677543935498
-      },
-      {
-        "lat": 32.045837884457015,
-        "lng": -83.97679661908029
-      },
-      {
-        "lat": 32.03784698446859,
-        "lng": -83.97525751686265
-      },
-      {
-        "lat": 32.02985538699659,
-        "lng": -83.97371841464424
-      },
-      {
-        "lat": 32.02545155568056,
-        "lng": -83.97487274130748
-      },
-      {
-        "lat": 32.01713262997363,
-        "lng": -83.9677543935498
-      },
-      {
-        "lat": 32.008976087208765,
-        "lng": -83.96544574022256
-      },
-      {
-        "lat": 32.00293977823169,
-        "lng": -83.9577502291329
-      },
-      {
-        "lat": 31.996576752021696,
-        "lng": -83.9577502291329
-      },
-      {
-        "lat": 31.98480815180764,
-        "lng": -83.9556838833737
-      },
-      {
-        "lat": 31.978117482188665,
-        "lng": -83.9481807600616
-      },
-      {
-        "lat": 31.952547643469288,
-        "lng": -83.94566377918663
-      },
-      {
-        "lat": 31.946344372287967,
-        "lng": -83.94123886031056
-      },
-      {
-        "lat": 31.919497218900418,
-        "lng": -83.93709103631959
-      },
-      {
-        "lat": 31.911331997988256,
-        "lng": -83.93766819965158
-      },
-      {
-        "lat": 31.90806570670837,
-        "lng": -83.93824536298357
-      },
-      {
-        "lat": 31.903819354712667,
-        "lng": -83.93901491409238
-      },
-      {
-        "lat": 31.89271258476049,
-        "lng": -83.94305505741406
-      },
-      {
-        "lat": 31.876215986664192,
-        "lng": -83.94038054890268
-      },
-      {
-        "lat": 31.86510588738014,
-        "lng": -83.94865322332436
-      },
-      {
-        "lat": 31.847001914402426,
-        "lng": -83.94866237322265
-      },
-      {
-        "lat": 31.84471392559216,
-        "lng": -83.94616133211863
-      },
-      {
-        "lat": 31.83686896170957,
-        "lng": -83.93538761659293
-      },
-      {
-        "lat": 31.841118399948513,
-        "lng": -83.9301931466073
-      },
-      {
-        "lat": 31.84455049564876,
-        "lng": -83.92519106439921
-      },
-      {
-        "lat": 31.84291618028685,
-        "lng": -83.91576406331433
-      },
-      {
-        "lat": 31.835888294323652,
-        "lng": -83.902296918907
-      },
-      {
-        "lat": 31.83866682484907,
-        "lng": -83.89402424448535
-      }
-    ]
+    "catalog_id": "clarks-hill-lake-sc"
   },
   {
     "name": "Selman Lakes",
@@ -22400,6 +22632,7 @@
         "lat": 34.32926434095205,
         "lng": -85.33296515462334
       }
-    ]
+    ],
+    "catalog_id": "selman-lakes-ga"
   }
 ]

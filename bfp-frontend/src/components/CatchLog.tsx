@@ -165,6 +165,9 @@ export type CatchEntry = {
   weatherSource?: string; // 'backfill' | 'manual' | legacy undefined
   waterTemp?: number; // °F, measured by a nearby USGS gauge
   waterTempSource?: string;
+  // Stable water key (cat:/custom:/gnis:/nhd:). Group by this, not lakeName:
+  // catalog names repeat across states (e.g. Lake Marion SC / FL).
+  lakeKey?: string;
 };
 
 export type ActiveLake = {
@@ -221,6 +224,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     weatherSource: record.weather_source || undefined,
     waterTemp: record.water_temp ?? undefined,
     waterTempSource: record.water_temp_source || undefined,
+    lakeKey: record.lake_key || undefined,
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {

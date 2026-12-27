@@ -46,6 +46,9 @@ export type CatchRecord = {
   weather_source?: string | null;
   water_temp?: number | null; // °F, USGS-measured only
   water_temp_source?: string | null; // e.g. 'usgs:02335777'
+  // Stable water key from the server: cat:<id> | custom:<id> | gnis:<id> | nhd:<id>
+  // (null = unresolved water, or a legacy row not yet keyed).
+  lake_key?: string | null;
 };
 
 export type CreateCatchInput = {

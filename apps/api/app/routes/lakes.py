@@ -55,7 +55,8 @@ def get_known_lakes() -> List[Dict]:
         from app.services.lake_catalog import LakeCatalogStore
         saved = LakeCatalogStore().load()
         if saved:
-            _known_lakes_cache = saved
+            from app.services.lake_keys import ensure_catalog_ids
+            _known_lakes_cache = ensure_catalog_ids(saved)
             print(f"[Lakes] Loaded {len(saved)} known lakes from Postgres")
             return _known_lakes_cache
     except Exception as e:
@@ -73,7 +74,8 @@ def get_known_lakes() -> List[Dict]:
     for path in fallback_paths:
         if os.path.exists(path):
             with open(path, "r") as f:
-                _known_lakes_cache = json.load(f)
+                from app.services.lake_keys import ensure_catalog_ids
+                _known_lakes_cache = ensure_catalog_ids(json.load(f))
                 print(f"[Lakes] Loaded {len(_known_lakes_cache)} known lakes from {path}")
                 return _known_lakes_cache
 
@@ -579,6 +581,7 @@ async def resolve_lake(
             "resolved": True,
             "lake_type": "known",
             "lake_id": known.get("id") or known.get("name"),
+            "lake_key": f"cat:{known['catalog_id']}" if known.get("catalog_id") else None,
             "lake_name": known.get("name"),
             "lat": known.get("lat") or known.get("latitude"),
             "lng": known.get("lng") or known.get("lon") or known.get("longitude"),
@@ -594,6 +597,7 @@ async def resolve_lake(
             "resolved": True,
             "lake_type": "custom",
             "lake_id": custom.id,
+            "lake_key": f"custom:{custom.id}",
             "lake_name": custom.name,
             "lat": custom.lat,
             "lng": custom.lng,
