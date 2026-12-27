@@ -25,7 +25,8 @@ import {
   CATEGORIES, TAGS, createWaypoint, deleteWaypoint, setTarget, suggestName, updateWaypoint, useWaypoints,
   type Category, type Waypoint,
 } from "@/lib/waypoints";
-import { distanceM, formatDistance } from "@/lib/geo";
+import { bearingDeg, compassPoint, distanceM, formatDistance } from "@/lib/geo";
+import { isShown, onlyType, showAllTypes, toggleType, useHiddenTypes } from "@/lib/waypoint-filter";
 import { RANGE_LIMITS_YD, RANGE_PRESETS_YD, clockFor, guidance, loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
 import { startCompass, stopCompass, useHeading } from "@/lib/heading";
 import { profileAlong, targetDepth, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
@@ -36,7 +37,7 @@ import { setAwakeReason } from "@/lib/keep-awake";
 import { useDepthBand } from "@/lib/depth-band";
 import { setSimPosition, useSimPosition } from "@/lib/sim-position";
 import type { DepthModel } from "@/lib/depth-maps";
-import { drawGuide, drawSim, drawWaypoints, removeWaypointLayers, waypointAt, CATEGORY_COLOR, SIM_COLOR } from "./waypoint-layers";
+import { drawGuide, drawHighlight, drawSim, drawWaypoints, removeWaypointLayers, waypointAt, CATEGORY_COLOR, SIM_COLOR } from "./waypoint-layers";
 import { useLiveFix } from "./useLiveFix";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { ABOVE_DOCK, BELOW_HEADER } from "@/components/finder/FinderOverlay";
@@ -59,6 +60,8 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const sim = useSimPosition();
   const { waypointsNonce, focus } = useMapTools();
+  const hiddenTypes = useHiddenTypes();
+  const [hl, setHl] = useState<string | null>(null);   // highlighted waypoint (picked in the list / tapped)
   const guiding = !!target;
   const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
@@ -97,16 +100,21 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
     };
   }, [map, mapReady, sim?.lat, sim?.lng]);
 
-  // Dots on the map (and again after a style reload).
+  // Dots on the map (and again after a style reload). Hidden types are left
+  // out, except the Cast Guide target and the highlighted point.
+  const shown = useMemo(
+    () => waypoints.filter((w) => isShown(w, hiddenTypes) || w.id === target?.id || w.id === hl),
+    [waypoints, hiddenTypes, target?.id, hl],
+  );
   useEffect(() => {
     if (!map || !mapReady) return;
-    const draw = () => drawWaypoints(map, waypoints, target?.id ?? null);
+    const draw = () => drawWaypoints(map, shown, target?.id ?? null);
     draw();
     map.on("style.load", draw);
     return () => {
       map.off("style.load", draw);
     };
-  }, [map, mapReady, waypoints, target?.id]);
+  }, [map, mapReady, shown, target?.id]);
 
   // Target line + range ring follow the latest usable fix.
   const usableFix = fix && (fix.acc == null || fix.acc <= GPS_UNUSABLE_M) ? fix : null;
@@ -124,13 +132,16 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
     if (map) removeWaypointLayers(map);
   }, [map]);
 
-  // Tap a dot -> details.
+  // Tap a dot -> details (+ highlight).
   useEffect(() => {
     if (!map || !mapReady) return;
     const onTap = (e: mapboxgl.MapMouseEvent) => {
       if (placing) return;
       const id = waypointAt(map, e.point);
-      if (id) setSheet({ kind: "detail", id });
+      if (id) {
+        setHl(id);
+        setSheet({ kind: "detail", id });
+      }
     };
     map.on("click", onTap);
     return () => {
@@ -145,6 +156,35 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   }, [notice]);
 
   const byId = useMemo(() => new Map(waypoints.map((w) => [w.id, w])), [waypoints]);
+
+  // Highlight: pulse + dashed line from you + "85 yd · NE". Lasts while its
+  // details are open; Fish this hands over to the Cast Guide line.
+  useEffect(() => {
+    if (sheet?.kind !== "detail" || sheet.id !== hl) setHl(null);
+  }, [sheet, hl]);
+  const hlW = hl ? byId.get(hl) ?? null : null;
+  const hlFrom = usableFix && hlW && hlW.id !== target?.id ? usableFix : null;
+  useEffect(() => {
+    if (!map || !mapReady) return;
+    const label = hlFrom && hlW ? `${formatDistance(distanceM(hlFrom, hlW))} · ${compassPoint(bearingDeg(hlFrom, hlW))}` : null;
+    drawHighlight(map, hlFrom, hlW, label);
+  }, [map, mapReady, hlW?.id, hlW?.lat, hlW?.lng, !!hlFrom]);
+  useEffect(() => () => {
+    if (map) drawHighlight(map, null, null, null);
+  }, [map]);
+
+  /** Fly so you and the waypoint are both on screen, clear of the sheet. */
+  const showOnMap = (w: Waypoint) => {
+    if (!map) return;
+    const near = usableFix && distanceM(usableFix, w) < 3000;
+    if (usableFix && near) {
+      map.fitBounds([[Math.min(usableFix.lng, w.lng), Math.min(usableFix.lat, w.lat)], [Math.max(usableFix.lng, w.lng), Math.max(usableFix.lat, w.lat)]],
+        { padding: { top: 150, bottom: 380, left: 110, right: 70 }, maxZoom: 17.5, duration: 900, essential: true });
+    } else {
+      map.flyTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16), duration: 900, essential: true,
+        padding: { top: 150, bottom: 380, left: 70, right: 70 } });
+    }
+  };
   const from = fix ?? (map ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
 
   // Where the map's centre is on screen. Not always the middle of the screen:
@@ -277,9 +317,11 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
         <ListSheet waypoints={waypoints} from={from} fromIsGps={!!fix} pending={pending} lastSyncOk={lastSyncOk}
           simulated={!!sim} onSim={() => startPlacing({ mode: "sim" })} onRealGps={() => setSimPosition(null)}
           onClose={() => setSheet(null)} onAddHere={() => void addAtMyLocation()} onAddOnMap={() => startPlacing({ mode: "new" })}
+          hiddenTypes={hiddenTypes}
           onPick={(w) => {
+            setHl(w.id);
             setSheet({ kind: "detail", id: w.id });
-            map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 15) });
+            showOnMap(w);
           }} />
       )}
 
@@ -466,19 +508,27 @@ function ProfileSheet(p: {
 // ------------------------------------------------------------------ sheets
 function ListSheet(p: {
   waypoints: Waypoint[]; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
-  simulated: boolean; onSim: () => void; onRealGps: () => void;
+  simulated: boolean; onSim: () => void; onRealGps: () => void; hiddenTypes: Category[];
   onClose: () => void; onAddHere: () => void; onAddOnMap: () => void; onPick: (w: Waypoint) => void;
 }) {
   const [q, setQ] = useState("");
+  const counts = useMemo(() => {
+    const c = new Map<Category, number>();
+    for (const w of p.waypoints) c.set(w.category, (c.get(w.category) || 0) + 1);
+    return c;
+  }, [p.waypoints]);
+  const present = CATEGORIES.filter((c) => counts.has(c.id));
+  const hiddenCount = p.waypoints.filter((w) => !isShown(w, p.hiddenTypes)).length;
   const pos = useSheetPos();
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return p.waypoints
+      .filter((w) => isShown(w, p.hiddenTypes))
       .filter((w) => !needle || w.name.toLowerCase().includes(needle) || (w.note || "").toLowerCase().includes(needle)
         || (w.lake_name || "").toLowerCase().includes(needle) || w.tags.some((t) => t.includes(needle)))
       .map((w) => ({ w, d: p.from ? distanceM(p.from, w) : null }))
       .sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
-  }, [p.waypoints, p.from?.lat, p.from?.lng, q]);
+  }, [p.waypoints, p.from?.lat, p.from?.lng, q, p.hiddenTypes]);
 
   return (
     <div style={{ ...st.sheet, ...pos }} role="dialog" aria-label="Waypoints">
@@ -511,6 +561,27 @@ function ListSheet(p: {
           </>
         )}
       </div>
+      {present.length > 1 && (
+        <div style={st.filterBox} role="group" aria-label="Show types">
+          <div style={st.filterHead}>
+            <span style={{ ...st.label, marginTop: 0 }}>Show</span>
+            {p.hiddenTypes.length > 0 && <button style={st.link} onClick={showAllTypes}>Show all</button>}
+          </div>
+          <div style={st.chips}>
+            {present.map((c) => {
+              const on = !p.hiddenTypes.includes(c.id);
+              return (
+                <button key={c.id} role="checkbox" aria-checked={on} style={{ ...st.check, ...(on ? st.checkOn : {}) }}
+                  onClick={() => toggleType(c.id)}
+                  onContextMenu={(e) => { e.preventDefault(); onlyType(c.id, CATEGORIES.map((x) => x.id)); }}>
+                  <span style={{ ...st.box, ...(on ? { background: CATEGORY_COLOR[c.id], borderColor: CATEGORY_COLOR[c.id] } : {}) }}>{on ? "✓" : ""}</span>
+                  {c.label} <span style={st.count}>{counts.get(c.id)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {p.waypoints.length > 6 && (
         <input style={st.input} placeholder="Search name, note, lake, tag" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
@@ -525,7 +596,10 @@ function ListSheet(p: {
             {d != null && <span style={st.itemDist}>{formatDistance(d)}</span>}
           </button>
         ))}
-        {p.waypoints.length > 0 && rows.length === 0 && <div style={st.empty}>No waypoints match “{q}”.</div>}
+        {p.waypoints.length > 0 && rows.length === 0 && (
+          <div style={st.empty}>{q ? `No waypoints match “${q}”.` : "All your waypoints are hidden by the filter."}</div>
+        )}
+        {hiddenCount > 0 && rows.length > 0 && <div style={st.empty}>{hiddenCount} hidden by the filter</div>}
       </div>
     </div>
   );
@@ -542,7 +616,7 @@ function DetailSheet(p: {
     catLabel(w.category),
     ...w.tags,
     w.depth_ft != null ? `${Math.round(w.depth_ft)} ft (${depthSourceLabel(w.depth_source)})` : null,
-    d != null ? `${formatDistance(d)} from you` : null,
+    d != null && p.fix ? `${formatDistance(d)} ${compassPoint(bearingDeg(p.fix, w))} of you` : null,
   ].filter(Boolean);
   return (
     <div style={{ ...st.sheet, bottom: ABOVE_DOCK }} role="dialog" aria-label={w.name}>
@@ -733,6 +807,12 @@ const st: Record<string, React.CSSProperties> = {
     padding: "5px 6px 5px 12px", fontSize: 13, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
   },
   simBtn: { background: "rgba(167,139,250,0.2)", color: "#e9e3ff", border: "none", borderRadius: 999, padding: "5px 10px", fontSize: 12.5, fontWeight: 700 },
+  filterBox: { marginTop: 10, padding: "8px 10px 10px", borderRadius: 14, background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" },
+  filterHead: { display: "flex", alignItems: "center", justifyContent: "space-between" },
+  check: { display: "inline-flex", alignItems: "center", gap: 7, background: "rgba(255,255,255,0.04)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "6px 10px", fontSize: 13, fontWeight: 600 },
+  checkOn: { color: "#eef2f7", background: "rgba(255,255,255,0.08)" },
+  box: { width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderStyle: "solid", borderColor: "rgba(255,255,255,0.4)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 900, color: "#0b0f16", boxSizing: "border-box" },
+  count: { fontSize: 11.5, color: "rgba(255,255,255,0.45)", fontVariantNumeric: "tabular-nums" },
   simRow: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 12.5, color: "rgba(255,255,255,0.55)", marginTop: 10 },
   link: { background: "none", border: "none", padding: 0, color: "#c4b5fd", fontSize: 12.5, fontWeight: 700, textDecoration: "underline" },
   fine: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", marginTop: 6, textAlign: "center" },

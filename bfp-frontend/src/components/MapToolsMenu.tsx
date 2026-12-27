@@ -9,6 +9,7 @@ import { useState } from "react";
 import { setMapTools, openWaypointList, useMapTools } from "@/lib/map-tools";
 import { useWaypoints } from "@/lib/waypoints";
 import { bandLabel, setDepthBand, useDepthBand } from "@/lib/depth-band";
+import { useHiddenTypes } from "@/lib/waypoint-filter";
 
 type Props = { inSession: boolean };
 
@@ -21,6 +22,8 @@ export default function MapToolsMenu({ inSession }: Props) {
   const tools = useMapTools();
   const band = useDepthBand();
   const { waypoints, target } = useWaypoints();
+  const hiddenTypes = useHiddenTypes();
+  const hiddenN = waypoints.filter((w) => hiddenTypes.includes(w.category)).length;
   const depthUsable = !inSession && tools.depthAvailable;
   const close = () => setOpen(false);
 
@@ -64,7 +67,8 @@ export default function MapToolsMenu({ inSession }: Props) {
             )}
             <Item
               icon={<PinIcon />} color={AMBER} title="Waypoints"
-              sub={waypoints.length ? `${waypoints.length} saved · add, find, fish` : "Save spots, then fish toward them"}
+              sub={!waypoints.length ? "Save spots, then fish toward them"
+                : hiddenN ? `${waypoints.length} saved · ${hiddenN} hidden by filter` : `${waypoints.length} saved · add, find, filter, fish`}
               onClick={() => { openWaypointList(); close(); }}
             />
             <Item
