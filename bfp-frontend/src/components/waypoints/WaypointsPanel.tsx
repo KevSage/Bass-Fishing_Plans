@@ -1,0 +1,542 @@
+// src/components/waypoints/WaypointsPanel.tsx
+//
+// Private waypoints + Cast Guide on the map, in planning mode and during Finder
+// sessions. Works with no depth chart, no AI and no connection (lib/waypoints.ts
+// saves on the phone and syncs later).
+//
+//   - "Waypoints" button: list (nearest first, search), add at my location, add
+//     on the map (crosshair), and the points as dots on the map.
+//   - Tap a dot: details, Fish this, edit, move, delete.
+//   - Fish this = Cast Guide: line to the target, casting-range ring, distance in
+//     yards, true bearing, in/out of range. North-up; no clock direction yet.
+//
+// Map taps on a waypoint belong to this panel: Members, DepthPanel and
+// FinderOverlay call waypointAt() and step aside.
+
+import { useEffect, useMemo, useState } from "react";
+import type mapboxgl from "mapbox-gl";
+import {
+  CATEGORIES, TAGS, createWaypoint, deleteWaypoint, setTarget, suggestName, updateWaypoint, useWaypoints,
+  type Category, type Waypoint,
+} from "@/lib/waypoints";
+import { distanceM, formatDistance } from "@/lib/geo";
+import { RANGE_LIMITS_YD, RANGE_PRESETS_YD, guidance, loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
+import { drawGuide, drawWaypoints, removeWaypointLayers, waypointAt, CATEGORY_COLOR } from "./waypoint-layers";
+import { useLiveFix } from "./useLiveFix";
+import { useKeyboardInset } from "./useKeyboardInset";
+import { ABOVE_DOCK, BELOW_HEADER } from "@/components/finder/FinderOverlay";
+
+type Props = { map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean };
+
+type Sheet =
+  | { kind: "list" }
+  | { kind: "detail"; id: string }
+  | { kind: "edit"; id: string; isNew: boolean };
+
+type Placing = { mode: "new" } | { mode: "move"; id: string };
+
+export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
+  const { waypoints, target, pending, lastSyncOk } = useWaypoints();
+  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [placing, setPlacing] = useState<Placing | null>(null);
+  const [rangeYd, setRangeYd] = useState(loadRangeYd);
+  const [notice, setNotice] = useState<string | null>(null);
+  const guiding = !!target;
+  const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail";
+  const { fix, ageMs, denied } = useLiveFix(needFix);
+
+  // Dots on the map (and again after a style reload).
+  useEffect(() => {
+    if (!map || !mapReady) return;
+    const draw = () => drawWaypoints(map, waypoints, target?.id ?? null);
+    draw();
+    map.on("style.load", draw);
+    return () => {
+      map.off("style.load", draw);
+    };
+  }, [map, mapReady, waypoints, target?.id]);
+
+  // Target line + range ring follow the latest usable fix.
+  const usableFix = fix && (fix.acc == null || fix.acc <= GPS_UNUSABLE_M) ? fix : null;
+  useEffect(() => {
+    if (!map || !mapReady) return;
+    const draw = () => drawGuide(map, usableFix, target, rangeYd * 0.9144);
+    draw();
+    map.on("style.load", draw);
+    return () => {
+      map.off("style.load", draw);
+    };
+  }, [map, mapReady, target, usableFix?.lat, usableFix?.lng, rangeYd]);
+
+  useEffect(() => () => {
+    if (map) removeWaypointLayers(map);
+  }, [map]);
+
+  // Tap a dot -> details.
+  useEffect(() => {
+    if (!map || !mapReady) return;
+    const onTap = (e: mapboxgl.MapMouseEvent) => {
+      if (placing) return;
+      const id = waypointAt(map, e.point);
+      if (id) setSheet({ kind: "detail", id });
+    };
+    map.on("click", onTap);
+    return () => {
+      map.off("click", onTap);
+    };
+  }, [map, mapReady, placing]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
+  const byId = useMemo(() => new Map(waypoints.map((w) => [w.id, w])), [waypoints]);
+  const from = fix ?? (map ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
+
+  // ---- actions
+  const addAtMyLocation = async () => {
+    if (!fix) {
+      setNotice(denied ? "Location is off for Clarity. Turn it on in Settings, or add on the map." : "Waiting for GPS… or add on the map.");
+      return;
+    }
+    if (fix.acc != null && fix.acc > GPS_UNUSABLE_M) {
+      setNotice(`GPS is weak (±${Math.round(fix.acc)} m). Add on the map instead.`);
+      return;
+    }
+    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: "gps" });
+    setSheet({ kind: "edit", id: w.id, isNew: true });
+  };
+
+  const finishPlacing = async () => {
+    if (!map || !placing) return;
+    const c = map.getCenter();
+    if (placing.mode === "new") {
+      const w = await createWaypoint({ lat: c.lat, lng: c.lng, source: "manual" });
+      setPlacing(null);
+      setSheet({ kind: "edit", id: w.id, isNew: true });
+    } else {
+      await updateWaypoint(placing.id, { lat: c.lat, lng: c.lng });
+      const id = placing.id;
+      setPlacing(null);
+      setSheet({ kind: "detail", id });
+    }
+  };
+
+  const startPlacing = (p: Placing) => {
+    setSheet(null);
+    setPlacing(p);
+    if (map && p.mode === "move") {
+      const w = byId.get(p.id);
+      if (w) map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
+    }
+  };
+
+  const fishThis = (w: Waypoint) => {
+    void setTarget(w.id);
+    setSheet(null);
+    if (map && fix) {
+      map.fitBounds([[Math.min(fix.lng, w.lng), Math.min(fix.lat, w.lat)], [Math.max(fix.lng, w.lng), Math.max(fix.lat, w.lat)]],
+        { padding: 110, maxZoom: 18, duration: 600 });
+    } else map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
+  };
+
+  // ---- render
+  if (placing) {
+    return (
+      <>
+        <div style={st.crosshair} aria-hidden>
+          <div style={st.crossH} /><div style={st.crossV} /><div style={st.crossDot} />
+        </div>
+        <div style={{ ...st.placeBar, bottom: ABOVE_DOCK }}>
+          <div style={st.placeHint}>{placing.mode === "new" ? "Move the map to put the cross on the spot" : "Move the map to the new position"}</div>
+          <div style={st.row}>
+            <button style={st.secondary} onClick={() => {
+              const p = placing;
+              setPlacing(null);
+              if (p.mode === "move") setSheet({ kind: "detail", id: p.id });
+            }}>Cancel</button>
+            <button style={st.primary} onClick={() => void finishPlacing()}>{placing.mode === "new" ? "Save here" : "Move here"}</button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <button style={{ ...st.toggle, ...(sheet?.kind === "list" ? st.toggleOn : {}) }} aria-label="Waypoints"
+        onClick={() => setSheet((s) => (s?.kind === "list" ? null : { kind: "list" }))}>
+        <PinIcon /> Waypoints
+      </button>
+
+      {guiding && target && !sheet && (
+        <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession}
+          onRange={(yd) => setRangeYd(saveRangeYd(yd))} onStop={() => void setTarget(null)}
+          onOpen={() => setSheet({ kind: "detail", id: target.id })} />
+      )}
+
+      {sheet?.kind === "list" && (
+        <ListSheet waypoints={waypoints} from={from} fromIsGps={!!fix} pending={pending} lastSyncOk={lastSyncOk}
+          onClose={() => setSheet(null)} onAddHere={() => void addAtMyLocation()} onAddOnMap={() => startPlacing({ mode: "new" })}
+          onPick={(w) => {
+            setSheet({ kind: "detail", id: w.id });
+            map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 15) });
+          }} />
+      )}
+
+      {sheet?.kind === "detail" && byId.get(sheet.id) && (
+        <DetailSheet w={byId.get(sheet.id)!} fix={fix} isTarget={target?.id === sheet.id}
+          onClose={() => setSheet(null)} onFish={() => fishThis(byId.get(sheet.id)!)} onStop={() => void setTarget(null)}
+          onEdit={() => setSheet({ kind: "edit", id: sheet.id, isNew: false })} onMove={() => startPlacing({ mode: "move", id: sheet.id })}
+          onDelete={async () => {
+            await deleteWaypoint(sheet.id);
+            setSheet(null);
+            setNotice("Waypoint deleted");
+          }} />
+      )}
+
+      {sheet?.kind === "edit" && byId.get(sheet.id) && (
+        <EditSheet key={sheet.id} w={byId.get(sheet.id)!} isNew={sheet.isNew}
+          onCancel={async () => {
+            if (sheet.isNew) await deleteWaypoint(sheet.id);     // "Cancel" on a brand-new point removes it
+            setSheet(null);
+          }}
+          onSave={async (patch) => {
+            await updateWaypoint(sheet.id, patch);
+            setSheet({ kind: "detail", id: sheet.id });
+          }} />
+      )}
+
+      {notice && <div style={{ ...st.toast, bottom: `calc(${ABOVE_DOCK} + 8px)` }}>{notice}</div>}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ Cast Guide
+function CastGuideCard(p: {
+  target: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; ageMs: number | null; denied: boolean; rangeYd: number; inSession: boolean;
+  onRange: (yd: number) => void; onStop: () => void; onOpen: () => void;
+}) {
+  const g = guidance(p.fix, p.ageMs, p.target, p.rangeYd);
+  const [custom, setCustom] = useState(false);
+  const pos = p.inSession ? { top: `calc(${BELOW_HEADER} + 52px)` } : { bottom: ABOVE_DOCK };
+
+  let big = "--";
+  let line = "";
+  let tone: "ok" | "warn" | "muted" = "muted";
+  if (g.state === "no_fix") line = p.denied ? "Location is off for Clarity" : "Waiting for GPS…";
+  else if (g.state === "unusable") line = `GPS too weak to guide (±${Math.round(g.accM)} m)`;
+  else {
+    big = `${Math.round(g.yards)}`;
+    line = `${g.compass} · ${Math.round(g.bearing)}° true` +
+      (g.state === "weak" && g.accYd != null ? ` · GPS ±${g.accYd} yd` : "") +
+      (g.state === "stale" ? ` · last fix ${g.ageS} s ago` : "");
+    tone = g.state === "ok" ? "ok" : "warn";
+  }
+  const showRange = g.state === "ok" || g.state === "weak" || g.state === "stale";
+
+  return (
+    <div style={{ ...st.card, ...pos }} role="status" aria-label="Cast Guide">
+      <div style={st.cardTop}>
+        <button style={st.cardName} onClick={p.onOpen}>
+          <span style={{ ...st.dot, background: CATEGORY_COLOR[p.target.category] }} />{p.target.name}
+        </button>
+        <button style={st.stop} onClick={p.onStop}>Stop</button>
+      </div>
+      <div style={st.cardMain}>
+        <div style={{ ...st.big, color: tone === "ok" ? "#fff" : tone === "warn" ? "#ffd88a" : "rgba(255,255,255,0.4)" }}>
+          {big}{big !== "--" && <span style={st.bigUnit}> yd</span>}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {showRange && "inRange" in g && (
+            <div style={{ ...st.rangeState, color: g.inRange ? "#7bd88f" : "#ffb020" }}>
+              {g.inRange ? `In range (${p.rangeYd} yd)` : `${g.beyondYd} yd beyond your ${p.rangeYd} yd cast`}
+            </div>
+          )}
+          <div style={st.cardLine}>{line}</div>
+        </div>
+      </div>
+      <div style={st.chips}>
+        {RANGE_PRESETS_YD.map((yd) => (
+          <button key={yd} style={{ ...st.chip, ...(p.rangeYd === yd && !custom ? st.chipOn : {}) }}
+            onClick={() => { setCustom(false); p.onRange(yd); }}>{yd} yd</button>
+        ))}
+        {custom ? (
+          <span style={st.stepGroup}>
+            <button style={st.stepBtn} onClick={() => p.onRange(p.rangeYd - 5)} disabled={p.rangeYd <= RANGE_LIMITS_YD.min} aria-label="Shorter cast">−</button>
+            <span style={st.stepVal}>{p.rangeYd}</span>
+            <button style={st.stepBtn} onClick={() => p.onRange(p.rangeYd + 5)} disabled={p.rangeYd >= RANGE_LIMITS_YD.max} aria-label="Longer cast">+</button>
+          </span>
+        ) : (
+          <button style={{ ...st.chip, ...(!(RANGE_PRESETS_YD as readonly number[]).includes(p.rangeYd) ? st.chipOn : {}) }}
+            onClick={() => setCustom(true)}>{(RANGE_PRESETS_YD as readonly number[]).includes(p.rangeYd) ? "Custom" : `${p.rangeYd} yd`}</button>
+        )}
+      </div>
+      <div style={st.fine}>Straight line from your GPS, not a route. North is up.</div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ sheets
+function ListSheet(p: {
+  waypoints: Waypoint[]; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
+  onClose: () => void; onAddHere: () => void; onAddOnMap: () => void; onPick: (w: Waypoint) => void;
+}) {
+  const [q, setQ] = useState("");
+  const pos = useSheetPos();
+  const rows = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return p.waypoints
+      .filter((w) => !needle || w.name.toLowerCase().includes(needle) || (w.note || "").toLowerCase().includes(needle)
+        || (w.lake_name || "").toLowerCase().includes(needle) || w.tags.some((t) => t.includes(needle)))
+      .map((w) => ({ w, d: p.from ? distanceM(p.from, w) : null }))
+      .sort((a, b) => (a.d ?? 0) - (b.d ?? 0));
+  }, [p.waypoints, p.from?.lat, p.from?.lng, q]);
+
+  return (
+    <div style={{ ...st.sheet, ...pos }} role="dialog" aria-label="Waypoints">
+      <div style={st.head}>
+        <div>
+          <div style={st.title}>Waypoints</div>
+          <div style={st.sub}>
+            {p.waypoints.length === 0 ? "Private to you. Saved on this phone, backed up when online."
+              : `${p.waypoints.length} saved · nearest ${p.fromIsGps ? "to you" : "to the map centre"}`}
+            {p.pending > 0 && p.lastSyncOk === false ? ` · ${p.pending} change${p.pending > 1 ? "s" : ""} will back up when online` : ""}
+          </div>
+        </div>
+        <button style={st.x} onClick={p.onClose} aria-label="Close">×</button>
+      </div>
+      <div style={st.row}>
+        <button style={st.primary} onClick={p.onAddHere}>Add at my location</button>
+        <button style={st.secondary} onClick={p.onAddOnMap}>Add on the map</button>
+      </div>
+      {p.waypoints.length > 6 && (
+        <input style={st.input} placeholder="Search name, note, lake, tag" value={q} onChange={(e) => setQ(e.target.value)} />
+      )}
+      <div style={st.list}>
+        {rows.map(({ w, d }) => (
+          <button key={w.id} style={st.item} onClick={() => p.onPick(w)}>
+            <span style={{ ...st.dot, background: CATEGORY_COLOR[w.category] }} />
+            <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+              <span style={st.itemName}>{w.name}</span>
+              <span style={st.itemSub}>{[catLabel(w.category), w.lake_name, w.rejected ? "not backed up" : null].filter(Boolean).join(" · ")}</span>
+            </span>
+            {d != null && <span style={st.itemDist}>{formatDistance(d)}</span>}
+          </button>
+        ))}
+        {p.waypoints.length > 0 && rows.length === 0 && <div style={st.empty}>No waypoints match “{q}”.</div>}
+      </div>
+    </div>
+  );
+}
+
+function DetailSheet(p: {
+  w: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; isTarget: boolean;
+  onClose: () => void; onFish: () => void; onStop: () => void; onEdit: () => void; onMove: () => void; onDelete: () => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  const { w } = p;
+  const d = p.fix ? distanceM(p.fix, w) : null;
+  const facts = [
+    catLabel(w.category),
+    ...w.tags,
+    w.depth_ft != null ? `${Math.round(w.depth_ft)} ft (${depthSourceLabel(w.depth_source)})` : null,
+    d != null ? `${formatDistance(d)} from you` : null,
+  ].filter(Boolean);
+  return (
+    <div style={{ ...st.sheet, bottom: ABOVE_DOCK }} role="dialog" aria-label={w.name}>
+      <div style={st.head}>
+        <div style={{ minWidth: 0 }}>
+          <div style={st.title}><span style={{ ...st.dot, background: CATEGORY_COLOR[w.category], marginRight: 8 }} />{w.name}</div>
+          <div style={st.sub}>{facts.join(" · ")}</div>
+          <div style={st.sub}>{[w.lake_name, savedLabel(w)].filter(Boolean).join(" · ")}</div>
+        </div>
+        <button style={st.x} onClick={p.onClose} aria-label="Close">×</button>
+      </div>
+      {w.note && <div style={st.note}>{w.note}</div>}
+      {w.rejected && <div style={{ ...st.note, color: "#fca5a5" }}>Not backed up: {w.rejected}. Edit or move it to try again.</div>}
+      <div style={st.row}>
+        {p.isTarget
+          ? <button style={st.secondary} onClick={p.onStop}>Stop guiding</button>
+          : <button style={st.primary} onClick={p.onFish}>Fish this</button>}
+      </div>
+      {confirm ? (
+        <div style={st.row}>
+          <button style={st.secondary} onClick={() => setConfirm(false)}>Keep</button>
+          <button style={{ ...st.secondary, color: "#f87171", borderColor: "rgba(248,113,113,0.5)" }} onClick={p.onDelete}>Delete waypoint</button>
+        </div>
+      ) : (
+        <div style={st.row}>
+          <button style={st.secondary} onClick={p.onEdit}>Edit</button>
+          <button style={st.secondary} onClick={p.onMove}>Move</button>
+          <button style={st.secondary} onClick={() => setConfirm(true)}>Delete</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSave: (patch: Partial<Waypoint>) => void }) {
+  const pos = useSheetPos();
+  const [name, setName] = useState(p.w.name);
+  const [nameTouched, setNameTouched] = useState(!p.isNew);
+  const [category, setCategory] = useState<Category>(p.w.category);
+  const [tags, setTags] = useState<string[]>(p.w.tags);
+  const [note, setNote] = useState(p.w.note || "");
+  const [depth, setDepth] = useState(p.w.depth_ft != null ? String(p.w.depth_ft) : "");
+  const depthNum = depth.trim() === "" ? null : Number(depth);
+  const depthOk = depthNum == null || (Number.isFinite(depthNum) && depthNum > 0 && depthNum < 400);
+
+  return (
+    <div style={{ ...st.sheet, ...pos }} role="dialog" aria-label="Edit waypoint">
+      <div style={st.head}>
+        <div style={st.title}>{p.isNew ? "New waypoint" : "Edit waypoint"}</div>
+      </div>
+      <input style={st.input} value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} placeholder="Name" aria-label="Name" />
+      <div style={st.label}>Type</div>
+      <div style={st.chips}>
+        {CATEGORIES.map((c) => (
+          <button key={c.id} style={{ ...st.chip, ...(category === c.id ? st.chipOn : {}) }} onClick={() => {
+            setCategory(c.id);
+            if (!nameTouched) setName(suggestName(c.id, p.w.id));   // "Laydown 3" until you type a name
+          }}>
+            <span style={{ ...st.dot, width: 8, height: 8, background: CATEGORY_COLOR[c.id], marginRight: 6 }} />{c.label}
+          </button>
+        ))}
+      </div>
+      <div style={st.label}>Feature (optional)</div>
+      <div style={st.chips}>
+        {TAGS.map((t) => (
+          <button key={t} style={{ ...st.chip, ...(tags.includes(t) ? st.chipOn : {}) }}
+            onClick={() => setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]))}>{t}</button>
+        ))}
+      </div>
+      <textarea style={{ ...st.input, minHeight: 56, resize: "none" }} value={note} maxLength={2000} placeholder="Note (what's here, what worked)"
+        onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+      <div style={{ ...st.row, alignItems: "center" }}>
+        <input style={{ ...st.input, marginTop: 0, width: 110, flex: "none" }} inputMode="decimal" value={depth} placeholder="Depth"
+          onChange={(e) => setDepth(e.target.value)} aria-label="Depth in feet" />
+        <span style={st.sub}>ft, if you know it (from your graph)</span>
+      </div>
+      <div style={st.row}>
+        <button style={st.secondary} onClick={p.onCancel}>{p.isNew ? "Discard" : "Cancel"}</button>
+        <button style={{ ...st.primary, opacity: depthOk ? 1 : 0.5 }} disabled={!depthOk}
+          onClick={() => p.onSave({
+            name: name.trim() || p.w.name, category, tags, note: note.trim() || null,
+            ...(depthNum !== p.w.depth_ft ? { depth_ft: depthNum, depth_source: depthNum != null ? "manual" : null } : {}),
+          })}>Save</button>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ helpers
+/** Sheet position: above the dock, or above the keyboard while it's open. */
+function useSheetPos(): React.CSSProperties {
+  const kb = useKeyboardInset();
+  return kb > 0 ? { bottom: kb + 8, maxHeight: `calc(100vh - ${kb + 60}px)` } : { bottom: ABOVE_DOCK };
+}
+
+function catLabel(c: string) {
+  return CATEGORIES.find((x) => x.id === c)?.label || "Other";
+}
+
+function depthSourceLabel(s: string | null) {
+  if (!s || s === "manual") return "you entered";
+  if (s.startsWith("chart")) return "from chart";
+  return s;
+}
+
+function savedLabel(w: Waypoint) {
+  const t = w.observed_at ? new Date(w.observed_at) : null;
+  const when = t && !isNaN(t.getTime()) ? t.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : "";
+  const how = w.source === "gps" ? "saved at your location" : w.source === "import" ? "imported" : "placed on the map";
+  return when ? `${how} ${when}` : how;
+}
+
+function PinIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 21s-6-5.3-6-11a6 6 0 1 1 12 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" />
+    </svg>
+  );
+}
+
+const glass = "rgba(16,20,28,0.97)";
+const st: Record<string, React.CSSProperties> = {
+  toggle: {
+    position: "fixed", left: 14, top: "calc(40% + 66px)", zIndex: 20,
+    display: "flex", alignItems: "center", gap: 6, padding: "9px 12px", borderRadius: 999,
+    background: "rgba(20,24,32,0.92)", color: "#eef2f7", border: "1px solid rgba(255,176,32,0.5)",
+    fontSize: 14, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+  },
+  toggleOn: { background: "rgba(255,176,32,0.92)", color: "#1a1204", border: "1px solid #ffb020" },
+  sheet: {
+    position: "fixed", left: 10, right: 10, zIndex: 40, maxWidth: 520, margin: "0 auto", background: glass,
+    border: "1px solid rgba(255,255,255,0.1)", borderRadius: 20, padding: "12px 14px", color: "#eef2f7",
+    boxShadow: "0 12px 32px rgba(0,0,0,0.5)", maxHeight: "58vh", overflowY: "auto",
+  },
+  head: { display: "flex", alignItems: "flex-start", gap: 10 },
+  title: { fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center" },
+  sub: { fontSize: 12, color: "rgba(255,255,255,0.6)", marginTop: 2 },
+  x: { marginLeft: "auto", background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: 22, lineHeight: "22px", padding: 0, width: 28, height: 28, flex: "none" },
+  row: { display: "flex", gap: 8, marginTop: 10 },
+  primary: { flex: 1.3, background: "#ffb020", color: "#1a1204", border: "none", borderRadius: 12, padding: "11px", fontSize: 14, fontWeight: 800 },
+  secondary: { flex: 1, background: "rgba(255,255,255,0.07)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "11px", fontSize: 14, fontWeight: 600 },
+  input: {
+    width: "100%", boxSizing: "border-box", marginTop: 10, background: "rgba(255,255,255,0.06)", color: "#eef2f7",
+    border: "1px solid rgba(255,255,255,0.14)", borderRadius: 12, padding: "10px 12px", fontSize: 16,   // 16px: no iOS zoom
+  },
+  label: { fontSize: 11, color: "rgba(255,255,255,0.55)", marginTop: 10, textTransform: "uppercase", letterSpacing: "0.04em" },
+  list: { marginTop: 8, display: "flex", flexDirection: "column" },
+  item: {
+    display: "flex", alignItems: "center", gap: 10, padding: "10px 4px", background: "none", border: "none",
+    borderTop: "1px solid rgba(255,255,255,0.06)", color: "#eef2f7", width: "100%",
+  },
+  itemName: { display: "block", fontSize: 14, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  itemSub: { display: "block", fontSize: 12, color: "rgba(255,255,255,0.55)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  itemDist: { fontSize: 13, color: "rgba(255,255,255,0.75)", fontVariantNumeric: "tabular-nums", flex: "none" },
+  empty: { fontSize: 13, color: "rgba(255,255,255,0.55)", padding: "10px 4px" },
+  dot: { width: 10, height: 10, borderRadius: 5, display: "inline-block", flex: "none" },
+  note: { fontSize: 13, color: "rgba(255,255,255,0.8)", marginTop: 8, whiteSpace: "pre-wrap" },
+  chips: { display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap", alignItems: "center" },
+  chip: {
+    display: "inline-flex", alignItems: "center", background: "rgba(255,255,255,0.06)", color: "#eef2f7",
+    border: "1px solid rgba(255,255,255,0.12)", borderRadius: 999, padding: "6px 11px", fontSize: 13, fontWeight: 600,
+  },
+  chipOn: { background: "rgba(255,176,32,0.22)", border: "1px solid #ffb020", color: "#ffd88a" },
+  stepGroup: { display: "inline-flex", alignItems: "center", gap: 6 },
+  stepBtn: { width: 32, height: 32, borderRadius: 10, border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", color: "#eef2f7", fontSize: 18, padding: 0 },
+  stepVal: { fontSize: 15, fontWeight: 800, minWidth: 28, textAlign: "center", fontVariantNumeric: "tabular-nums" },
+  card: {
+    position: "fixed", left: 10, right: 10, zIndex: 30, maxWidth: 520, margin: "0 auto", background: glass,
+    border: "1px solid rgba(255,176,32,0.4)", borderRadius: 20, padding: "10px 14px 8px", color: "#eef2f7", boxShadow: "0 10px 28px rgba(0,0,0,0.5)",
+  },
+  cardTop: { display: "flex", alignItems: "center", gap: 8 },
+  cardName: {
+    display: "flex", alignItems: "center", gap: 8, background: "none", border: "none", color: "#eef2f7", padding: 0,
+    fontSize: 14, fontWeight: 700, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+  },
+  stop: { marginLeft: "auto", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.12)", color: "#eef2f7", borderRadius: 10, padding: "5px 12px", fontSize: 13, fontWeight: 600, flex: "none" },
+  cardMain: { display: "flex", alignItems: "center", gap: 14, marginTop: 4 },
+  big: { fontSize: 44, fontWeight: 800, lineHeight: 1, fontVariantNumeric: "tabular-nums", flex: "none" },
+  bigUnit: { fontSize: 16, fontWeight: 700, color: "rgba(255,255,255,0.6)" },
+  rangeState: { fontSize: 15, fontWeight: 700 },
+  cardLine: { fontSize: 13, color: "rgba(255,255,255,0.7)", marginTop: 2 },
+  fine: { fontSize: 10.5, color: "rgba(255,255,255,0.4)", marginTop: 6 },
+  crosshair: { position: "fixed", left: "50%", top: "50%", width: 0, height: 0, zIndex: 35, pointerEvents: "none" },
+  crossH: { position: "absolute", left: -22, top: -1, width: 44, height: 2, background: "#ffb020", boxShadow: "0 0 0 1px rgba(0,0,0,0.6)" },
+  crossV: { position: "absolute", left: -1, top: -22, width: 2, height: 44, background: "#ffb020", boxShadow: "0 0 0 1px rgba(0,0,0,0.6)" },
+  crossDot: { position: "absolute", left: -5, top: -5, width: 10, height: 10, borderRadius: 5, border: "2px solid #ffb020", boxSizing: "border-box" },
+  placeBar: {
+    position: "fixed", left: 10, right: 10, zIndex: 40, maxWidth: 520, margin: "0 auto", background: glass,
+    border: "1px solid rgba(255,176,32,0.4)", borderRadius: 20, padding: "12px 14px", color: "#eef2f7",
+  },
+  placeHint: { fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center" },
+  toast: {
+    position: "fixed", left: "50%", transform: "translateX(-50%)", zIndex: 45, background: glass, color: "#eef2f7",
+    border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "9px 14px", fontSize: 13, maxWidth: "86vw", textAlign: "center",
+  },
+};

@@ -26,6 +26,7 @@ import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-lay
 import { pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
 import DepthBandControl from "@/components/depth/DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
+import { waypointAt } from "@/components/waypoints/waypoint-layers";
 
 type Mode = "instruments" | "hybrid" | "map";
 const LS_MODE = "bc_finder_mode";
@@ -37,7 +38,7 @@ const STALE_FIX_MS = 15 * 1000;
 // Bottom toolbar (.members-navigation-container) is ~80px tall; see members.css.
 const DOCK_BOTTOM = isNativePlatform() ? "max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px))" : "calc(env(safe-area-inset-bottom, 0px) + 30px)";
 export const ABOVE_DOCK = `calc(${DOCK_BOTTOM} + 88px)`;
-const BELOW_HEADER = "calc(env(safe-area-inset-top, 0px) + 66px)";
+export const BELOW_HEADER = "calc(env(safe-area-inset-top, 0px) + 66px)";
 
 function lsGet(k: string, d: string) {
   try {
@@ -303,6 +304,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
     if (!map || !visible) return;
     const onDrag = () => setFollow(false);
     const onTap = (e: mapboxgl.MapMouseEvent) => {
+      if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints
       const m = getSessionDepthModel();
       if (!m) return;
       const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);

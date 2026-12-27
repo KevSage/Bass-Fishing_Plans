@@ -1,0 +1,55 @@
+// src/components/waypoints/useLiveFix.ts
+//
+// Where am I, for Cast Guide. During a recording Finder session the session's
+// fixes are used (one GPS owner, keeps recording while locked). Otherwise, only
+// while `active`, a foreground GPS watch runs. No network needed.
+
+import { useEffect, useState } from "react";
+import { Geolocation } from "@capacitor/geolocation";
+import { useSession } from "@/lib/session/useSession";
+
+export type LiveFix = { lat: number; lng: number; acc: number | null; ts: number };
+
+export const STALE_MS = 15_000;
+
+export function useLiveFix(active: boolean): { fix: LiveFix | null; ageMs: number | null; denied: boolean } {
+  const s = useSession();
+  const sessionFix = s.status === "active" && !s.preview && s.lastFix ? s.lastFix : null;
+  const [own, setOwn] = useState<LiveFix | null>(null);
+  const [denied, setDenied] = useState(false);
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!active || sessionFix) return;
+    let id: string | null = null;
+    let cancelled = false;
+    void Geolocation.watchPosition({ enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }, (pos, err) => {
+      if (cancelled) return;
+      if (err || !pos) {
+        if (String((err as any)?.message || err || "").toLowerCase().includes("denied")) setDenied(true);
+        return;
+      }
+      setDenied(false);
+      setOwn({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy ?? null, ts: pos.timestamp || Date.now() });
+    }).then((wid) => {
+      if (cancelled) void Geolocation.clearWatch({ id: wid });
+      else id = wid;
+    }).catch(() => setDenied(true));
+    return () => {
+      cancelled = true;
+      if (id) void Geolocation.clearWatch({ id });
+    };
+  }, [active, !!sessionFix]);
+
+  // Re-render every second so "last fix 20 s ago" stays honest.
+  useEffect(() => {
+    if (!active) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [active]);
+
+  const fix: LiveFix | null = sessionFix
+    ? { lat: sessionFix.lat, lng: sessionFix.lng, acc: sessionFix.acc, ts: sessionFix.ts }
+    : own;
+  return { fix, ageMs: fix ? Math.max(0, now - fix.ts) : null, denied };
+}

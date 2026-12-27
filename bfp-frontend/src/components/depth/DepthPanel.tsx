@@ -22,6 +22,7 @@ import { drawDepthLayers, removeDepthLayers } from "./depth-layers";
 import DepthBandControl from "./DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand } from "@/lib/depth-band";
 import { ABOVE_DOCK } from "@/components/finder/FinderOverlay";
+import { waypointAt } from "@/components/waypoints/waypoint-layers";
 
 const MIN_ZOOM = 11;
 const LEVEL_REFRESH_MS = 15 * 60 * 1000;
@@ -119,6 +120,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
       }
     }, LEVEL_REFRESH_MS);
     const onTap = (e: mapboxgl.MapMouseEvent) => {
+      if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints
       const m = modelRef.current;
       if (!m) return;
       const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);
