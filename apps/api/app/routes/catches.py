@@ -149,16 +149,17 @@ async def list_catches(
     authorization: Optional[str] = Header(None),
     limit: int = 50,
     offset: int = 0,
+    lake_key: Optional[str] = None,
 ) -> Dict:
     """
-    List all catches for the authenticated user.
+    List the authenticated user's catches, newest first, a page at a time
+    (up to CatchStore.MAX_PAGE per call; page with next_offset).
     """
     email = await verify_clerk_session(authorization)
-    
-    limit = min(limit, 100)  # Cap at 100
-    
-    catches = catch_store.list_by_user(email, limit=limit, offset=offset)
-    total = catch_store.count_by_user(email)
+
+    # Was capped at 100, silently hiding older catches from the web app.
+    page = catch_store.page(email, limit, offset, lake_key)
+    catches, total = page["catches"], page["total"]
     
     return {
         "catches": [
@@ -195,7 +196,10 @@ async def list_catches(
             for c in catches
         ],
         "total": total,
-        "has_more": (offset + limit) < total,
+        "limit": page["limit"],
+        "offset": page["offset"],
+        "has_more": page["has_more"],
+        "next_offset": page["next_offset"],
     }
 
 

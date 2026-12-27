@@ -455,59 +455,58 @@ class CatchStore:
             return None
         return self._row_to_catch(dict(row))
 
+    MAX_PAGE = 1000   # rows per list call; clients page with offset for more
+
     def list_by_user(
         self,
         email: str,
         *,
         limit: int = 50,
         offset: int = 0,
+        lake_key: Optional[str] = None,
     ) -> List[Catch]:
-        """List all catches for a user, newest first."""
-        email_norm = email.lower().strip()
+        """A user's catches, newest first, optionally one water (lake_key).
 
+        Ordered by date, then save time, then id, so pages never overlap or skip
+        rows that share a date and timestamp."""
+        email_norm = email.lower().strip()
+        p = "%s" if self._use_pg else "?"
+        where = f"email = {p}" + (f" AND lake_key = {p}" if lake_key else "")
+        args: list = [email_norm] + ([lake_key] if lake_key else [])
+        sql = (f"SELECT * FROM catches WHERE {where} "
+               f"ORDER BY date DESC, created_at DESC, id DESC LIMIT {p} OFFSET {p}")
+        args += [max(0, int(limit)), max(0, int(offset))]
         if self._use_pg:
             with self._pg_conn() as conn:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM catches 
-                    WHERE email = %s 
-                    ORDER BY date DESC, created_at DESC
-                    LIMIT %s OFFSET %s
-                    """,
-                    (email_norm, limit, offset),
-                ).fetchall()
+                rows = conn.execute(sql, args).fetchall()
         else:
             with self._sqlite_conn() as conn:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM catches 
-                    WHERE email = ? 
-                    ORDER BY date DESC, created_at DESC
-                    LIMIT ? OFFSET ?
-                    """,
-                    (email_norm, limit, offset),
-                ).fetchall()
-
+                rows = conn.execute(sql, args).fetchall()
         return [self._row_to_catch(dict(row)) for row in rows]
 
-    def count_by_user(self, email: str) -> int:
-        """Count total catches for a user."""
+    def count_by_user(self, email: str, lake_key: Optional[str] = None) -> int:
+        """Count a user's catches (optionally one water)."""
         email_norm = email.lower().strip()
-
+        p = "%s" if self._use_pg else "?"
+        where = f"email = {p}" + (f" AND lake_key = {p}" if lake_key else "")
+        args = [email_norm] + ([lake_key] if lake_key else [])
         if self._use_pg:
             with self._pg_conn() as conn:
-                result = conn.execute(
-                    "SELECT COUNT(*) as count FROM catches WHERE email = %s",
-                    (email_norm,),
-                ).fetchone()
+                result = conn.execute(f"SELECT COUNT(*) as count FROM catches WHERE {where}", args).fetchone()
         else:
             with self._sqlite_conn() as conn:
-                result = conn.execute(
-                    "SELECT COUNT(*) as count FROM catches WHERE email = ?",
-                    (email_norm,),
-                ).fetchone()
-
+                result = conn.execute(f"SELECT COUNT(*) as count FROM catches WHERE {where}", args).fetchone()
         return result["count"] if result else 0
+
+    def page(self, email: str, limit: int, offset: int, lake_key: Optional[str] = None) -> dict:
+        """One page plus paging info, for the list endpoints."""
+        limit = max(1, min(int(limit), self.MAX_PAGE))
+        offset = max(0, int(offset))
+        catches = self.list_by_user(email, limit=limit, offset=offset, lake_key=lake_key)
+        total = self.count_by_user(email, lake_key)
+        has_more = offset + len(catches) < total
+        return {"catches": catches, "total": total, "limit": limit, "offset": offset,
+                "has_more": has_more, "next_offset": offset + len(catches) if has_more else None}
 
     def delete(self, catch_id: str, email: str) -> bool:
         """Delete a catch. Returns True if deleted."""

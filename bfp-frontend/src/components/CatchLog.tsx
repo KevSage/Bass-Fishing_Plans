@@ -37,6 +37,7 @@ import {
   createCatchMobile,
   listCatches,
   listCatchesMobile,
+  listAllCatches,
   deleteCatch as deleteCatchApi,
   deleteCatchMobile,
   updateCatch as updateCatchApi,
@@ -595,6 +596,16 @@ let globalEntriesCache: CatchEntry[] | null = null;
 const API_CACHE_KEY = "bc_api_catches_cache";
 const LAST_CATCH_DEFAULTS_KEY = "bc_last_catch_defaults";
 
+// Offline copy of the server list. With a long history it can exceed the WebView's
+// storage quota; skip the copy then instead of throwing out of a fetch/save/delete.
+function saveCatchCache(entries: CatchEntry[]) {
+  try {
+    localStorage.setItem(API_CACHE_KEY, JSON.stringify(entries));
+  } catch {
+    /* storage full: keep going without the offline copy */
+  }
+}
+
 // Store last used lure/color/species for auto-population
 type LastCatchDefaults = {
   lure?: string;
@@ -730,9 +741,9 @@ export function useCatchLog(
       if (isNative && hasNativeAuth) {
         try {
           console.log('[CatchLog] Fetching via mobile endpoint...');
-          const response = await listCatchesMobile(nativeAuth.userEmail!, nativeAuth.userId!, 500, 0);
-          console.log('[CatchLog] Mobile response catches:', response.catches?.length);
-          apiEntries = response.catches.map(apiRecordToEntry);
+          const records = await listAllCatches((limit, offset) =>
+            listCatchesMobile(nativeAuth.userEmail!, nativeAuth.userId!, limit, offset));
+          apiEntries = records.map(apiRecordToEntry);
         } catch (apiErr) {
           console.warn("Mobile catch fetch failed:", apiErr);
         }
@@ -741,8 +752,8 @@ export function useCatchLog(
         const token = await getToken();
         if (token) {
           try {
-            const response = await listCatches(token, 500, 0);
-            apiEntries = response.catches.map(apiRecordToEntry);
+            const records = await listAllCatches((limit, offset) => listCatches(token, limit, offset));
+            apiEntries = records.map(apiRecordToEntry);
           } catch (apiErr) {
             console.warn("Background fetch failed:", apiErr);
           }
@@ -803,7 +814,7 @@ export function useCatchLog(
 
       // Only update API cache if we actually got data from the API
       if (apiEntries.length > 0) {
-        localStorage.setItem(API_CACHE_KEY, JSON.stringify(apiEntries));
+        saveCatchCache(apiEntries);
       }
 
       setState((s) => {
@@ -1281,7 +1292,7 @@ export function useCatchLog(
 
               // Sync localStorage with optimistic data
               const apiOnlyEntries = updatedEntries.filter((c) => !c.isOffline);
-              localStorage.setItem(API_CACHE_KEY, JSON.stringify(apiOnlyEntries));
+              saveCatchCache(apiOnlyEntries);
               console.log("[CatchLog] Update successful, caches synced");
             } else {
               const token = await getToken();
@@ -1290,7 +1301,7 @@ export function useCatchLog(
 
                 // Sync localStorage with optimistic data
                 const apiOnlyEntries = updatedEntries.filter((c) => !c.isOffline);
-                localStorage.setItem(API_CACHE_KEY, JSON.stringify(apiOnlyEntries));
+                saveCatchCache(apiOnlyEntries);
                 console.log("[CatchLog] Update successful, caches synced");
               }
             }
@@ -1326,13 +1337,13 @@ export function useCatchLog(
           console.log("[CatchLog] Deleting via mobile endpoint:", id);
           await deleteCatchMobile(id, nativeAuth.userEmail, nativeAuth.userId);
           const apiOnly = remaining.filter((c) => !c.isOffline);
-          localStorage.setItem(API_CACHE_KEY, JSON.stringify(apiOnly));
+          saveCatchCache(apiOnly);
         } else {
           const token = await getToken();
           if (token) {
             await deleteCatchApi(id, token);
             const apiOnly = remaining.filter((c) => !c.isOffline);
-            localStorage.setItem(API_CACHE_KEY, JSON.stringify(apiOnly));
+            saveCatchCache(apiOnly);
           }
         }
       } catch (err) {

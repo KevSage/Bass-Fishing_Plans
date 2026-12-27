@@ -587,8 +587,9 @@ async def mobile_member_status(request: MobileStatusRequest, authorization: Opti
 class MobileCatchesRequest(BaseModel):
     email: EmailStr
     user_id: str
-    limit: int = 500
+    limit: int = 500       # older builds ask for 500 once; newer page until has_more is false
     offset: int = 0
+    lake_key: Optional[str] = None   # one water (Lake Home)
 
 
 @router.post("/catches")
@@ -603,15 +604,9 @@ async def mobile_list_catches(request: MobileCatchesRequest, authorization: Opti
     catch_store = CatchStore()
 
     try:
-        catches = catch_store.list_by_user(request.email, limit=request.limit, offset=request.offset)
-        # Convert Catch dataclass objects to dicts for JSON serialization
-        catches_dicts = [asdict(c) for c in catches]
-        return {
-            "catches": catches_dicts,
-            "total": len(catches_dicts),
-            "limit": request.limit,
-            "offset": request.offset,
-        }
+        page = catch_store.page(request.email, request.limit, request.offset, request.lake_key)
+        # total = all of the user's catches (was the size of this page); has_more/next_offset to page
+        return {**page, "catches": [asdict(c) for c in page["catches"]]}
     except Exception as e:
         print(f"[mobile_auth] catches error: {e}")
         return {"catches": [], "total": 0, "error": str(e)}
