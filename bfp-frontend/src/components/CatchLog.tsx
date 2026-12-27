@@ -54,6 +54,7 @@ import {
   formatDateForApi,
   formatTimeForApi,
 } from "@/lib/exif-utils";
+import { localDateString, localTimeString } from "@/lib/catch-dates";
 // IMPORT COMPRESSION UTILITY
 import { compressImage } from "@/lib/image-utils";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
@@ -2163,11 +2164,11 @@ export function CatchFormView({
   const [showManualDateTime, setShowManualDateTime] = useState(false);
   const [manualDate, setManualDate] = useState(() => {
     const d = initialDateTime || (entry?.caughtAt ? new Date(entry.caughtAt) : new Date());
-    return d.toISOString().split('T')[0]; // YYYY-MM-DD
+    return localDateString(d); // YYYY-MM-DD, local (not the UTC day)
   });
   const [manualTime, setManualTime] = useState(() => {
     const d = initialDateTime || (entry?.caughtAt ? new Date(entry.caughtAt) : new Date());
-    return d.toTimeString().slice(0, 5); // HH:MM
+    return localTimeString(d); // HH:MM
   });
 
   // Inline map picker for editing location
@@ -2476,7 +2477,7 @@ export function CatchFormView({
         setShowManualDateTime(true); // Show date/time pickers - no EXIF data
         // Reset to current date/time
         const now = new Date();
-        setManualDate(now.toISOString().split('T')[0]);
+        setManualDate(localDateString(now));
         setManualTime(now.toTimeString().slice(0, 5));
         setCaughtAt(now.toISOString());
       }
@@ -2640,7 +2641,7 @@ export function CatchFormView({
             setExifStatus("none");
             setShowManualDateTime(true);
             const now = new Date();
-            setManualDate(now.toISOString().split('T')[0]);
+            setManualDate(localDateString(now));
             setManualTime(now.toTimeString().slice(0, 5));
             setCaughtAt(now.toISOString());
           }
@@ -2649,7 +2650,7 @@ export function CatchFormView({
           setExifStatus("none");
           setShowManualDateTime(true);
           const now = new Date();
-          setManualDate(now.toISOString().split('T')[0]);
+          setManualDate(localDateString(now));
           setManualTime(now.toTimeString().slice(0, 5));
           setCaughtAt(now.toISOString());
         }

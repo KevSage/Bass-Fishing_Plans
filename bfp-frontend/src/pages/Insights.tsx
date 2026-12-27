@@ -15,6 +15,7 @@ import {
 } from "@/components/UnifiedIcons";
 
 import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { localDateKey } from "@/lib/catch-dates";
 import { WeatherExplorer, useWeatherFilter } from "@/components/insights/WeatherExplorer";
 
 import {
@@ -414,7 +415,7 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
 
     // Days
     const w = Number(e.weight) || 0;
-    const date = e.caughtAt.split("T")[0];
+    const date = localDateKey(e.caughtAt);
     if (!dayMap[date]) dayMap[date] = { weight: 0, count: 0, lures: new Set() };
     dayMap[date].weight += w;
     dayMap[date].count++;
@@ -825,7 +826,7 @@ export function Insights() {
   const lakeCount = stats.lakes.length;
   const lureCount = stats.topLures.length;
   const tripCount = useMemo(() => {
-    const uniqueDates = new Set(entries.map(e => e.caughtAt.split('T')[0]));
+    const uniqueDates = new Set(entries.map(e => localDateKey(e.caughtAt)));
     return uniqueDates.size;
   }, [entries]);
 
@@ -937,7 +938,7 @@ export function Insights() {
     } else if (activeView === "lakes" && selectedLake) {
       data = data.filter((e) => e.lakeName === selectedLake);
     } else if (activeView === "best_day" && stats.bestDay) {
-      data = data.filter((e) => e.caughtAt.startsWith(stats.bestDay!.date));
+      data = data.filter((e) => localDateKey(e.caughtAt) === stats.bestDay!.date);
     }
 
     if (activeFilter) {

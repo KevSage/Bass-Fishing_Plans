@@ -292,6 +292,34 @@ def reresolve_catches(
     }
 
 
+class FixCatchDatesRequest(BaseModel):
+    email: str                        # one account per call (review each user's report)
+    dry_run: bool = True              # preview by default
+    apply: str = "none"               # "standard" (one-day fixes) or "ids" (exactly catch_ids)
+    catch_ids: Optional[List[str]] = None
+
+
+@router.post("/fix-catch-dates")
+def fix_catch_dates(
+    request: FixCatchDatesRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Catches the app saved a day (or more) ahead: evening catches were stored on
+    the UTC day, and each edit-and-save shifted them again (fixed in the app on
+    Dec 27, 2026). Preview with dry_run=true; apply "standard" for the one-day
+    fixes, and "ids" for reviewed rows. Then run /admin/backfill-catch-weather."""
+    verify_admin(password)
+    if request.apply not in ("none", "standard", "ids"):
+        raise HTTPException(status_code=400, detail="apply must be none, standard or ids")
+    if not request.dry_run and request.apply == "none":
+        raise HTTPException(status_code=400, detail="dry_run=false needs apply=standard or apply=ids")
+
+    from app.services.catch_dates import fix_catch_dates as run
+
+    return {"email": request.email, **run(request.email, dry_run=request.dry_run,
+                                           apply=request.apply, catch_ids=request.catch_ids)}
+
+
 class BackfillCatchWeatherRequest(BaseModel):
     email: Optional[str] = None       # one user; omit for every subscriber
     dry_run: bool = True              # preview by default; set false to apply
