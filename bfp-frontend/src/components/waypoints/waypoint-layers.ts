@@ -20,6 +20,11 @@ const L_LINE = "cast-guide-line";
 const SRC_SIM = "sim-position";
 const L_SIM = "sim-position-dot";
 export const SIM_COLOR = "#a78bfa";
+const SRC_HL = "wp-highlight";
+const L_HL_PULSE = "wp-highlight-pulse";
+const L_HL_LINE = "wp-highlight-line";
+const L_HL_LABEL = "wp-highlight-label";
+const L_HL_ME = "wp-highlight-me";
 
 export const CATEGORY_COLOR: Record<string, string> = {
   dock: "#4fb3ff", laydown: "#c08457", brush: "#7bd88f", grass: "#3ecf8e", rock: "#b8c2cc", other: "#f5d76e",
@@ -95,6 +100,77 @@ export function drawGuide(map: mapboxgl.Map, from: LatLng | null, target: Waypoi
   }
 }
 
+// ---- highlight: "you are here, it is there" after picking a waypoint in the list
+let pulseFrame = 0;
+
+function stopPulse() {
+  if (pulseFrame) cancelAnimationFrame(pulseFrame);
+  pulseFrame = 0;
+}
+
+/**
+ * Highlight one waypoint: pulsing ring, dashed line from `from` (if known) and
+ * a label at the middle of the line ("85 yd · NE"). null clears it.
+ * The pulse runs ~3 cycles, then settles to a steady ring.
+ */
+export function drawHighlight(map: mapboxgl.Map, from: LatLng | null, w: Waypoint | null, label: string | null) {
+  stopPulse();
+  try {
+    const features: GeoJSON.Feature[] = [];
+    if (w) {
+      features.push({ type: "Feature", geometry: { type: "Point", coordinates: [w.lng, w.lat] }, properties: { kind: "pulse", color: CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other } });
+      if (from) {
+        features.push({ type: "Feature", geometry: { type: "LineString", coordinates: [[from.lng, from.lat], [w.lng, w.lat]] }, properties: { kind: "line" } });
+        features.push({ type: "Feature", geometry: { type: "Point", coordinates: [from.lng, from.lat] }, properties: { kind: "me" } });
+        if (label) {
+          features.push({ type: "Feature", geometry: { type: "Point", coordinates: [(from.lng + w.lng) / 2, (from.lat + w.lat) / 2] }, properties: { kind: "label", text: label } });
+        }
+      }
+    }
+    const data: GeoJSON.FeatureCollection = { type: "FeatureCollection", features };
+    const src = map.getSource(SRC_HL) as mapboxgl.GeoJSONSource | undefined;
+    if (src) src.setData(data);
+    else {
+      map.addSource(SRC_HL, { type: "geojson", data });
+      const below = map.getLayer(L_TARGET) ? L_TARGET : undefined;
+      map.addLayer({ id: L_HL_LINE, type: "line", source: SRC_HL, filter: ["==", ["get", "kind"], "line"],
+        layout: { "line-cap": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 2.5, "line-dasharray": [1.5, 1.5], "line-opacity": 0.9 } }, below);
+      map.addLayer({ id: L_HL_ME, type: "circle", source: SRC_HL, filter: ["==", ["get", "kind"], "me"],
+        paint: { "circle-radius": 6, "circle-color": "#4f8dff", "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 } }, below);
+      map.addLayer({ id: L_HL_PULSE, type: "circle", source: SRC_HL, filter: ["==", ["get", "kind"], "pulse"],
+        paint: { "circle-radius": 14, "circle-color": "rgba(0,0,0,0)", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 3, "circle-stroke-opacity": 0.9 } }, below);
+      try {
+        map.addLayer({ id: L_HL_LABEL, type: "symbol", source: SRC_HL, filter: ["==", ["get", "kind"], "label"],
+          layout: { "text-field": ["get", "text"], "text-size": 13, "text-allow-overlap": true, "text-ignore-placement": true },
+          paint: { "text-color": "#ffffff", "text-halo-color": "rgba(10,14,21,0.95)", "text-halo-width": 2.2 } });
+      } catch {
+        /* no glyphs offline: line + pulse only */
+      }
+    }
+    if (!w || typeof requestAnimationFrame === "undefined") return;
+    const t0 = performance.now();
+    const CYCLE = 1300, CYCLES = 3;
+    const step = (t: number) => {
+      const e = t - t0;
+      if (!map.getLayer(L_HL_PULSE)) return;
+      if (e > CYCLE * CYCLES) {
+        map.setPaintProperty(L_HL_PULSE, "circle-radius", 16);
+        map.setPaintProperty(L_HL_PULSE, "circle-stroke-opacity", 0.9);
+        pulseFrame = 0;
+        return;
+      }
+      const k = (e % CYCLE) / CYCLE;                 // 0..1 per cycle
+      map.setPaintProperty(L_HL_PULSE, "circle-radius", 12 + 30 * k);
+      map.setPaintProperty(L_HL_PULSE, "circle-stroke-opacity", 0.95 * (1 - k));
+      pulseFrame = requestAnimationFrame(step);
+    };
+    pulseFrame = requestAnimationFrame(step);
+  } catch {
+    /* style not ready */
+  }
+}
+
 /** "Set my position" test marker (purple boat dot); null removes it. */
 export function drawSim(map: mapboxgl.Map, pos: LatLng | null) {
   try {
@@ -117,8 +193,9 @@ export function drawSim(map: mapboxgl.Map, pos: LatLng | null) {
 
 export function removeWaypointLayers(map: mapboxgl.Map) {
   try {
-    for (const id of [L_SIM, L_LABEL, L_DOT, L_TARGET, L_LINE, L_RING]) if (map.getLayer(id)) map.removeLayer(id);
-    for (const id of [SRC_SIM, SRC_WP, SRC_GUIDE]) if (map.getSource(id)) map.removeSource(id);
+    stopPulse();
+    for (const id of [L_HL_LABEL, L_HL_ME, L_HL_PULSE, L_HL_LINE, L_SIM, L_LABEL, L_DOT, L_TARGET, L_LINE, L_RING]) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of [SRC_HL, SRC_SIM, SRC_WP, SRC_GUIDE]) if (map.getSource(id)) map.removeSource(id);
   } catch {
     /* style reloading */
   }

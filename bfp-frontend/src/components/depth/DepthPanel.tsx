@@ -6,13 +6,15 @@
 // Live depth under you (Follow), depth checks and instruments live in Finder
 // sessions (FinderOverlay); Members hides this panel while a session is shown.
 //
-// Depth band: a "Band" button under the Depth toggle opens DepthBandControl;
+// The Depth and Band buttons live in the Map tools menu (components/MapToolsMenu,
+// state in lib/map-tools). Depth band: "Depth band" in that menu opens DepthBandControl;
 // the band (shared with Finder) highlights a bottom-depth range + its edge lines.
 //
 // While on, map taps belong to this panel (Members' tap handler checks
 // isDepthTapActive() and steps aside).
 
 import { useEffect, useRef, useState } from "react";
+import { setMapTools, useMapTools } from "@/lib/map-tools";
 import mapboxgl from "mapbox-gl";
 import {
   DepthLake, DepthModel, LakeLevel, confidenceLabel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom,
@@ -54,13 +56,14 @@ type Props = { map: mapboxgl.Map | null; mapReady: boolean; email?: string | nul
 export default function DepthPanel({ map, mapReady }: Props) {
   const [lakes, setLakes] = useState<DepthLake[]>([]);
   const [visibleLake, setVisibleLake] = useState<DepthLake | null>(null);
-  const [on, setOn] = useState(false);
+  const { depthOn: on, bandOpen } = useMapTools();
+  const setOn = (v: boolean) => setMapTools({ depthOn: v });
+  const setBandOpen = (v: boolean) => setMapTools({ bandOpen: v });
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const [level, setLevel] = useState<LakeLevel | null>(null);
   const [label, setLabel] = useState<string | null>(null);
   const [hidden, setHidden] = useState(false);   // card closed; the next tap reopens it
-  const [bandOpen, setBandOpen] = useState(false);
   const band = useDepthBand();
   const modelRef = useRef<DepthModel | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
@@ -165,6 +168,12 @@ export default function DepthPanel({ map, mapReady }: Props) {
     if (!visibleLake && on) setOn(false);
   }, [visibleLake, on]);
 
+  // Tell the Map tools menu whether Depth is available here.
+  useEffect(() => {
+    setMapTools({ depthAvailable: !!visibleLake });
+  }, [visibleLake]);
+  useEffect(() => () => setMapTools({ depthAvailable: false, depthOn: false, bandOpen: false }), []);
+
   if (!visibleLake) return null;
 
   const levelLine = level
@@ -177,18 +186,6 @@ export default function DepthPanel({ map, mapReady }: Props) {
 
   return (
     <>
-      <button onClick={() => setOn((v) => !v)} style={{ ...st.toggle, ...(on ? st.toggleOn : {}) }} aria-label="Depth map">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-          <path d="M3 7c3 0 3-2 6-2s3 2 6 2 3-2 6-2" /><path d="M3 12c3 0 3-2 6-2s3 2 6 2 3-2 6-2" /><path d="M12 15v6m-3-3 3 3 3-3" />
-        </svg>
-        Depth
-      </button>
-      {on && !loading && !failed && (
-        <button onClick={() => setBandOpen((v) => !v)} style={{ ...st.bandBtn, ...(band.on ? st.bandBtnOn : {}) }} aria-label="Depth band">
-          <span style={st.bandSwatch} />
-          {band.on ? bandLabel(band) : "Band"}
-        </button>
-      )}
       {on && bandOpen && (
         <DepthBandControl bottom={ABOVE_DOCK} personal={!!visibleLake.personal} onClose={() => setBandOpen(false)} />
       )}

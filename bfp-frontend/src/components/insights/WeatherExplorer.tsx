@@ -10,6 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { CatchEntry, LURE_OPTIONS } from "@/components/CatchLog";
+import { localDateKey } from "@/lib/catch-dates";
 
 // ---------------------------------------------------------------------------
 // Dimensions
@@ -164,7 +165,7 @@ export function WeatherExplorer({ entries, wf, activeFilter, setActiveFilter }: 
       weighed: weighed.length,
       avg: weighed.length ? total / weighed.length : 0,
       max: weighed.length ? Math.max(...weighed.map((e) => Number(e.weight))) : 0,
-      trips: new Set(scoped.map((e) => e.caughtAt.split("T")[0])).size,
+      trips: new Set(scoped.map((e) => localDateKey(e.caughtAt))).size,
       lakes: new Set(scoped.map((e) => e.lakeName || "Unknown Water")).size,
     };
   }, [scoped]);

@@ -133,6 +133,16 @@ class ForegroundSource implements LocationSource {
   }
 }
 
+/** Screen on/off (iOS). Use lib/keep-awake, which combines session + Cast Guide. */
+export async function nativeKeepAwake(on: boolean): Promise<void> {
+  if (Capacitor.getPlatform() !== "ios" || !Capacitor.isPluginAvailable("SessionLocation")) return;
+  try {
+    await SessionLocation.setKeepAwake({ enabled: on });
+  } catch {
+    /* optional */
+  }
+}
+
 export function createLocationSource(): LocationSource {
   const native = Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("SessionLocation");
   return native ? new NativeSource() : new ForegroundSource();

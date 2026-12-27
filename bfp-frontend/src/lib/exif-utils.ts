@@ -5,6 +5,7 @@
  */
 
 import exifr from "exifr";
+import { localDateString, localTimeString } from "./catch-dates";
 
 export type ExifData = {
   latitude: number | null;
@@ -173,15 +174,17 @@ export async function hasGpsData(file: File): Promise<boolean> {
 }
 
 /**
- * Format a Date to YYYY-MM-DD string.
+ * Format a Date to YYYY-MM-DD in LOCAL time (the catch's wall-clock day).
+ * Never use toISOString() here: that is the UTC day, which put evening catches
+ * on the next day (see lib/catch-dates.ts).
  */
 export function formatDateForApi(date: Date): string {
-  return date.toISOString().split("T")[0];
+  return localDateString(date);
 }
 
 /**
- * Format a Date to HH:MM string.
+ * Format a Date to HH:MM in local time.
  */
 export function formatTimeForApi(date: Date): string {
-  return date.toTimeString().slice(0, 5);
+  return localTimeString(date);
 }

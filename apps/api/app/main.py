@@ -374,35 +374,33 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
             detail=f"Invalid access_type: '{access_type}'. Must be 'boat' or 'bank'."
         )
     
-    admin_override = request.headers.get("X-Admin-Override") == "true"
-
     # FREE_MODE: All authenticated users are treated as members
     is_member = True if FREE_MODE else subs.is_active(email)
 
-    if not admin_override:
-        # Subscription check (skipped in FREE_MODE since is_member is always True)
-        if not is_member:
-            raise HTTPException(
-                status_code=403,
-                detail="Subscription required to generate scouting reports."
-            )
+    # No bypass header: an unauthenticated "X-Admin-Override: true" used to skip
+    # both checks below. Admin/test accounts use RATE_LIMIT_BYPASS_EMAILS.
+    if not is_member:
+        raise HTTPException(
+            status_code=403,
+            detail="Subscription required to generate scouting reports."
+        )
 
-        # Universal rate limiting (applies to everyone)
-        if not rate_limits.is_within_daily_limit(email, limit=DAILY_PLAN_LIMIT):
-            # Calculate seconds until midnight for frontend display
-            now = datetime.now()
-            midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-            seconds_remaining = int((midnight - now).total_seconds())
+    # Universal rate limiting (applies to everyone)
+    if not rate_limits.is_within_daily_limit(email, limit=DAILY_PLAN_LIMIT):
+        # Calculate seconds until midnight for frontend display
+        now = datetime.now()
+        midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        seconds_remaining = int((midnight - now).total_seconds())
 
-            raise HTTPException(
-                status_code=429,
-                detail={
-                    "error": "rate_limit_member",
-                    "message": f"You've used your {DAILY_PLAN_LIMIT} daily scouting reports. New insights reset at midnight.",
-                    "seconds_remaining": seconds_remaining
-                }
-            )
-    
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "rate_limit_member",
+                "message": f"You've used your {DAILY_PLAN_LIMIT} daily scouting reports. New insights reset at midnight.",
+                "seconds_remaining": seconds_remaining
+            }
+        )
+
     try:
         weather = await get_weather_snapshot(latitude, longitude)
     except Exception as e:
@@ -461,7 +459,6 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         "longitude": longitude,
         "trip_date": trip_date,
         "access_type": access_type,
-        "subscriber_email": email if is_member else None,
         "phase": phase,
         # Core
         "temp_f": weather["temp_f"],
@@ -544,14 +541,26 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
 # PLAN VIEWING
 # ========================================
 
+def public_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """A stored plan as anyone holding its share link may see it.
+
+    Plan links are public by token, so never return who generated the plan.
+    Plans saved before Dec 2026 carry conditions.subscriber_email; drop it."""
+    conditions = plan.get("conditions")
+    if isinstance(conditions, dict) and "subscriber_email" in conditions:
+        plan = {**plan, "conditions": {k: v for k, v in conditions.items() if k != "subscriber_email"}}
+    return plan
+
+
 @app.get("/plan/view/{token}")
 async def plan_view(token: str):
     plan_data = plan_links.get_plan(token)
     if not plan_data:
         raise HTTPException(status_code=404, detail="Plan not found")
+    plan = public_plan(plan_data["plan"])
     return {
-        "plan": plan_data["plan"],
-        "plan_url": plan_data["plan"].get("plan_url") or f"{WEB_BASE_URL}/plan?token={token}",
+        "plan": plan,
+        "plan_url": plan.get("plan_url") or f"{WEB_BASE_URL}/plan?token={token}",
         "created_at": plan_data["created_at"],
         "views": plan_data["views"],
     }
