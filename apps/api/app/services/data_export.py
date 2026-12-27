@@ -1,0 +1,184 @@
+# apps/api/app/services/data_export.py
+"""
+Download my data ("Manage data & privacy"): one ZIP with everything stored for
+an account.
+
+Coverage is the same table list account deletion uses (account_deletion.TABLES),
+so whatever deletion removes, export includes; a new table added there shows up
+here automatically.
+
+ZIP contents:
+  README.txt      what each file is
+  catches.csv     one row per catch (opens in Excel / Numbers / Sheets)
+  waypoints.gpx   saved waypoints (imports into Garmin, Lowrance, Humminbird,
+                  Navionics, Google Earth)
+  sessions.gpx    one track per Finder session that recorded GPS
+  trips.json      trips as Journey shows them (services/trips.py)
+  data/<table>.json  every stored row, table by table
+
+Left out:
+  - Push device tokens (the token column; a device credential, not the user's data).
+  - Binary depth grids of personal charts (listed with their size; the chart's
+    settings are included).
+  - Payment records kept after deletion (StoreKit transactions, Stripe webhook
+    logs) aren't part of the account's data tables; the subscriber record is.
+  - Photos are linked by URL in catches.csv, not copied into the ZIP.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import zipfile
+from datetime import date, datetime, timezone
+from decimal import Decimal
+from typing import Any, Dict, List, Optional
+from xml.sax.saxutils import escape
+
+from app.services.account_deletion import TABLES, _Db
+
+DROP_COLUMNS = {"device_tokens": {"token", "device_token"}}
+
+CATCH_COLUMNS = [
+    "date", "time", "species", "weight", "length", "lure", "color", "notes", "lake_name", "city", "state",
+    "lat", "lng", "temp", "wind_speed", "wind_direction", "pressure", "sky_condition", "water_temp",
+    "photo_url", "session_id", "lake_key", "id", "created_at",
+]
+
+
+def _json_safe(v: Any) -> Any:
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return {"binary_bytes": len(bytes(v)), "note": "binary data not included"}
+    if isinstance(v, (datetime, date)):
+        return v.isoformat()
+    if isinstance(v, Decimal):
+        return float(v)
+    if isinstance(v, str) and v[:1] in "[{":
+        try:
+            return json.loads(v)
+        except ValueError:
+            return v
+    return v
+
+
+def collect(email: str, data_dir: Optional[str] = None) -> Dict[str, List[Dict[str, Any]]]:
+    """{table: [rows]} for every account table, JSON-safe, secrets dropped."""
+    email = email.lower().strip()
+    if not email:
+        raise ValueError("email required")
+    db = _Db(data_dir)
+    out: Dict[str, List[Dict[str, Any]]] = {}
+    try:
+        for table, col, filename in TABLES:
+            drop = DROP_COLUMNS.get(table, set())
+            out[table] = [{k: _json_safe(v) for k, v in row.items() if k not in drop}
+                          for row in db.select(table, filename, col, email)]
+    finally:
+        db.close()
+    return out
+
+
+# ---------------------------------------------------------------- formats
+def catches_csv(catches: List[Dict[str, Any]]) -> str:
+    cols = CATCH_COLUMNS + sorted({k for c in catches for k in c} - set(CATCH_COLUMNS) - {"email"})
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+    w.writeheader()
+    for c in sorted(catches, key=lambda c: (str(c.get("date") or ""), str(c.get("time") or ""))):
+        w.writerow({k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in c.items()})
+    return buf.getvalue()
+
+
+def _gpx(body: List[str]) -> str:
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+            '<gpx version="1.1" creator="Clarity" xmlns="http://www.topografix.com/GPX/1/1">\n'
+            + "\n".join(body) + "\n</gpx>\n")
+
+
+def _num(v) -> Optional[float]:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def waypoints_gpx(waypoints: List[Dict[str, Any]]) -> str:
+    body = []
+    for w in waypoints:
+        lat, lng = _num(w.get("lat")), _num(w.get("lng"))
+        if lat is None or lng is None or w.get("deleted"):
+            continue
+        desc = " · ".join(str(x) for x in (w.get("lake_name"), w.get("category"),
+                                          f"{w['depth_ft']} ft" if w.get("depth_ft") is not None else None,
+                                          w.get("note")) if x)
+        body.append(f'  <wpt lat="{lat:.7f}" lon="{lng:.7f}"><name>{escape(str(w.get("name") or "Waypoint"))}</name>'
+                    + (f"<desc>{escape(desc)}</desc>" if desc else "") + "</wpt>")
+    return _gpx(body)
+
+
+def _iso(ts_ms) -> Optional[str]:
+    t = _num(ts_ms)
+    if t is None:
+        return None
+    return datetime.fromtimestamp(t / 1000, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def sessions_gpx(sessions: List[Dict[str, Any]]) -> str:
+    body = []
+    for s in sorted(sessions, key=lambda s: str(s.get("started_at") or "")):
+        track = s.get("track") if isinstance(s.get("track"), list) else []
+        pts = []
+        for p in track:
+            if not isinstance(p, dict):
+                continue
+            lat, lng = _num(p.get("lat")), _num(p.get("lng"))
+            if lat is None or lng is None:
+                continue
+            t = _iso(p.get("ts"))
+            pts.append(f'      <trkpt lat="{lat:.7f}" lon="{lng:.7f}">' + (f"<time>{t}</time>" if t else "") + "</trkpt>")
+        if not pts:
+            continue
+        name = f"{s.get('lake_name') or 'Session'} {str(s.get('started_at') or '')[:10]}".strip()
+        body.append(f"  <trk><name>{escape(name)}</name>\n    <trkseg>\n" + "\n".join(pts) + "\n    </trkseg>\n  </trk>")
+    return _gpx(body)
+
+
+README = """Clarity data export for {email}
+Created {created} (UTC)
+
+catches.csv     Every catch you logged, one per row. Photos are linked by URL.
+waypoints.gpx   Your waypoints. Import into Garmin, Lowrance, Humminbird,
+                Navionics or Google Earth.
+sessions.gpx    GPS tracks recorded during Finder sessions.
+trips.json      Your trips as Journey groups them.
+data/           Everything stored for your account, one JSON file per table.
+
+Counts:
+{counts}
+
+Not included: push-notification device tokens, and the binary depth grids of
+personal charts (their settings are in data/personal_charts.json).
+"""
+
+
+def build_zip(email: str, data_dir: Optional[str] = None) -> bytes:
+    data = collect(email, data_dir)
+    from app.services.trips import build_trips
+    try:
+        trips = build_trips(data.get("catches", []), data.get("fishing_sessions", []))
+    except Exception as e:  # export must not fail on a derived view
+        trips = [{"error": f"trips unavailable: {type(e).__name__}"}]
+    counts = "\n".join(f"  {t}: {len(rows)}" for t, rows in data.items() if rows) or "  (no data stored)"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", README.format(email=email.lower().strip(), counts=counts,
+                                               created=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")))
+        z.writestr("catches.csv", catches_csv(data.get("catches", [])))
+        z.writestr("waypoints.gpx", waypoints_gpx(data.get("waypoints", [])))
+        z.writestr("sessions.gpx", sessions_gpx(data.get("fishing_sessions", [])))
+        z.writestr("trips.json", json.dumps(trips, indent=2, default=str))
+        for table, rows in data.items():
+            if rows:
+                z.writestr(f"data/{table}.json", json.dumps(rows, indent=2, default=str))
+    return buf.getvalue()

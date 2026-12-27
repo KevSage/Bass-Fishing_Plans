@@ -312,6 +312,19 @@ async def admin_delete_account(
         raise HTTPException(status_code=502, detail=str(e))
 
 
+@router.get("/export-account")
+def admin_export_account(
+    email: str,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """ZIP of everything stored for an account, for data requests sent to
+    support. Same export as the in-app button (services/data_export.py)."""
+    verify_admin(password)
+    from app.routes.account import zip_response
+    from app.services.data_export import build_zip
+    return zip_response(build_zip(email))
+
+
 class BackfillLakeKeysRequest(BaseModel):
     email: Optional[str] = None       # omit for every subscriber
     dry_run: bool = True              # preview by default
