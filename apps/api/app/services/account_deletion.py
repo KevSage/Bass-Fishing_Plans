@@ -105,6 +105,20 @@ class _Db:
             cur = conn.execute(sql, args)
             return cur.fetchone()[0] if sql.lstrip().upper().startswith("SELECT") else cur.rowcount
 
+    def select(self, table: str, filename: str, col: str, email: str) -> List[Dict[str, Any]]:
+        """Every row the email owns in `table`, as dicts; [] if the table doesn't exist."""
+        if not self._exists(table, filename):
+            return []
+        sql = f"SELECT * FROM {table} WHERE {col} = ?"
+        if self.pg:
+            cur = self.conn.execute(sql.replace("?", "%s"), (email,))
+        else:
+            conn = self._sqlite(filename)
+            with conn:
+                cur = conn.execute(sql, (email,))
+        names = [d[0] for d in cur.description]
+        return [dict(zip(names, r)) for r in cur.fetchall()]
+
     def photo_urls(self, email: str) -> List[str]:
         if not self._exists("catches", "catches.sqlite3"):
             return []
