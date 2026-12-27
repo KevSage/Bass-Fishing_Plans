@@ -19,6 +19,7 @@ class FavoriteLake:
     lake_id: str
     lake_type: str  # 'known' or 'custom'
     added_at: str
+    lake_key: Optional[str] = None  # stable water key (services/lake_keys.py)
 
 
 class UserLakeStore:
@@ -61,6 +62,7 @@ class UserLakeStore:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_favorite_lakes_email ON user_favorite_lakes(email);"
             )
+            conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN IF NOT EXISTS lake_key TEXT")
             conn.commit()
 
     def _row_to_favorite(self, row: dict) -> FavoriteLake:
@@ -69,6 +71,7 @@ class UserLakeStore:
             lake_id=row["lake_id"],
             lake_type=row["lake_type"],
             added_at=str(row["added_at"]),
+            lake_key=row.get("lake_key"),
         )
 
     # -------------------------
@@ -98,12 +101,17 @@ class UserLakeStore:
                 );
                 """
             )
+            try:
+                conn.execute("ALTER TABLE user_favorite_lakes ADD COLUMN lake_key TEXT")
+            except sqlite3.OperationalError:
+                pass  # already exists
             conn.commit()
 
     # -------------------------
     # Public API
     # -------------------------
-    def add(self, email: str, lake_id: str, lake_type: str) -> bool:
+    def add(self, email: str, lake_id: str, lake_type: str,
+            lat: Optional[float] = None, lng: Optional[float] = None) -> bool:
         """
         Add a lake to user's favorites.
         Returns True if added, False if already exists.
@@ -125,6 +133,7 @@ class UserLakeStore:
                         (email_norm, lake_id, lake_type),
                     )
                     conn.commit()
+                    self._key_new(email_norm, lake_id, lake_type, lat, lng)
                     return True
                 except Exception:
                     return False
@@ -139,6 +148,7 @@ class UserLakeStore:
                         (email_norm, lake_id, lake_type),
                     )
                     conn.commit()
+                    self._key_new(email_norm, lake_id, lake_type, lat, lng)
                     return True
                 except Exception:
                     return False
@@ -173,6 +183,27 @@ class UserLakeStore:
                 )
                 conn.commit()
                 return cursor.rowcount > 0
+
+    def _key_new(self, email, lake_id, lake_type, lat, lng) -> None:
+        try:
+            from app.services.lake_keys import key_for_row
+            self.set_key(email, lake_id, lake_type, key_for_row(lake_type, lake_id, None, lat, lng))
+        except Exception as e:  # a missing key is fine; failing the add is not
+            print(f"[UserLakeStore] lake_key skipped: {e}")
+
+    def set_key(self, email: str, lake_id: str, lake_type: str, lake_key: Optional[str]) -> None:
+        p = "%s" if self._use_pg else "?"
+        sql = (f"UPDATE user_favorite_lakes SET lake_key = {p} "
+               f"WHERE email = {p} AND lake_id = {p} AND lake_type = {p}")
+        args = (lake_key, email.lower().strip(), lake_id, lake_type)
+        if self._use_pg:
+            with self._pg_conn() as conn:
+                conn.execute(sql, args)
+                conn.commit()
+        else:
+            with self._sqlite_conn() as conn:
+                conn.execute(sql, args)
+                conn.commit()
 
     def list_by_user(self, email: str) -> List[FavoriteLake]:
         """List all favorite lakes for a user."""

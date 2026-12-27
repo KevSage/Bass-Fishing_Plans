@@ -56,6 +56,9 @@ class Catch:
     # that save the local day correctly (Dec 27, 2026+). NULL = saved by an older
     # build, whose evening dates may be a day ahead (services/catch_dates.py).
     utc_offset_min: Optional[int] = None
+    # Stable water key (services/lake_keys.py): cat:/custom:/gnis:/nhd:. Kept in
+    # step by the server whenever the lake fields or position change.
+    lake_key: Optional[str] = None
 
 
 class CatchStore:
@@ -121,6 +124,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp_source TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS session_id TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS utc_offset_min INTEGER",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS lake_key TEXT",
             ):
                 conn.execute(ddl)
             conn.execute(
@@ -164,6 +168,7 @@ class CatchStore:
             water_temp_source=row.get("water_temp_source"),
             session_id=row.get("session_id"),
             utc_offset_min=int(row["utc_offset_min"]) if row.get("utc_offset_min") is not None else None,
+            lake_key=row.get("lake_key"),
         )
 
     # -------------------------
@@ -228,6 +233,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN water_temp_source TEXT",
                 "ALTER TABLE catches ADD COLUMN session_id TEXT",
                 "ALTER TABLE catches ADD COLUMN utc_offset_min INTEGER",
+                "ALTER TABLE catches ADD COLUMN lake_key TEXT",
             ):
                 try:
                     conn.execute(ddl)
@@ -425,6 +431,7 @@ class CatchStore:
             self.update(catch_id, email_norm, session_id=session_id)
         if utc_offset_min is not None:
             self.update(catch_id, email_norm, utc_offset_min=utc_offset_min)
+        self.refresh_lake_key(catch_id, email_norm)
         return catch_id
 
     def get(self, catch_id: str, email: str) -> Optional[Catch]:
@@ -523,13 +530,33 @@ class CatchStore:
                 conn.commit()
                 return cursor.rowcount > 0
 
-    def update(
+    LAKE_FIELDS = ("lake_type", "lake_id", "lake_name", "lat", "lng")
+
+    def update(self, catch_id: str, email: str, **kwargs) -> Optional[Catch]:
+        """Update an existing catch; keeps lake_key in step with the lake fields."""
+        updated = self._update_fields(catch_id, email, **kwargs)
+        if updated and "lake_key" not in kwargs and any(k in kwargs for k in self.LAKE_FIELDS):
+            updated = self.refresh_lake_key(catch_id, email, updated) or updated
+        return updated
+
+    def refresh_lake_key(self, catch_id: str, email: str, current: Optional[Catch] = None) -> Optional[Catch]:
+        """Recompute and store lake_key from the row's lake fields (best effort)."""
+        from app.services.lake_keys import key_for_row
+        c = current or self.get(catch_id, email)
+        if not c:
+            return None
+        key = key_for_row(c.lake_type, c.lake_id, c.lake_name, c.lat, c.lng)
+        if key == c.lake_key:
+            return c
+        return self._update_fields(catch_id, email, lake_key=key)
+
+    def _update_fields(
         self,
         catch_id: str,
         email: str,
         **kwargs
     ) -> Optional[Catch]:
-        """Update an existing catch."""
+        """Write the given columns (no derived fields)."""
         email_norm = email.lower().strip()
 
         # ✅ Add new fields to allowed set
@@ -539,7 +566,7 @@ class CatchStore:
             "lake_name", "city", "state", "source",
             "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
             "weather_source", "water_temp", "water_temp_source",
-            "session_id", "utc_offset_min",
+            "session_id", "utc_offset_min", "lake_key",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if isinstance(updates.get("lake_name"), str):

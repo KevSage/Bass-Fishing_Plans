@@ -77,6 +77,7 @@ class CatchResponse(BaseModel):
     weather_source: Optional[str] = None
     water_temp: Optional[float] = None
     water_temp_source: Optional[str] = None
+    lake_key: Optional[str] = None
 
 
 # =============================================================================
@@ -189,6 +190,7 @@ async def list_catches(
                 weather_source=c.weather_source,
                 water_temp=c.water_temp,
                 water_temp_source=c.water_temp_source,
+                lake_key=c.lake_key,
             ).model_dump()
             for c in catches
         ],
@@ -242,6 +244,7 @@ async def get_catch(
             weather_source=catch.weather_source,
             water_temp=catch.water_temp,
             water_temp_source=catch.water_temp_source,
+            lake_key=catch.lake_key,
         ).model_dump()
     }
 
@@ -329,6 +332,7 @@ async def update_catch(
             weather_source=updated_catch.weather_source,
             water_temp=updated_catch.water_temp,
             water_temp_source=updated_catch.water_temp_source,
+            lake_key=updated_catch.lake_key,
         ).model_dump()
     }
 
@@ -410,6 +414,7 @@ async def list_catches_by_lake(
                 weather_source=c.weather_source,
                 water_temp=c.water_temp,
                 water_temp_source=c.water_temp_source,
+                lake_key=c.lake_key,
             ).model_dump()
             for c in catches
         ],

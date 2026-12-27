@@ -55,7 +55,8 @@ def get_known_lakes() -> List[Dict]:
         from app.services.lake_catalog import LakeCatalogStore
         saved = LakeCatalogStore().load()
         if saved:
-            _known_lakes_cache = saved
+            from app.services.lake_keys import ensure_catalog_ids
+            _known_lakes_cache = ensure_catalog_ids(saved)
             print(f"[Lakes] Loaded {len(saved)} known lakes from Postgres")
             return _known_lakes_cache
     except Exception as e:
@@ -73,7 +74,8 @@ def get_known_lakes() -> List[Dict]:
     for path in fallback_paths:
         if os.path.exists(path):
             with open(path, "r") as f:
-                _known_lakes_cache = json.load(f)
+                from app.services.lake_keys import ensure_catalog_ids
+                _known_lakes_cache = ensure_catalog_ids(json.load(f))
                 print(f"[Lakes] Loaded {len(_known_lakes_cache)} known lakes from {path}")
                 return _known_lakes_cache
 
@@ -194,6 +196,8 @@ class CustomLakeResponse(BaseModel):
 class AddFavoriteRequest(BaseModel):
     lake_id: str
     lake_type: str  # 'known' or 'custom'
+    lat: Optional[float] = None  # the lake's position: tells apart catalog lakes that share a name
+    lng: Optional[float] = None
 
 class ResolveLakeRequest(BaseModel):
     lat: float
@@ -473,7 +477,7 @@ async def add_favorite(
     # Known lakes: no validation needed. lakes.json lives in the frontend only.
     # The frontend already verified the lake exists via hydrateLakeData before sending.
 
-    added = user_lake_store.add(email, request.lake_id, request.lake_type)
+    added = user_lake_store.add(email, request.lake_id, request.lake_type, request.lat, request.lng)
     
     return {
         "success": True,
@@ -525,6 +529,7 @@ async def list_favorites(
             # (lakes.json lives in frontend only, not accessible to backend)
             hydrated.append({
                 "lake_id": fav.lake_id,
+                "lake_key": fav.lake_key,
                 "lake_type": "known",
                 "added_at": fav.added_at,
             })
@@ -534,6 +539,7 @@ async def list_favorites(
             if lake:
                 hydrated.append({
                     "lake_id": fav.lake_id,
+                    "lake_key": fav.lake_key or f"custom:{fav.lake_id}",
                     "lake_type": "custom",
                     "name": lake.name,
                     "lat": lake.lat,
@@ -579,6 +585,7 @@ async def resolve_lake(
             "resolved": True,
             "lake_type": "known",
             "lake_id": known.get("id") or known.get("name"),
+            "lake_key": f"cat:{known['catalog_id']}" if known.get("catalog_id") else None,
             "lake_name": known.get("name"),
             "lat": known.get("lat") or known.get("latitude"),
             "lng": known.get("lng") or known.get("lon") or known.get("longitude"),
@@ -594,6 +601,7 @@ async def resolve_lake(
             "resolved": True,
             "lake_type": "custom",
             "lake_id": custom.id,
+            "lake_key": f"custom:{custom.id}",
             "lake_name": custom.name,
             "lat": custom.lat,
             "lng": custom.lng,

@@ -46,6 +46,9 @@ export type CatchRecord = {
   weather_source?: string | null;
   water_temp?: number | null; // °F, USGS-measured only
   water_temp_source?: string | null; // e.g. 'usgs:02335777'
+  // Stable water key from the server: cat:<id> | custom:<id> | gnis:<id> | nhd:<id>
+  // (null = unresolved water, or a legacy row not yet keyed).
+  lake_key?: string | null;
 };
 
 export type CreateCatchInput = {
@@ -481,6 +484,8 @@ export async function addFavorite(
   lakeId: string,
   lakeType: LakeType,
   token: string,
+  // The lake's position: lets the server tell apart catalog lakes that share a name.
+  pos?: { lat: number; lng: number } | null,
 ): Promise<{
   success: boolean;
   added: boolean;
@@ -491,7 +496,7 @@ export async function addFavorite(
     "/favorites",
     {
       method: "POST",
-      body: JSON.stringify({ lake_id: lakeId, lake_type: lakeType }),
+      body: JSON.stringify({ lake_id: lakeId, lake_type: lakeType, lat: pos?.lat, lng: pos?.lng }),
     },
     token,
   );
@@ -676,11 +681,12 @@ export async function addFavoriteMobile(
   userId: string,
   lakeId: string,
   lakeType: LakeType,
+  pos?: { lat: number; lng: number } | null,
 ): Promise<{ success: boolean; added: boolean; lake_id: string; lake_type: LakeType }> {
   const response = await fetch(`${getApiBase()}/mobile-auth/add-favorite`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, user_id: userId, lake_id: lakeId, lake_type: lakeType }),
+    body: JSON.stringify({ email, user_id: userId, lake_id: lakeId, lake_type: lakeType, lat: pos?.lat, lng: pos?.lng }),
   });
 
   if (!response.ok) {

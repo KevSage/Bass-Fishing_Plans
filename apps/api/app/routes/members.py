@@ -307,6 +307,7 @@ async def get_plan_history(
             {
                 "id": plan["id"],
                 "lake_name": plan["lake_name"],
+                "lake_key": plan.get("lake_key"),
                 "generation_date": plan["generation_date"],
                 "plan_type": plan["plan_type"],
                 "conditions": plan["conditions"],

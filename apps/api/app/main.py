@@ -245,6 +245,7 @@ class PlanGenerateRequest(BaseModel):
     access_type: str = "boat"
     user_primary_lure: Optional[str] = None    # User-selected primary lure (bypasses AI selection)
     user_secondary_lure: Optional[str] = None  # User-selected secondary lure (bypasses AI selection)
+    lake_key: Optional[str] = None             # stable water key when the app knows it (lake_keys.py)
 
 class SubscribeRequest(BaseModel):
     email: EmailStr
@@ -504,6 +505,10 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     if "forecast_rating" in plan:
         plan["conditions"]["forecast_rating"] = plan["forecast_rating"]
 
+    from app.services.lake_keys import plan_lake_key
+    lake_key = plan_lake_key(email, body.lake_key, body.location_name, latitude, longitude)
+    plan["conditions"]["lake_key"] = lake_key
+
     token = plan_links.save_plan(
         email=email,
         is_member=is_member,
@@ -521,7 +526,8 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         plan_link_id=token,
         lake_name=body.location_name,
         plan_type="member" if is_member else "preview",
-        conditions=plan["conditions"]
+        conditions=plan["conditions"],
+        lake_key=lake_key,
     )
     
     if is_member:

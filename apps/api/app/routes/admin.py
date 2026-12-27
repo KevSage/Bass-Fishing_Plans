@@ -292,6 +292,27 @@ def reresolve_catches(
     }
 
 
+class BackfillLakeKeysRequest(BaseModel):
+    email: Optional[str] = None       # omit for every subscriber
+    dry_run: bool = True              # preview by default
+
+
+@router.post("/backfill-lake-keys")
+def backfill_lake_keys(
+    request: BackfillLakeKeysRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Give existing rows their stable lake_key (cat:/custom:/gnis:/nhd:): catches,
+    favorites, sessions, waypoints, plan history. New and edited rows get one
+    automatically. Preview with dry_run=true."""
+    verify_admin(password)
+    from app.services.lake_keys import backfill_keys
+
+    emails = [request.email] if request.email else \
+        [s.email for s in SubscriberStore().list_all(limit=100_000, offset=0, search=None)]
+    return backfill_keys(emails, dry_run=request.dry_run)
+
+
 class FixCatchDatesRequest(BaseModel):
     email: str                        # one account per call (review each user's report)
     dry_run: bool = True              # preview by default
