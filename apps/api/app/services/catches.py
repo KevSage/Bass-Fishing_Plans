@@ -52,6 +52,10 @@ class Catch:
     # Deliberately no depth here: depth under the angler is not the depth where the
     # fish bit. Position depth at catch time lives in the session track (by timestamp).
     session_id: Optional[str] = None
+    # Device UTC offset (minutes east of UTC) at the catch time, sent by app builds
+    # that save the local day correctly (Dec 27, 2026+). NULL = saved by an older
+    # build, whose evening dates may be a day ahead (services/catch_dates.py).
+    utc_offset_min: Optional[int] = None
 
 
 class CatchStore:
@@ -116,6 +120,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp DECIMAL(5,2)",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS water_temp_source TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS session_id TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS utc_offset_min INTEGER",
             ):
                 conn.execute(ddl)
             conn.execute(
@@ -158,6 +163,7 @@ class CatchStore:
             water_temp=float(row["water_temp"]) if row.get("water_temp") is not None else None,
             water_temp_source=row.get("water_temp_source"),
             session_id=row.get("session_id"),
+            utc_offset_min=int(row["utc_offset_min"]) if row.get("utc_offset_min") is not None else None,
         )
 
     # -------------------------
@@ -221,6 +227,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN water_temp REAL",
                 "ALTER TABLE catches ADD COLUMN water_temp_source TEXT",
                 "ALTER TABLE catches ADD COLUMN session_id TEXT",
+                "ALTER TABLE catches ADD COLUMN utc_offset_min INTEGER",
             ):
                 try:
                     conn.execute(ddl)
@@ -344,6 +351,7 @@ class CatchStore:
         sky_condition: Optional[str] = None,
         weather_source: Optional[str] = None,
         session_id: Optional[str] = None,
+        utc_offset_min: Optional[int] = None,
     ) -> str:
         """Create a new catch record. Returns the catch ID.
 
@@ -415,6 +423,8 @@ class CatchStore:
 
         if session_id:
             self.update(catch_id, email_norm, session_id=session_id)
+        if utc_offset_min is not None:
+            self.update(catch_id, email_norm, utc_offset_min=utc_offset_min)
         return catch_id
 
     def get(self, catch_id: str, email: str) -> Optional[Catch]:
@@ -529,7 +539,7 @@ class CatchStore:
             "lake_name", "city", "state", "source",
             "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
             "weather_source", "water_temp", "water_temp_source",
-            "session_id",
+            "session_id", "utc_offset_min",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
         if isinstance(updates.get("lake_name"), str):

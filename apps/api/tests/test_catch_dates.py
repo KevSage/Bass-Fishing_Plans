@@ -77,6 +77,9 @@ class StoreTests(unittest.TestCase):
         self._orig_path = catches_mod.CatchStore._sqlite_path
         catches_mod.CatchStore._sqlite_path = lambda _self: os.path.join(self.tmp.name, "catches.sqlite3")
         self.store = catches_mod.CatchStore()
+        self._orig_log = cd.DateFixLog
+        log_path = os.path.join(self.tmp.name, "fixes.sqlite3")
+        cd.DateFixLog = lambda: self._orig_log(db_path=log_path)
         self.evening = self.store.create("a@x.com", "2026-12-21", "largemouth", 33.6, -83.7, time="21:00",
                                          state="GA", temp=50.0, weather_source="backfill")
         self.typed = self.store.create("a@x.com", "2026-12-22", "largemouth", 33.61, -83.71, time="22:00",
@@ -86,6 +89,7 @@ class StoreTests(unittest.TestCase):
 
     def tearDown(self):
         self.mod.CatchStore._sqlite_path = self._orig_path
+        cd.DateFixLog = self._orig_log
         self.tmp.cleanup()
         for k, v in self._env.items():
             if v is None:
@@ -111,6 +115,40 @@ class StoreTests(unittest.TestCase):
         r = cd.fix_catch_dates("a@x.com", dry_run=False, apply="ids", catch_ids=[self.typed])
         self.assertEqual(r["fixed"], 1)
         self.assertEqual(self.store.get(self.evening, "a@x.com").date, "2026-12-21")
+
+
+    def test_rerun_after_apply_changes_nothing(self):
+        cd.fix_catch_dates("a@x.com", dry_run=False, apply="standard")
+        again = cd.fix_catch_dates("a@x.com", dry_run=False, apply="standard")
+        self.assertEqual((again["shifted"], again["fixed"]), (0, 0))
+        self.assertEqual(again["skipped"].get("already_fixed"), 2)
+        self.assertEqual(self.store.get(self.evening, "a@x.com").date, "2026-12-20")
+
+    def test_old_build_edit_after_fix_is_reassessed(self):
+        cd.fix_catch_dates("a@x.com", dry_run=False, apply="standard")
+        self.store.update(self.evening, "a@x.com", date="2026-12-21")  # old build re-saved it a day ahead
+        r = cd.fix_catch_dates("a@x.com", dry_run=True)
+        self.assertEqual([p["catch_id"] for p in r["proposals"]], [self.evening])
+
+    def test_rows_saved_by_fixed_app_are_skipped(self):
+        new = self.store.create("a@x.com", "2026-12-24", "largemouth", 33.63, -83.73, time="21:30",
+                                state="GA", utc_offset_min=-300)
+        r = cd.fix_catch_dates("a@x.com", dry_run=True)
+        self.assertNotIn(new, [p["catch_id"] for p in r["proposals"]])
+        self.assertEqual(r["skipped"].get("saved_by_fixed_app"), 1)
+
+    def test_old_build_update_clears_the_marker(self):
+        new = self.store.create("a@x.com", "2026-12-24", "largemouth", 33.63, -83.73, time="21:30",
+                                state="GA", utc_offset_min=-300)
+        self.store.update(new, "a@x.com", date="2026-12-25", utc_offset_min=None)
+        self.assertIsNone(self.store.get(new, "a@x.com").utc_offset_min)
+
+    def test_mark_records_without_changing(self):
+        r = cd.fix_catch_dates("a@x.com", dry_run=False, apply="mark", catch_ids=[self.evening])
+        self.assertEqual(r["fixed"], 0)
+        self.assertEqual(self.store.get(self.evening, "a@x.com").date, "2026-12-21")
+        again = cd.fix_catch_dates("a@x.com", dry_run=True)
+        self.assertEqual([p["catch_id"] for p in again["proposals"]], [self.typed])
 
 
 class PublicPlanTests(unittest.TestCase):

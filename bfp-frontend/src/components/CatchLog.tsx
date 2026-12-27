@@ -276,6 +276,9 @@ function entryToApiInput(
 
     // Finder session link (no depth: boat depth isn't bite depth)
     session_id: entry.session?.session_id,
+
+    // Marks the date as the local day (see lib/catch-dates.ts).
+    utc_offset_min: -caughtAt.getTimezoneOffset(),
   };
 }
 
