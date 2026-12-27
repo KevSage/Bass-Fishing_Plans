@@ -123,6 +123,26 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   const byId = useMemo(() => new Map(waypoints.map((w) => [w.id, w])), [waypoints]);
   const from = fix ?? (map ? { lat: map.getCenter().lat, lng: map.getCenter().lng } : null);
 
+  // Where the map's centre is on screen. Not always the middle of the screen:
+  // the map keeps camera padding from lake framing / Fish this, and the map
+  // starts below the header. The crosshair sits exactly on getCenter().
+  const [crossAt, setCrossAt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!map || !placing) return;
+    const place = () => {
+      const r = map.getContainer().getBoundingClientRect();
+      const p = map.project(map.getCenter());
+      setCrossAt({ x: r.left + p.x, y: r.top + p.y });
+    };
+    place();
+    map.on("resize", place);
+    map.on("moveend", place);   // padding can change during an animation
+    return () => {
+      map.off("resize", place);
+      map.off("moveend", place);
+    };
+  }, [map, placing]);
+
   // ---- actions
   const addAtMyLocation = async () => {
     if (!fix) {
@@ -181,7 +201,7 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   if (placing) {
     return (
       <>
-        <div style={st.crosshair} aria-hidden>
+        <div data-crosshair style={{ ...st.crosshair, ...(crossAt ? { left: crossAt.x, top: crossAt.y } : {}) }} aria-hidden>
           <div style={st.crossH} /><div style={st.crossV} /><div style={st.crossDot} />
         </div>
         <div style={{ ...st.placeBar, bottom: ABOVE_DOCK }}>
