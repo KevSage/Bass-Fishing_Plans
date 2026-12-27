@@ -1,0 +1,92 @@
+// src/components/depth/depth-layers.ts
+//
+// Depth shading + contour layers on the Mapbox map, shared by planning mode
+// (DepthPanel) and Finder sessions (FinderOverlay). Inserted below the first
+// symbol layer so map labels stay on top. Never throws: if the style is
+// reloading, the caller redraws on "style.load".
+//
+// With the depth band on, the shading highlights the band and two lines mark
+// its shallow and deep edges (see DepthModel.bandLines).
+
+import type mapboxgl from "mapbox-gl";
+import type { DepthModel } from "@/lib/depth-maps";
+import type { DepthBand } from "@/lib/depth-band";
+
+const SRC_IMG = "depth-shade";
+const SRC_LINES = "depth-lines";
+const SRC_BAND = "depth-band";
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+
+function firstSymbolLayer(map: mapboxgl.Map): string | undefined {
+  return map.getStyle()?.layers?.find((l) => l.type === "symbol")?.id;
+}
+
+export function removeDepthLayers(map: mapboxgl.Map) {
+  try {
+    for (const id of [`${SRC_BAND}-line`, `${SRC_BAND}-casing`, `${SRC_LINES}-major`, `${SRC_LINES}-minor`, SRC_IMG]) {
+      if (map.getLayer(id)) map.removeLayer(id);
+    }
+    for (const id of [SRC_BAND, SRC_LINES, SRC_IMG]) if (map.getSource(id)) map.removeSource(id);
+  } catch {
+    /* style reloading */
+  }
+}
+
+export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: DepthBand | null) {
+  const b = band?.on ? band : null;
+  const url = model.renderImage(b);
+  const coords = model.lake.corners as [[number, number], [number, number], [number, number], [number, number]];
+  const lines = model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
+  const edges = b ? model.bandLines(b.minFt, b.maxFt) : EMPTY;
+  try {
+    const img = map.getSource(SRC_IMG) as mapboxgl.ImageSource | undefined;
+    if (img) {
+      img.updateImage({ url, coordinates: coords });
+      (map.getSource(SRC_LINES) as mapboxgl.GeoJSONSource).setData(lines);
+      (map.getSource(SRC_BAND) as mapboxgl.GeoJSONSource | undefined)?.setData(edges);
+      setContourDim(map, !!b);
+      return;
+    }
+    const before = firstSymbolLayer(map);
+    map.addSource(SRC_IMG, { type: "image", url, coordinates: coords });
+    map.addLayer({ id: SRC_IMG, type: "raster", source: SRC_IMG,
+      paint: { "raster-resampling": "linear", "raster-fade-duration": 0 } }, before);
+    map.addSource(SRC_LINES, { type: "geojson", data: lines });
+    map.addLayer({ id: `${SRC_LINES}-minor`, type: "line", source: SRC_LINES, filter: ["!", ["get", "major"]],
+      paint: { "line-color": "rgba(255,255,255,0.55)", "line-width": 0.6 } }, before);
+    map.addLayer({ id: `${SRC_LINES}-major`, type: "line", source: SRC_LINES, filter: ["get", "major"],
+      paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": 1.5 } }, before);
+    map.addSource(SRC_BAND, { type: "geojson", data: edges });
+    map.addLayer({ id: `${SRC_BAND}-casing`, type: "line", source: SRC_BAND,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": "rgba(10,14,21,0.75)", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 3.5, 17, 6] } }, before);
+    map.addLayer({ id: `${SRC_BAND}-line`, type: "line", source: SRC_BAND,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": ["match", ["get", "edge"], "deep", "#ff7a1a", "#ffd166"],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2, 17, 3.5],
+      } }, before);
+    setContourDim(map, !!b);
+  } catch {
+    /* style not ready: style.load redraws */
+  }
+}
+
+/** With the band on, ordinary contours step back so the band edges read first. */
+function setContourDim(map: mapboxgl.Map, dim: boolean) {
+  try {
+    map.setPaintProperty(`${SRC_LINES}-minor`, "line-opacity", dim ? 0.35 : 1);
+    map.setPaintProperty(`${SRC_LINES}-major`, "line-opacity", dim ? 0.5 : 1);
+  } catch {
+    /* style reloading */
+  }
+}
+
+/** True when depth layers are currently on the map (someone else drew them). */
+export function hasDepthLayers(map: mapboxgl.Map): boolean {
+  try {
+    return !!map.getSource(SRC_IMG);
+  } catch {
+    return false;
+  }
+}

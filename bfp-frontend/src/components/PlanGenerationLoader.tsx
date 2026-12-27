@@ -78,10 +78,24 @@ const OVERTIME_LOGS = [
   "Finalizing tactical report...",
 ];
 
-const TOTAL_DURATION = STEPS_CONFIG.reduce(
+const RAW_STEPS_TOTAL = STEPS_CONFIG.reduce(
   (sum, step) => sum + step.duration,
   0,
 );
+
+// Measured end-to-end plan time with Decision Engine 2.0 (Nov 2026 harness):
+// generation median ~16.4 s (p90 18.5 s, max 23 s) + ~2-3 s weather/server overhead.
+// Steps are scaled to this, and progress reaches 90% here, then eases toward 99%.
+const EXPECTED_MS = 19000;
+const STEP_SCALE = EXPECTED_MS / RAW_STEPS_TOTAL;
+const TOTAL_DURATION = EXPECTED_MS;
+
+function progressFor(elapsedMs: number): number {
+  if (elapsedMs <= EXPECTED_MS) return (elapsedMs / EXPECTED_MS) * 90;
+  // Slower-than-usual plan: keep creeping instead of freezing at a fixed number
+  const over = elapsedMs - EXPECTED_MS;
+  return 90 + 9 * (1 - Math.exp(-over / (EXPECTED_MS * 0.6)));
+}
 
 export function PlanGenerationLoader({
   lakeName,
@@ -105,7 +119,8 @@ export function PlanGenerationLoader({
         let logIndex = 0;
         setLogLine(step.logs[0]);
 
-        const logInterval = Math.max(800, step.duration / step.logs.length);
+        const stepMs = step.duration * STEP_SCALE;
+        const logInterval = Math.max(600, stepMs / step.logs.length);
 
         logTimer = setInterval(() => {
           logIndex++;
@@ -114,16 +129,16 @@ export function PlanGenerationLoader({
           }
         }, logInterval);
 
-        setTimeout(() => clearInterval(logTimer), step.duration);
+        setTimeout(() => clearInterval(logTimer), stepMs);
       }, cumulativeTime);
-      cumulativeTime += step.duration;
+      cumulativeTime += step.duration * STEP_SCALE;
     });
 
     // 2. Global Progress Bar
     const progressInterval = setInterval(() => {
       // We cap the progress at 98% until the parent actually unmounts us
       // This prevents the "done but stuck" feeling
-      setElapsedTime((prev) => Math.min(prev + 100, TOTAL_DURATION));
+      setElapsedTime((prev) => Math.min(prev + 100, EXPECTED_MS * 4));
     }, 100);
 
     // 3. Handle "Overtime" (If LLM takes longer than animation)
@@ -148,8 +163,7 @@ export function PlanGenerationLoader({
   }, [onComplete]);
 
   // Calculate progress but keep it visually active near 100%
-  const rawPercent = (elapsedTime / TOTAL_DURATION) * 100;
-  const progressPercent = Math.min(99, rawPercent); // Never hit 100% until redirect
+  const progressPercent = Math.min(99, progressFor(elapsedTime)); // Never hit 100% until redirect
 
   const activeStep =
     STEPS_CONFIG[currentStepIndex] || STEPS_CONFIG[STEPS_CONFIG.length - 1];

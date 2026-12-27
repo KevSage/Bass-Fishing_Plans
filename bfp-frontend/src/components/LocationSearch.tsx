@@ -10,6 +10,9 @@ type LocationSearchProps = {
     mapbox_place_id?: string;
     city?: string;
     state?: string;
+    acres?: number;
+    gnisId?: string;
+    bbox?: [number, number, number, number];
   }) => void;
   onNotFound?: (query: string) => void;
   placeholder?: string;
@@ -102,7 +105,10 @@ export function LocationSearch({
       longitude,
       mapbox_place_id: feature.properties.mapbox_id,
       city,
-      state,
+      state: state || feature.properties.state,
+      acres: feature.properties.acres,
+      gnisId: feature.properties.gnisId,
+      bbox: feature.properties.bbox,
     });
 
     setInputValue(feature.text); // Just the lake name, not full place_name with city/state

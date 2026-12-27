@@ -4,6 +4,12 @@ import WebKit
 
 class CustomViewController: CAPBridgeViewController {
 
+    override open func capacitorDidLoad() {
+        // App-local plugins aren't auto-discovered; register them here.
+        bridge?.registerPluginInstance(PhotoPickerPlugin())
+        bridge?.registerPluginInstance(SessionLocationPlugin())
+    }
+
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let config = super.webViewConfiguration(for: instanceConfiguration)
 

@@ -1,3 +1,4 @@
+import { catchContext, getSessionState, recordCatch } from "@/lib/session/session-service";
 // src/components/CatchLog.tsx
 
 import React, {
@@ -128,6 +129,8 @@ const RefreshIcon = ({
 export type BassSpecies = "largemouth" | "smallmouth" | "spotted";
 
 export type CatchEntry = {
+  /** Finder session link, captured when the catch was logged (survives the offline queue). */
+  session?: { session_id: string };
   id: string;
   lakeId: string | null;
   lakeType: "known" | "custom" | "unresolved";
@@ -158,6 +161,9 @@ export type CatchEntry = {
   windDir?: string;
   pressure?: number;
   skyCondition?: string;
+  weatherSource?: string; // 'backfill' | 'manual' | legacy undefined
+  waterTemp?: number; // °F, measured by a nearby USGS gauge
+  waterTempSource?: string;
 };
 
 export type ActiveLake = {
@@ -194,7 +200,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     id: record.id,
     lakeId: record.lake_id,
     lakeType: record.lake_type,
-    lakeName: record.lake_name || "Unknown Water",
+    lakeName: record.lake_name?.trim() || "Unknown Water", // trailing spaces split one lake into two in Insights
     lakeLat: record.lat,
     lakeLng: record.lng,
     catchLat: record.lat,
@@ -211,6 +217,9 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     windDir: record.wind_direction,
     pressure: record.pressure,
     skyCondition: record.sky_condition,
+    weatherSource: record.weather_source || undefined,
+    waterTemp: record.water_temp ?? undefined,
+    waterTempSource: record.water_temp_source || undefined,
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {
@@ -261,6 +270,11 @@ function entryToApiInput(
     wind_direction: entry.windDir,
     pressure: entry.pressure,
     sky_condition: entry.skyCondition,
+    // The server fills weather at the catch's own time unless the angler typed it.
+    weather_source: entry.weatherSource === "manual" ? "manual" : undefined,
+
+    // Finder session link (no depth: boat depth isn't bite depth)
+    session_id: entry.session?.session_id,
   };
 }
 
@@ -299,22 +313,9 @@ async function fetchWeatherForLocation(
 
     const res = await fetch(url);
     if (!res.ok) {
+      // Never substitute today's weather for a past catch. Leave the fields
+      // empty; the server fills the catch-time weather after saving.
       console.warn('[Weather] API returned:', res.status);
-      // Fall back to current weather if historical fails
-      if (isHistorical) {
-        console.log('[Weather] Falling back to current weather');
-        const fallbackUrl = `${apiBase}/weather/current?lat=${cleanLat}&lon=${cleanLng}`;
-        const fallbackRes = await fetch(fallbackUrl);
-        if (!fallbackRes.ok) return null;
-        const fallbackJson = await fallbackRes.json();
-        return {
-          temp: fallbackJson.temp_f,
-          windSpeed: fallbackJson.wind_mph,
-          windDir: fallbackJson.wind_direction,
-          pressure: fallbackJson.pressure_mb,
-          skyCondition: fallbackJson.sky_condition,
-        };
-      }
       return null;
     }
 
@@ -1126,8 +1127,16 @@ export function useCatchLog(
     async (catchData: Omit<CatchEntry, "id" | "createdAt">) => {
       if (!activeLake) return null;
       const tempId = `offline-${Date.now()}`;
+      // Attach the running Finder session only if the catch happened during it
+      // (an old photo imported mid-session is not part of this trip).
+      const ctx = catchContext();
+      const sess = getSessionState();
+      const caughtMs = catchData.caughtAt ? new Date(catchData.caughtAt).getTime() : Date.now();
+      const inSession = !!ctx && !!sess.startedAt &&
+        caughtMs >= sess.startedAt - 5 * 60 * 1000 && caughtMs <= Date.now() + 5 * 60 * 1000;
       const newEntry: CatchEntry = {
         ...catchData,
+        ...(inSession && ctx ? { session: ctx } : {}),
         id: tempId,
         createdAt: new Date().toISOString(),
         isOffline: false,
@@ -1135,7 +1144,7 @@ export function useCatchLog(
 
       try {
         setIsLoading(true);
-        const input = entryToApiInput(catchData, activeLake);
+        const input = entryToApiInput(newEntry, activeLake);
 
         let response: { success: boolean; catch_id: string };
 
@@ -1149,6 +1158,7 @@ export function useCatchLog(
         }
 
         const savedEntry = { ...newEntry, id: response.catch_id };
+        if (newEntry.session) recordCatch(response.catch_id); // session event (catch also carries session_id)
         const newEntries = [savedEntry, ...state.entries];
         globalEntriesCache = newEntries;
         setState((s) => ({
@@ -2124,6 +2134,9 @@ export function CatchFormView({
   );
   const [pressure, setPressure] = useState(entry?.pressure?.toString() || "");
   const [sky, setSky] = useState(entry?.skyCondition || "");
+  // True once the angler types in a Conditions field: saved as 'manual' and
+  // never overwritten by the server's catch-time weather.
+  const [weatherEdited, setWeatherEdited] = useState(entry?.weatherSource === "manual");
 
   type LocationStatus = "idle" | "loading" | "success" | "error" | "exif";
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(
@@ -2380,9 +2393,52 @@ export function CatchFormView({
     autoFetchWeather(catchLat, catchLng, caughtAt);
   };
 
+  // Fields a photo can auto-fill. Snapshot them before applying a photo so that
+  // removing the photo restores exactly what was there before.
+  const prePhotoSnapshot = useRef<{
+    lakeName: string;
+    catchLat: number;
+    catchLng: number;
+    locationStatus: LocationStatus;
+    caughtAt: string;
+    temp: string;
+    windSpeed: string;
+    pressure: string;
+    sky: string;
+    source: "camera" | "library" | "manual";
+    showManualDateTime: boolean;
+  } | null>(null);
+
+  const snapshotBeforePhoto = () => {
+    // Keep the original snapshot if a photo is replaced without being removed first
+    if (prePhotoSnapshot.current) return;
+    prePhotoSnapshot.current = {
+      lakeName, catchLat, catchLng, locationStatus, caughtAt,
+      temp, windSpeed, pressure, sky, source, showManualDateTime,
+    };
+  };
+
+  const restoreBeforePhoto = () => {
+    const snap = prePhotoSnapshot.current;
+    prePhotoSnapshot.current = null;
+    if (!snap) return;
+    setLakeName(snap.lakeName);
+    setCatchLat(snap.catchLat);
+    setCatchLng(snap.catchLng);
+    setLocationStatus(snap.locationStatus);
+    setCaughtAt(snap.caughtAt);
+    setTemp(snap.temp);
+    setWindSpeed(snap.windSpeed);
+    setPressure(snap.pressure);
+    setSky(snap.sky);
+    setSource(snap.source);
+    setShowManualDateTime(snap.showManualDateTime);
+  };
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    snapshotBeforePhoto();
     setExifStatus("extracting");
     setSource((entry?.source as any) || initialSource);
     try {
@@ -2493,6 +2549,7 @@ export function CatchFormView({
       // If galleryOnly, force library selection; otherwise show camera+library prompt
       const result = await capturePhoto(galleryOnly ? 'library' : undefined);
       if (!result) return; // User cancelled
+      snapshotBeforePhoto();
 
       const { file, source: photoSource } = result;
       setExifStatus("extracting");
@@ -2546,7 +2603,13 @@ export function CatchFormView({
       } else {
         // LIBRARY SOURCE: Use EXIF data (primary), no device GPS fallback
         try {
-          const exif = await extractExifData(file);
+          // iOS PhotoPicker reads location/time natively from the original photo;
+          // fall back to parsing the file (Android, or if native found nothing).
+          const nativeExif = result.exif;
+          const exif =
+            nativeExif && (nativeExif.latitude !== null || nativeExif.dateTime !== null)
+              ? nativeExif
+              : await extractExifData(file);
           let foundLoc = false;
           let foundTime = false;
 
@@ -2772,6 +2835,7 @@ export function CatchFormView({
         windSpeed: windSpeed ? parseFloat(windSpeed) : undefined,
         pressure: pressure ? parseFloat(pressure) : undefined,
         skyCondition: sky || undefined,
+        weatherSource: weatherEdited ? "manual" : undefined,
       };
       // DEBUG: Log exact coordinates being saved
       console.log('[CatchForm] SAVING with coordinates:', {
@@ -2872,6 +2936,8 @@ export function CatchFormView({
                   setPendingPhotoBase64("");
                   setUploadFailed(false);
                   setExifStatus("idle");
+                  // Undo the location/lake/time/weather this photo filled in
+                  restoreBeforePhoto();
                 }}
                 className="catch-image-remove"
               >
@@ -3118,7 +3184,7 @@ export function CatchFormView({
             <input
               type="number"
               value={temp}
-              onChange={(e) => setTemp(e.target.value)}
+              onChange={(e) => { setTemp(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3128,7 +3194,7 @@ export function CatchFormView({
             <input
               type="number"
               value={windSpeed}
-              onChange={(e) => setWindSpeed(e.target.value)}
+              onChange={(e) => { setWindSpeed(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3138,7 +3204,7 @@ export function CatchFormView({
             <input
               type="number"
               value={pressure}
-              onChange={(e) => setPressure(e.target.value)}
+              onChange={(e) => { setPressure(e.target.value); setWeatherEdited(true); }}
               className="catch-form-input"
               placeholder={isFetchingWeather ? "..." : "--"}
             />
@@ -3150,7 +3216,7 @@ export function CatchFormView({
           <input
             type="text"
             value={sky}
-            onChange={(e) => setSky(e.target.value)}
+            onChange={(e) => { setSky(e.target.value); setWeatherEdited(true); }}
             className="catch-form-input"
             placeholder={
               isFetchingWeather ? "Fetching history..." : "e.g. Sunny, Overcast"

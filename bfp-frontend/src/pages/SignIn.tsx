@@ -3,7 +3,7 @@ import { useSignIn, useAuth } from "@clerk/clerk-react";
 import { Link, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { useNativeAuth } from "@/context/NativeAuthContext";
-import * as AppleSignInModule from "@capacitor-community/apple-sign-in";
+import { AppleSignIn, SignInScope, ErrorCode as AppleErrorCode } from "@capawesome/capacitor-apple-sign-in";
 import AppleIcon from "@/components/AppleIcon";
 
 export default function SignInPage() {
@@ -69,17 +69,14 @@ export default function SignInPage() {
     setError("");
 
     try {
-      const options = {
-        clientId: "com.bassclarity.app",
-        redirectURI: "https://bassclarity.com",
-        scopes: "email name",
-      };
-      const { response } = await AppleSignInModule.SignInWithApple.authorize(options);
+      const response = await AppleSignIn.signIn({
+        scopes: [SignInScope.Email, SignInScope.FullName],
+      });
 
-      if (response && response.identityToken) {
+      if (response && response.idToken) {
         console.log("[SignIn] Apple Sign-In successful, calling backend...");
         const result = await nativeAuth.signInWithApple(
-          response.identityToken,
+          response.idToken,
           response.email || "",
           response.givenName || "",
           response.familyName || ""
@@ -96,6 +93,7 @@ export default function SignInPage() {
       const errorMsg = err.message || "";
       // User cancelled - error 1001 is Apple's "user canceled" code
       const isCancelled =
+        err?.code === AppleErrorCode.SignInCanceled ||
         errorMsg === "Canceled" ||
         errorMsg.includes("cancel") ||
         errorMsg.includes("1001") ||

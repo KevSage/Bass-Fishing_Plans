@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { clearUserLakes } from "@/lib/user-lakes-store";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { MapOrb } from "./MapOrb";
@@ -116,6 +117,7 @@ export function Navigation() {
 
   const handleSignOut = async () => {
     await signOut();
+    clearUserLakes();
     setUserMenuOpen(false);
     setIsOpen(false);
     setIsPro(false);

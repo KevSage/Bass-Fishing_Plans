@@ -101,7 +101,9 @@ export function MapTargetCard({ weather }: { weather: any }) {
               : strategy.icon === "storm"
                 ? `${weather.pressure_trend || "Falling"} Pressure`
                 : strategy.icon === "cold"
-                  ? `${Math.round(weather.temp_f || 0)}°F Water Temp`
+                  ? (weather.water_temp_f ?? weather.estimated_water_temp_f) != null
+                    ? `${weather.water_temp_source?.type === "usgs" ? "" : "~"}${Math.round(weather.water_temp_f ?? weather.estimated_water_temp_f)}°F Water`
+                    : `${Math.round(weather.temp_f || 0)}°F Air`
                   : weather.sky_condition || "Stable"}
           </span>
         </div>

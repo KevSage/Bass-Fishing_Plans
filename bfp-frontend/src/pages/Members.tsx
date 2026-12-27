@@ -9,6 +9,13 @@ import React, {
 } from "react";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { useNativeAuth } from "@/context/NativeAuthContext";
+import DepthPanel, { isDepthTapActive } from "@/components/depth/DepthPanel";
+import { getLiveWeather } from "@/lib/live-weather";
+import FinderOverlay from "@/components/finder/FinderOverlay";
+import FinderLakeBlock from "@/components/finder/FinderLakeBlock";
+import { useSession, sessionVisible, sessionRunning } from "@/lib/session/useSession";
+import { recordPlanOpen } from "@/lib/session/session-service";
+import { listPlanHistoryMobile } from "@/lib/catches-api";
 import { isNativePlatform, getApiBaseUrl, getCurrentPosition } from "@/lib/platform";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -59,6 +66,13 @@ import { compressImage } from "@/lib/image-utils";
 // --- DATA IMPORT ---
 import { getLakesSync } from "@/hooks/useLakes";
 import type { LakeEntry } from "@/lib/lakes-cache";
+import { setUserLakes } from "@/lib/user-lakes-store";
+import {
+  fetchOfficialWater,
+  fetchOfficialWaterById,
+  officialWaterGeoJSON,
+  type OfficialWater,
+} from "@/lib/official-water";
 
 const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
@@ -179,6 +193,16 @@ const PolygonIcon = ({ size = 16 }: { size?: number }) => (
     strokeLinejoin="round"
   >
     <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+  </svg>
+);
+
+// Finder (toolbar slot 1): sonar-style rings over a waterline
+const FinderIcon = ({ size = 22 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <path d="M3 10c2.5 0 2.5-1.5 5-1.5S10.5 10 13 10s2.5-1.5 5-1.5S20.5 10 21 10" />
+    <path d="M8 14a4 4 0 0 0 8 0" />
+    <path d="M5 15a7 7 0 0 0 14 0" opacity="0.6" />
+    <circle cx="12" cy="14" r="1" fill="currentColor" />
   </svg>
 );
 
@@ -413,6 +437,65 @@ type FavoriteLake = {
   tier?: number;
   anchors?: { lat: number; lng: number }[];
 };
+
+// --- TAP-TO-FOCUS (official USGS outline) ---------------------------------
+// Purely additive: the existing tap logic (lake matching, naming, catches)
+// runs first and unchanged; this only highlights the tapped water and frames it.
+const FOCUS_SOURCE = "focus-water";
+const FOCUS_MAX_ZOOM = 15;          // never zoom tighter than this on small ponds
+const FOCUS_MAX_ZOOM_OUT = 1.5;     // big reservoirs: highlight only, don't zoom way out
+
+function clearWaterFocus(map: mapboxgl.Map | null) {
+  if (!map) return;
+  try {
+    if (map.getLayer(`${FOCUS_SOURCE}-line`)) map.removeLayer(`${FOCUS_SOURCE}-line`);
+    if (map.getLayer(`${FOCUS_SOURCE}-fill`)) map.removeLayer(`${FOCUS_SOURCE}-fill`);
+    if (map.getSource(FOCUS_SOURCE)) map.removeSource(FOCUS_SOURCE);
+  } catch {
+    /* style reloading */
+  }
+}
+
+function showWaterFocus(map: mapboxgl.Map, w: OfficialWater): boolean {
+  clearWaterFocus(map);
+  try {
+    map.addSource(FOCUS_SOURCE, { type: "geojson", data: officialWaterGeoJSON(w) });
+    map.addLayer({
+      id: `${FOCUS_SOURCE}-fill`,
+      type: "fill",
+      source: FOCUS_SOURCE,
+      paint: { "fill-color": "#38BDF8", "fill-opacity": 0.12 },
+    });
+    map.addLayer({
+      id: `${FOCUS_SOURCE}-line`,
+      type: "line",
+      source: FOCUS_SOURCE,
+      paint: { "line-color": "#38BDF8", "line-width": 2.5, "line-opacity": 0.9 },
+    });
+  } catch {
+    return false; // style not ready; highlighting is optional
+  }
+  return true;
+}
+
+async function focusOfficialWater(
+  map: mapboxgl.Map,
+  lat: number,
+  lng: number,
+  isCurrent: () => boolean,
+) {
+  const w = await fetchOfficialWater(lat, lng);
+  if (!w || !isCurrent()) return;
+  if (!showWaterFocus(map, w)) return;
+  const [a, b, c, d] = w.bbox;
+  const cam = map.cameraForBounds([[a, b], [c, d]], {
+    padding: { top: 90, bottom: 220, left: 30, right: 30 },
+    maxZoom: FOCUS_MAX_ZOOM,
+  });
+  if (!cam || cam.zoom === undefined) return;
+  if (cam.zoom < map.getZoom() - FOCUS_MAX_ZOOM_OUT) return; // keep the angler's view
+  map.easeTo({ ...cam, duration: 700 });
+}
 
 function isWaterFeature(f: mapboxgl.MapboxGeoJSONFeature): boolean {
   // Classic styles (dark-v11, outdoors-v12, etc.)
@@ -662,6 +745,11 @@ function findNearestFavorite(
 export function Members() {
   const { user } = usePlatformUser();
   const { getToken } = usePlatformAuth();
+  const finderSession = useSession();
+  const finderVisible = sessionVisible(finderSession);
+  const finderRunning = sessionRunning(finderSession);
+  const finderVisibleRef = useRef(false);
+  finderVisibleRef.current = finderVisible;
   const nativeAuth = useNativeAuth();
   const { isActive, isLoading: statusLoading, plansRemaining, refetch } = useMemberStatus();
   const navigate = useNavigate();
@@ -895,6 +983,7 @@ export function Members() {
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const markerElementRef = useRef<HTMLDivElement | null>(null);
+  const focusSeqRef = useRef(0); // latest tap-to-focus request (stale results ignored)
   const catchMarkersRef = useRef<mapboxgl.Marker[]>([]);
   const liveCameraInputRef = useRef<HTMLInputElement>(null);
 
@@ -1033,6 +1122,7 @@ export function Members() {
 
         if (!mounted) return;
         setCustomLakes((res.lakes as any) || []);
+        setUserLakes(res.lakes || []); // share with lake search
       } catch (err) {
         console.error("Error fetching custom lakes:", err);
       }
@@ -1433,12 +1523,11 @@ export function Members() {
       const key = getGeoKey(selectedCoords.lat, selectedCoords.lng);
       const baseUrl = getApiBaseUrl();
 
-      fetch(
-        `${baseUrl}/weather/current?lat=${selectedCoords.lat}&lon=${selectedCoords.lng}`,
-      )
-        .then((res) => {
-          if (!res.ok) throw new Error("Weather fetch failed");
-          return res.json();
+      // Shared cache with Finder and the plan page (src/lib/live-weather.ts)
+      getLiveWeather(selectedCoords.lat, selectedCoords.lng)
+        .then((lw) => {
+          if (!lw) throw new Error("Weather fetch failed");
+          return lw.data;
         })
         .then((data) => {
           const newSnapshot = getWeatherSnapshot(data);
@@ -1623,6 +1712,8 @@ export function Members() {
 
     const onClick = async (e: mapboxgl.MapMouseEvent) => {
       if (!mapRef.current || !isMountedRef.current) return;
+      if (isDepthTapActive()) return; // depth mode owns taps (DepthPanel)
+      if (finderVisibleRef.current) return; // Finder session owns taps (FinderOverlay)
       if (
         isCatchLogOpenRef.current ||
         showModalRef.current ||
@@ -1735,6 +1826,10 @@ export function Members() {
           // Pro user - allow selecting unknown water
           setWaterName(vectorName || "Dropped Pin Location");
         }
+
+        // Tap-to-focus: highlight + frame the official outline (non-blocking)
+        const focusSeq = ++focusSeqRef.current;
+        void focusOfficialWater(mapRef.current, lat, lng, () => focusSeqRef.current === focusSeq);
 
         if (
           !polygonMatch &&
@@ -2071,6 +2166,8 @@ export function Members() {
   };
 
   const clearActiveLake = useCallback(() => {
+    focusSeqRef.current++; // cancel any in-flight focus
+    clearWaterFocus(mapRef.current);
     setSelectedCoords(null);
     setWaterName("");
     setManualWaterName("");
@@ -2095,6 +2192,8 @@ export function Members() {
       city?: string;
       state?: string;
       acres?: number;
+      gnisId?: string;
+      bbox?: [number, number, number, number];
     }) => {
       setShowModal(false);
       setWaterName(location.name);
@@ -2121,11 +2220,31 @@ export function Members() {
         );
         const acres = location.acres || dbLake?.acres;
         const zoom = getZoomForLake(acres);
-        mapRef.current.flyTo({
-          center: [location.longitude, location.latitude],
-          zoom,
-          duration: 3000,
-          essential: true,
+        if (location.bbox) {
+          // Official USGS lake: frame the whole shoreline (capped for tiny ponds)
+          const [a, b, c, d] = location.bbox;
+          mapRef.current.fitBounds([[a, b], [c, d]], {
+            padding: { top: 90, bottom: 220, left: 30, right: 30 },
+            maxZoom: FOCUS_MAX_ZOOM,
+            duration: 2500,
+            essential: true,
+          });
+        } else {
+          mapRef.current.flyTo({
+            center: [location.longitude, location.latitude],
+            zoom,
+            duration: 3000,
+            essential: true,
+          });
+        }
+        // Highlight the official shoreline (search result by id, otherwise by point)
+        const focusSeq = ++focusSeqRef.current;
+        const map = mapRef.current;
+        const pending = location.gnisId
+          ? fetchOfficialWaterById(location.gnisId)
+          : fetchOfficialWater(location.latitude, location.longitude);
+        void pending.then((w) => {
+          if (w && focusSeqRef.current === focusSeq) showWaterFocus(map, w);
         });
         if (markerRef.current) markerRef.current.remove();
         const markerEl = createOrbMarker();
@@ -2534,6 +2653,8 @@ export function Members() {
         <div ref={mapContainer} style={{ width: "100%", height: "100%" }} />
       </div>
 
+      {!finderVisible && <DepthPanel map={mapRef.current} mapReady={mapReady} email={nativeAuth.userEmail} />}
+
       <CatchLogModal
         {...catchLog}
         onDraftDone={clearDraftEntry}
@@ -2691,17 +2812,55 @@ export function Members() {
       )}
 
       {/* WEATHER OVERLAY */}
-      {showWeather && selectedCoords && (
+      {showWeather && (selectedCoords || finderRunning) && (
         <WeatherOverlay
-          locationName={waterName}
+          locationName={activeLake?.name || waterName || finderSession.identity?.lakeName || ""}
           onClose={() => setShowWeather(false)}
-          weatherData={weatherData}
+          weatherData={selectedCoords ? weatherData : finderSession.weather?.data ?? null}
           showTip={tipReady}
+          footer={
+            <FinderLakeBlock
+              lake={
+                activeLake
+                  ? { name: activeLake.name, lat: activeLake.lat, lng: activeLake.lng }
+                  : finderSession.lastFix
+                    ? { name: finderSession.identity?.lakeName || "This water", lat: finderSession.lastFix.lat, lng: finderSession.lastFix.lng }
+                    : null
+              }
+              weatherData={selectedCoords ? weatherData : finderSession.weather?.data ?? null}
+              onClose={() => setShowWeather(false)}
+              loadPlans={async () => {
+                if (isNativePlatform() && nativeAuth.userEmail && nativeAuth.userId) {
+                  return (await listPlanHistoryMobile(nativeAuth.userEmail, nativeAuth.userId, 20)).plans || [];
+                }
+                const token = await getToken();
+                if (!token) return [];
+                const res = await fetch(`${getApiBaseUrl()}/members/plan-history?limit=20&offset=0`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                return res.ok ? ((await res.json()).plans || []) : [];
+              }}
+              onOpenPlan={(plan) => {
+                const m = String(plan?.plan_url || "").match(/token=([^&]+)/);
+                if (!m) return;
+                if (finderRunning) recordPlanOpen(String(plan.id ?? m[1]), plan.generation_date);
+                setShowWeather(false);
+                navigate(`/plan?token=${m[1]}`);
+              }}
+              onGeneratePlan={() => {
+                setShowWeather(false);
+                handleStrategyClick();
+              }}
+            />
+          }
         />
       )}
 
+      {/* FINDER SESSION (instruments / hybrid / map) */}
+      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} />
+
       {/* TACTICAL TARGET CARD - Hidden if weather closed or data missing */}
-      {showWeather && weatherData && (
+      {showWeather && weatherData && !finderVisible && (
         <div className="absolute top-24 left-4 z-50">
           <MapTargetCard weather={weatherData} />
         </div>
@@ -2710,6 +2869,7 @@ export function Members() {
       {/* TOP GRADIENT BAR */}
       {!showModal &&
         !catchLog.isOpen &&
+        !finderVisible &&
         (() => {
           const suggestedMatch = (() => {
             if (
@@ -2990,12 +3150,21 @@ export function Members() {
                 <div style={{ position: "relative" }}>
                   <button
                     onClick={handleWeatherClick}
-                    className={`nav-btn nav-btn-icon ${activeLake ? "nav-btn-primary" : ""}`}
-                    disabled={!activeLake}
-                    aria-label="Check Weather"
+                    className={`nav-btn nav-btn-icon ${activeLake || finderRunning ? "nav-btn-primary" : ""}`}
+                    disabled={!activeLake && !finderRunning}
+                    aria-label="Finder"
                   >
-                    <CloudIcon size={22} />
+                    <FinderIcon size={22} />
                   </button>
+                  {finderRunning && (
+                    <div
+                      style={{
+                        position: "absolute", top: 7, left: 7, width: 9, height: 9, borderRadius: "50%",
+                        background: finderSession.status === "paused" ? "#fbbf24" : "#22c55e",
+                        boxShadow: "0 0 8px rgba(34,197,94,0.8)", animation: "pulse-dot 2s infinite", pointerEvents: "none",
+                      }}
+                    />
+                  )}
                   {tipReady && !tipSeen && !showWeather && (
                     <div
                       style={{
