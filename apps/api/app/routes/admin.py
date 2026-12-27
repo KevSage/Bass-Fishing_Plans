@@ -295,7 +295,7 @@ def reresolve_catches(
 class FixCatchDatesRequest(BaseModel):
     email: str                        # one account per call (review each user's report)
     dry_run: bool = True              # preview by default
-    apply: str = "none"               # "standard" (one-day fixes) or "ids" (exactly catch_ids)
+    apply: str = "none"               # "standard" (one-day fixes), "ids" (exactly catch_ids), "mark" (catch_ids already right)
     catch_ids: Optional[List[str]] = None
 
 
@@ -307,12 +307,13 @@ def fix_catch_dates(
     """Catches the app saved a day (or more) ahead: evening catches were stored on
     the UTC day, and each edit-and-save shifted them again (fixed in the app on
     Dec 27, 2026). Preview with dry_run=true; apply "standard" for the one-day
-    fixes, and "ids" for reviewed rows. Then run /admin/backfill-catch-weather."""
+    fixes, and "ids" for reviewed rows. Then run /admin/backfill-catch-weather.
+    Safe to re-run: corrected catches and catches saved by fixed app builds are skipped."""
     verify_admin(password)
-    if request.apply not in ("none", "standard", "ids"):
-        raise HTTPException(status_code=400, detail="apply must be none, standard or ids")
+    if request.apply not in ("none", "standard", "ids", "mark"):
+        raise HTTPException(status_code=400, detail="apply must be none, standard, ids or mark")
     if not request.dry_run and request.apply == "none":
-        raise HTTPException(status_code=400, detail="dry_run=false needs apply=standard or apply=ids")
+        raise HTTPException(status_code=400, detail="dry_run=false needs apply=standard, ids or mark")
 
     from app.services.catch_dates import fix_catch_dates as run
 

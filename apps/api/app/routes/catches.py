@@ -46,6 +46,7 @@ class CreateCatchRequest(BaseModel):
     pressure: Optional[float] = None
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
+    utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
 
 
 class CatchResponse(BaseModel):
@@ -119,6 +120,7 @@ async def create_catch(
         pressure=request.pressure,
         sky_condition=request.sky_condition,
         weather_source=request.weather_source,
+        utc_offset_min=request.utc_offset_min,
     )
     schedule_fill(background_tasks, catch_id, email)  # historical weather + USGS water temp
 
@@ -288,6 +290,8 @@ async def update_catch(
         pressure=request.pressure,
         sky_condition=request.sky_condition,
         **provenance_for_update(existing, request),
+        # NULL when an older build saves: it may have shifted the date again.
+        utc_offset_min=request.utc_offset_min,
     )
 
     if not updated_catch:

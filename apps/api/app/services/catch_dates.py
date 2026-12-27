@@ -20,6 +20,12 @@ What can be known from a row (no history is stored):
 The time zone comes from the catch's state (longitude splits for split states),
 else a longitude band. Outside the US it is approximate and flagged.
 
+Safe to re-run: a catch is skipped when
+  - it was saved by a fixed app build (catches.utc_offset_min is set), or
+  - this tool already corrected it and its date hasn't changed since
+    (table catch_date_fixes). If an older build edits it again, it is
+    re-assessed.
+
 Nothing changes unless dry_run is false. Applying also clears server-filled
 weather and water temp (it was fetched for the wrong day) so the weather
 backfill refetches it; weather the angler typed (weather_source='manual') is kept.
@@ -30,6 +36,9 @@ from __future__ import annotations
 from datetime import date as Date, datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from zoneinfo import ZoneInfo
+import os
+import sqlite3
+import time as _time
 
 ET, CT, MT, PT = "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles"
 
@@ -143,8 +152,68 @@ def assess(c: Any) -> Optional[Dict[str, Any]]:
     }
 
 
-def find_shifted(catches: Iterable[Any]) -> List[Dict[str, Any]]:
-    out = [p for p in (assess(c) for c in catches) if p]
+class DateFixLog:
+    """Catches this tool corrected: catch_id -> the date it set."""
+
+    DDL = """CREATE TABLE IF NOT EXISTS catch_date_fixes (
+        catch_id TEXT PRIMARY KEY,
+        email TEXT NOT NULL,
+        from_date TEXT NOT NULL,
+        to_date TEXT NOT NULL,
+        fixed_at REAL NOT NULL
+    )"""
+
+    def __init__(self, db_path: Optional[str] = None) -> None:
+        url = os.getenv("DATABASE_URL")
+        self._pg = url if (url and url.startswith("postgres") and not db_path) else None
+        if self._pg:
+            import psycopg
+            from psycopg.rows import dict_row
+            self._connect = lambda: psycopg.connect(self._pg, row_factory=dict_row)
+            self._ph = "%s"
+        else:
+            base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
+            os.makedirs(base, exist_ok=True)
+            path = db_path or os.path.join(base, "catch_date_fixes.sqlite3")
+            def _sqlite():
+                conn = sqlite3.connect(path)
+                conn.row_factory = sqlite3.Row
+                return conn
+            self._connect = _sqlite
+            self._ph = "?"
+        with self._connect() as conn:
+            conn.execute(self.DDL)
+            conn.commit()
+
+    def fixed_dates(self, email: str) -> Dict[str, str]:
+        with self._connect() as conn:
+            rows = conn.execute(f"SELECT catch_id, to_date FROM catch_date_fixes WHERE email = {self._ph}",
+                                (email.lower().strip(),)).fetchall()
+        return {r["catch_id"]: r["to_date"] for r in rows}
+
+    def record(self, email: str, catch_id: str, from_date: str, to_date: str) -> None:
+        p = self._ph
+        with self._connect() as conn:
+            conn.execute(
+                f"""INSERT INTO catch_date_fixes (catch_id, email, from_date, to_date, fixed_at)
+                    VALUES ({p}, {p}, {p}, {p}, {p})
+                    ON CONFLICT (catch_id) DO UPDATE SET from_date = excluded.from_date,
+                        to_date = excluded.to_date, fixed_at = excluded.fixed_at""",
+                (catch_id, email.lower().strip(), from_date, to_date, _time.time()))
+            conn.commit()
+
+
+def _skip_reason(c: Any, fixed: Dict[str, str]) -> Optional[str]:
+    if getattr(c, "utc_offset_min", None) is not None:
+        return "saved_by_fixed_app"
+    if fixed.get(c.id) == str(c.date)[:10]:
+        return "already_fixed"
+    return None
+
+
+def find_shifted(catches: Iterable[Any], fixed: Optional[Dict[str, str]] = None) -> List[Dict[str, Any]]:
+    fixed = fixed or {}
+    out = [p for p in (assess(c) for c in catches if not _skip_reason(c, fixed)) if p]
     return sorted(out, key=lambda p: (p["status"] != "review", p["stored_date"]))
 
 
@@ -153,12 +222,20 @@ def fix_catch_dates(email: str, dry_run: bool = True, apply: str = "none",
     """Report (and optionally fix) one account's shifted catches.
 
     apply: "none" (default), "standard" (standard + approx_zone rows),
-    or "ids" (exactly `catch_ids`, e.g. reviewed rows). Ignored when dry_run."""
+    "ids" (exactly `catch_ids`, e.g. reviewed rows), or "mark" (record
+    `catch_ids` as already correct without changing them). Ignored when dry_run."""
     from app.services.catches import CatchStore
 
     store = CatchStore()
+    log = DateFixLog()
     catches = store.list_by_user(email, limit=10_000)
-    proposals = find_shifted(catches)
+    fixed = log.fixed_dates(email)
+    skipped: Dict[str, int] = {}
+    for c in catches:
+        why = _skip_reason(c, fixed)
+        if why:
+            skipped[why] = skipped.get(why, 0) + 1
+    proposals = find_shifted(catches, fixed)
 
     by_id = {c.id: c for c in catches}
     to_fix: List[Dict[str, Any]] = []
@@ -168,6 +245,13 @@ def fix_catch_dates(email: str, dry_run: bool = True, apply: str = "none",
         elif apply == "ids":
             wanted = set(catch_ids or [])
             to_fix = [p for p in proposals if p["catch_id"] in wanted]
+        elif apply == "mark":
+            for p in proposals:
+                if p["catch_id"] in set(catch_ids or []):
+                    log.record(email, p["catch_id"], p["stored_date"], p["stored_date"])
+            marked = [p for p in proposals if p["catch_id"] in set(catch_ids or [])]
+            proposals = [p for p in proposals if p["catch_id"] not in set(catch_ids or [])]
+            skipped["already_fixed"] = skipped.get("already_fixed", 0) + len(marked)
 
     for p in to_fix:
         c = by_id[p["catch_id"]]
@@ -175,6 +259,7 @@ def fix_catch_dates(email: str, dry_run: bool = True, apply: str = "none",
         if c.weather_source != "manual":
             updates.update({"weather_source": None, "water_temp": None, "water_temp_source": None})
         store.update(c.id, email, **updates)
+        log.record(email, c.id, p["stored_date"], p["proposed_date"])
 
     counts: Dict[str, int] = {}
     for p in proposals:
@@ -185,6 +270,7 @@ def fix_catch_dates(email: str, dry_run: bool = True, apply: str = "none",
         "shifted": len(proposals),
         "by_status": counts,
         "fixed": len(to_fix),
+        "skipped": skipped,
         "next_step": ("run /admin/backfill-catch-weather for this email to refetch weather for the corrected days"
                       if to_fix else None),
         "proposals": proposals,

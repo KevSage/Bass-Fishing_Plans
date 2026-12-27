@@ -1443,6 +1443,7 @@ class MobileCreateCatchRequest(BaseModel):
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
     session_id: Optional[str] = None
+    utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
 
 
 @router.post("/create-catch")
@@ -1482,6 +1483,7 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
             sky_condition=request.sky_condition,
             weather_source=request.weather_source,
             session_id=request.session_id,
+            utc_offset_min=request.utc_offset_min,
         )
         schedule_fill(background_tasks, catch_id, request.email)  # historical weather + USGS water temp
         return {"success": True, "catch_id": catch_id}
@@ -1555,6 +1557,7 @@ class MobileUpdateCatchRequest(BaseModel):
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None
     session_id: Optional[str] = None
+    utc_offset_min: Optional[int] = None
 
 
 @router.post("/update-catch")
@@ -1607,6 +1610,8 @@ async def mobile_update_catch(request: MobileUpdateCatchRequest, background_task
             **provenance_for_update(existing, request),
             # Session link only when sent: editing from an older app version keeps it.
             **({"session_id": request.session_id} if request.session_id else {}),
+            # NULL when an older build saves: it may have shifted the date again.
+            utc_offset_min=request.utc_offset_min,
         )
 
         if not updated_catch:

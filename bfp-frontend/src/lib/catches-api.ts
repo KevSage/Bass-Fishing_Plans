@@ -74,6 +74,9 @@ export type CreateCatchInput = {
   pressure?: number;
   sky_condition?: string;
   weather_source?: "manual"; // only sent when the angler typed the conditions
+  // Device UTC offset (minutes east of UTC) at the catch time. Tells the server this
+  // build saves the local day correctly (older builds put evening catches a day ahead).
+  utc_offset_min?: number;
 };
 
 export type CustomLake = {
