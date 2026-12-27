@@ -54,6 +54,7 @@ from app.routes.lakes import router as lakes_router
 from app.routes.uploads import router as uploads_router
 from app.routes.depth import router as depth_router
 from app.routes.sessions import router as sessions_router
+from app.routes.waypoints import router as waypoints_router
 
 # ----------------------------------------
 # FREE MODE CONFIGURATION
@@ -81,6 +82,7 @@ app.include_router(lakes_router, tags=["lakes"])
 app.include_router(uploads_router, tags=["uploads"])
 app.include_router(depth_router)
 app.include_router(sessions_router)
+app.include_router(waypoints_router)
 
 # [DELETED] The premature app.include_router(billing.router) was here. GONE.
 
