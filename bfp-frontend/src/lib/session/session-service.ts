@@ -19,6 +19,7 @@
 // 30 m GPS accuracy, flagged "GPS weak" from 10-30 m, explicit states for dry /
 // no data / unmapped, and the trace breaks at gaps instead of bridging them.
 
+import { setAwakeReason } from "@/lib/keep-awake";
 import {
   DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt,
   type DepthLake, type LakeLevel,
@@ -598,7 +599,7 @@ export async function startSession(identity: SessionIdentity, at: LatLng): Promi
   addEvent("start", { identity: { ...identity, outline: undefined }, location_source: src.kind, lat: at.lat, lng: at.lng }, now);
   queueHeader(false);
   startTimers();
-  void src.setKeepAwake(true);
+  void setAwakeReason("session", true);
   void loadDepthFor(at);
   void refreshWeather();
   void syncNow();
@@ -648,7 +649,7 @@ export async function endSession(): Promise<void> {
   }
   const rest = source ? await source.stop() : [];
   rest.sort((a, b) => a.ts - b.ts).forEach((f) => onFix(f, false));
-  void source?.setKeepAwake(false);
+  void setAwakeReason("session", false);   // re-applies Cast Guide's hold, if any (native stop() cleared it)
   source = null;
   const now = state.lastFix && state.recoverable ? state.lastFix.ts : Date.now();
   const pausedMs = state.pausedMs + (state.pausedAt ? now - state.pausedAt : 0);
@@ -687,7 +688,7 @@ export function setSessionIdentity(identity: SessionIdentity) {
 
 /** Screen-on preference while a session runs (native only). */
 export async function setSessionKeepAwake(on: boolean) {
-  if (source) await source.setKeepAwake(on);
+  if (source) await setAwakeReason("session", on);
 }
 
 export function recordCatch(catchId: string) {
@@ -724,7 +725,7 @@ export async function resumeRecovered(): Promise<StartOutcome> {
   }
   addEvent("resume", { reason: "relaunch" });
   startTimers();
-  void src.setKeepAwake(true);
+  void setAwakeReason("session", true);
   const at = state.lastFix || anchor;
   if (at) void loadDepthFor(at);
   void refreshWeather();

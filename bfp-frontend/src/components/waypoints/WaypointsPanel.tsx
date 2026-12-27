@@ -8,6 +8,7 @@
 //     first, search), add at my location, add on the map (crosshair), and the
 //     points as dots on the map.
 //   - Cast Guide card -> "Full screen" (CastGuideFocus): casting clock + data.
+//   - The screen stays on while guiding (lib/keep-awake).
 //   - Tap a dot: details, Fish this, edit, move, delete.
 //   - Fish this = Cast Guide: line to the target, casting-range ring, distance in
 //     yards, in/out of range, bottom depth at the target and a depth profile
@@ -31,6 +32,7 @@ import { profileAlong, targetDepth, useChartAt, type ProfilePoint } from "@/lib/
 import ProfileChart from "./ProfileChart";
 import CastGuideFocus from "./CastGuideFocus";
 import { setMapTools, useMapTools } from "@/lib/map-tools";
+import { setAwakeReason } from "@/lib/keep-awake";
 import { useDepthBand } from "@/lib/depth-band";
 import { setSimPosition, useSimPosition } from "@/lib/sim-position";
 import type { DepthModel } from "@/lib/depth-maps";
@@ -71,6 +73,12 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   useEffect(() => {
     if (!guiding && focus) setMapTools({ focus: false });
   }, [guiding, focus]);
+
+  // Screen stays on while guiding (shared with Finder's "Keep screen on").
+  useEffect(() => {
+    void setAwakeReason("guiding", guiding);
+  }, [guiding]);
+  useEffect(() => () => void setAwakeReason("guiding", false), []);
 
   // Compass runs only while guiding (Clock on); off when you stop or leave.
   useEffect(() => {
