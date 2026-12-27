@@ -30,7 +30,8 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 META_FIELDS = ("lake_gnis_id", "lake_name", "width", "height", "cell_m", "elev_offset_m", "elev_scale",
-               "corners", "bbox", "scan_date", "source", "soundings", "coverage", "validation")
+               "corners", "bbox", "scan_date", "source", "soundings", "coverage", "validation",
+               "scans", "qc")
 
 
 class PersonalChartStore:
