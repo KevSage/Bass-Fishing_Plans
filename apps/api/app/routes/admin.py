@@ -292,6 +292,26 @@ def reresolve_catches(
     }
 
 
+class DeleteAccountRequest(BaseModel):
+    email: str
+    dry_run: bool = True              # preview what would be deleted
+
+
+@router.post("/delete-account")
+async def admin_delete_account(
+    request: DeleteAccountRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Delete an account on request (e.g. by email to support). Preview with
+    dry_run=true. Same deletion as the in-app button (services/account_deletion.py)."""
+    verify_admin(password)
+    from app.services.account_deletion import delete_account
+    try:
+        return await delete_account(request.email, dry_run=request.dry_run)
+    except RuntimeError as e:
+        raise HTTPException(status_code=502, detail=str(e))
+
+
 class BackfillLakeKeysRequest(BaseModel):
     email: Optional[str] = None       # omit for every subscriber
     dry_run: bool = True              # preview by default
