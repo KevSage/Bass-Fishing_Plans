@@ -29,7 +29,12 @@ class WaypointSync(BaseModel):
 @router.post("/mobile-auth/waypoints/sync")
 async def sync_waypoints(body: WaypointSync, authorization: Optional[str] = Header(None)):
     email = await authenticated_email(body.email, authorization, "waypoints")
-    out = await asyncio.to_thread(WaypointStore().sync, email, body.items, body.since)
+    def resolver(lat: float, lng: float):
+        from app.services.catch_reresolve import _resolve
+        from app.services.custom_lakes import CustomLakeStore
+        return _resolve(email, lat, lng, CustomLakeStore())
+
+    out = await asyncio.to_thread(WaypointStore().sync, email, body.items, body.since, resolver)
     return {"ok": True, **out}
 
 

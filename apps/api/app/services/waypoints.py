@@ -29,7 +29,7 @@ import math
 import os
 import sqlite3
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 CATEGORIES = ("dock", "laydown", "brush", "grass", "rock", "other")
 LAKE_TYPES = ("known", "custom", "usgs", "unidentified")
@@ -237,15 +237,19 @@ class WaypointStore:
         self._exec(f"INSERT INTO waypoints ({', '.join(COLS)}) VALUES ({', '.join('?' * len(COLS))})",
                    tuple(row.get(c) for c in COLS))
 
-    def sync(self, email: str, items: List[Dict[str, Any]], since: Optional[float]) -> Dict[str, Any]:
+    def sync(self, email: str, items: List[Dict[str, Any]], since: Optional[float],
+             resolver: Optional[Callable[[float, float], Optional[Dict[str, Any]]]] = None) -> Dict[str, Any]:
         """Apply a batch, then return every change after `since` (tombstones
-        included). The client stores server_time and sends it next time."""
+        included). The client stores server_time and sends it next time.
+        `resolver(lat, lng)` names the lake for new points the phone couldn't."""
         server_time = time.time()
         results = []
         for it in items:
             wid = str(it.get("id") or "")
             try:
                 res, row = self.apply(email, it, now=server_time)
+                if res == "created" and resolver and not row.get("lake_id"):
+                    row = self._attach_lake(row, resolver)
                 results.append({"id": wid, "result": res, "waypoint": row})
             except PermissionError:
                 results.append({"id": wid, "result": "rejected", "error": "not allowed"})
@@ -260,6 +264,18 @@ class WaypointStore:
             changes = self._query("SELECT * FROM waypoints WHERE email = ? AND updated_at > ? AND updated_at <= ? "
                                   "ORDER BY updated_at", (email, float(since), server_time))
         return {"results": results, "changes": [self._public(r) for r in changes], "server_time": server_time}
+
+    def _attach_lake(self, row: Dict[str, Any], resolver) -> Dict[str, Any]:
+        try:
+            m = resolver(row["lat"], row["lng"])
+        except Exception as e:   # naming the lake is a nicety; never fail the sync
+            print(f"[Waypoints] lake match failed: {e}")
+            return row
+        if not m or m.get("lake_type") not in LAKE_TYPES:
+            return row
+        self._exec("UPDATE waypoints SET lake_type = ?, lake_id = ?, lake_name = ? WHERE id = ?",
+                   (m["lake_type"], m.get("lake_id"), m.get("lake_name"), row["id"]))
+        return {**row, "lake_type": m["lake_type"], "lake_id": m.get("lake_id"), "lake_name": m.get("lake_name")}
 
     def list(self, email: str, lake_id: Optional[str] = None) -> List[Dict[str, Any]]:
         if lake_id:

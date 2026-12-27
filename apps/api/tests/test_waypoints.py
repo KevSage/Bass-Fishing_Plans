@@ -93,6 +93,17 @@ class WaypointStoreTest(unittest.TestCase):
         _, row = self.s.apply(A, wp("wp-00000003", depth_ft=12.34))
         self.assertEqual((row["depth_ft"], row["depth_source"]), (12.3, "manual"))
 
+    def test_resolver_names_new_points_only(self):
+        lake = lambda lat, lng: {"lake_type": "usgs", "lake_id": "34973819", "lake_name": "Bull Sluice Lake"}
+        out = self.s.sync(A, [wp(), wp("wp-00000002", lake_id="mine", lake_type="custom")], None, lake)
+        by = {r["id"]: r["waypoint"] for r in out["results"]}
+        self.assertEqual(by["wp-00000001"]["lake_name"], "Bull Sluice Lake")
+        self.assertEqual(by["wp-00000002"]["lake_id"], "mine")
+        self.assertEqual(self.s.list(A, "34973819")[0]["id"], "wp-00000001")
+        boom = lambda lat, lng: 1 / 0
+        out = self.s.sync(A, [wp("wp-00000003")], None, boom)       # matcher failure never fails sync
+        self.assertEqual(out["results"][0]["result"], "created")
+
     def test_lake_filter_and_delete_all(self):
         self.s.apply(A, wp(lake_id="34973819", lake_type="usgs"))
         self.s.apply(A, wp("wp-00000002", lake_id="other"))
