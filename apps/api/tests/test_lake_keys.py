@@ -124,5 +124,69 @@ class CatchStoreKeyTests(unittest.TestCase):
         self.assertEqual(lk.backfill_catch_keys(["a@x.com"], dry_run=True)["set"], 0)
 
 
+class OtherTablesTests(unittest.TestCase):
+    """Favorites, sessions, waypoints and plans get keys on write."""
+
+    def setUp(self):
+        self._db = os.environ.get("DATABASE_URL")
+        os.environ["DATABASE_URL"] = ""
+        self.tmp = tempfile.TemporaryDirectory()
+        self._orig_current = lk.current
+        snapshot = keys()
+        lk.current = lambda: snapshot
+
+    def tearDown(self):
+        lk.current = self._orig_current
+        self.tmp.cleanup()
+        if self._db is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = self._db
+
+    def test_session_key_uses_track_for_duplicate_names(self):
+        from app.services.fishing_sessions import session_lake_key
+        track = [{"lat": 28.08, "lng": -81.54}, {"lat": 28.09, "lng": -81.55}, {"lat": 28.07, "lng": -81.53}]
+        row = {"lake_type": "known", "lake_id": None, "lake_name": "Lake Marion", "track": track}
+        self.assertEqual(session_lake_key(row), "cat:lake-marion-fl")
+        self.assertEqual(session_lake_key({"lake_type": "usgs", "lake_id": "00331190"}), "cat:lake-lanier-ga")
+        self.assertIsNone(session_lake_key({"lake_type": "unidentified", "lake_name": "Unidentified water"}))
+
+    def test_waypoint_keyed_on_create_edit_and_lake_match(self):
+        from app.services.waypoints import WaypointStore
+        store = WaypointStore(db_path=os.path.join(self.tmp.name, "w.sqlite3"))
+        base = {"id": "wp_00000001", "lat": 33.66, "lng": -83.60, "name": "Dock", "category": "dock",
+                "client_updated_at": "2026-12-27T10:00:00Z"}
+        res = store.sync("a@x.com", [base], None,
+                         resolver=lambda lat, lng: {"lake_type": "known", "lake_id": "Hard Labor Creek Reservoir",
+                                                    "lake_name": "Hard Labor Creek Reservoir"})
+        self.assertEqual(res["results"][0]["waypoint"]["lake_key"], "cat:hard-labor-creek-reservoir-ga")
+        edit = {**base, "lake_type": "custom", "lake_id": "custom_p1", "lake_name": "Pond",
+                "client_updated_at": "2026-12-27T11:00:00Z"}
+        res = store.sync("a@x.com", [edit], None)
+        self.assertEqual(res["results"][0]["waypoint"]["lake_key"], "custom:custom_p1")
+
+    def test_favorite_keyed_with_position_and_left_alone_without(self):
+        from app.services import user_lakes
+        orig = user_lakes.UserLakeStore._sqlite_path
+        user_lakes.UserLakeStore._sqlite_path = lambda _self: os.path.join(self.tmp.name, "f.sqlite3")
+        try:
+            store = user_lakes.UserLakeStore()
+            store.add("a@x.com", "Lake Marion", "known", 28.1, -81.5)
+            store.add("a@x.com", "Hard Labor Creek Reservoir", "known")
+            got = {f.lake_id: f.lake_key for f in store.list_by_user("a@x.com")}
+            self.assertEqual(got["Lake Marion"], "cat:lake-marion-fl")
+            self.assertEqual(got["Hard Labor Creek Reservoir"], "cat:hard-labor-creek-reservoir-ga")
+            store.add("b@x.com", "Lake Marion", "known")  # old app: no position, ambiguous name
+            self.assertIsNone(store.list_by_user("b@x.com")[0].lake_key)
+        finally:
+            user_lakes.UserLakeStore._sqlite_path = orig
+
+    def test_plan_key(self):
+        self.assertEqual(lk.plan_lake_key("a@x.com", "custom:abc", "Anything", None, None), "custom:abc")
+        self.assertEqual(lk.plan_lake_key("a@x.com", "bogus", "Lake Marion", 33.5, -80.4), "cat:lake-marion-sc")
+        self.assertEqual(lk.plan_lake_key("a@x.com", None, "Hard Labor Creek Reservoir", None, None),
+                         "cat:hard-labor-creek-reservoir-ga")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -641,6 +641,7 @@ async def mobile_list_favorites(request: MobileStatusRequest, authorization: Opt
             if fav.lake_type == "known":
                 hydrated.append({
                     "lake_id": fav.lake_id,
+                    "lake_key": fav.lake_key,
                     "lake_type": "known",
                     "added_at": fav.added_at,
                 })
@@ -649,6 +650,7 @@ async def mobile_list_favorites(request: MobileStatusRequest, authorization: Opt
                 if lake:
                     hydrated.append({
                         "lake_id": fav.lake_id,
+                        "lake_key": fav.lake_key or f"custom:{fav.lake_id}",
                         "lake_type": "custom",
                         "name": lake.name,
                         "lat": lake.lat,
@@ -711,6 +713,8 @@ class MobileAddFavoriteRequest(BaseModel):
     user_id: str
     lake_id: str
     lake_type: str  # 'known' or 'custom'
+    lat: Optional[float] = None  # the lake's position: tells apart catalog lakes that share a name
+    lng: Optional[float] = None
 
 
 @router.post("/add-favorite")
@@ -750,7 +754,7 @@ async def mobile_add_favorite(request: MobileAddFavoriteRequest, authorization: 
             return {"success": False, "error": "Custom lake not found"}
 
     try:
-        added = user_lake_store.add(request.email, request.lake_id, request.lake_type)
+        added = user_lake_store.add(request.email, request.lake_id, request.lake_type, request.lat, request.lng)
         return {
             "success": True,
             "added": added,
@@ -1051,6 +1055,7 @@ async def mobile_plan_history(request: MobilePlanHistoryRequest, authorization: 
             {
                 "id": plan["id"],
                 "lake_name": plan["lake_name"],
+                "lake_key": plan.get("lake_key"),
                 "generation_date": plan["generation_date"],
                 "plan_type": plan["plan_type"],
                 "conditions": plan["conditions"],

@@ -41,9 +41,16 @@ COLS = (
     "id", "email", "lake_type", "lake_id", "lake_name", "lat", "lng", "name", "category",
     "tags", "note", "source", "source_id", "import_id", "session_id", "depth_ft", "depth_source",
     "observed_at", "client_updated_at", "deleted", "schema_version", "created_at", "updated_at",
+    "lake_key",
 )
 EDITABLE = ("lake_type", "lake_id", "lake_name", "lat", "lng", "name", "category", "tags", "note",
             "source", "source_id", "import_id", "session_id", "depth_ft", "depth_source", "observed_at")
+
+
+def _lake_key(row: Dict[str, Any]) -> Optional[str]:
+    """Stable water key (services/lake_keys.py), computed by the server."""
+    from app.services.lake_keys import key_for_row
+    return key_for_row(row.get("lake_type"), row.get("lake_id"), row.get("lake_name"), row.get("lat"), row.get("lng"))
 
 
 class WaypointError(ValueError):
@@ -136,6 +143,7 @@ class WaypointStore:
             with self._connect() as conn:
                 for d in ddl:
                     conn.execute(d)
+                conn.execute("ALTER TABLE waypoints ADD COLUMN IF NOT EXISTS lake_key TEXT")
                 conn.commit()
             self._ph = "%s"
         else:
@@ -147,6 +155,10 @@ class WaypointStore:
             with sqlite3.connect(self._path) as conn:
                 for d in ddl:
                     conn.execute(d.replace("DOUBLE PRECISION", "REAL"))
+                try:
+                    conn.execute("ALTER TABLE waypoints ADD COLUMN lake_key TEXT")
+                except sqlite3.OperationalError:
+                    pass  # already exists
             self._ph = "?"
 
     # -- low level
@@ -215,9 +227,11 @@ class WaypointStore:
                 return "stale", self._public(existing)      # deletes win over older edits
             row = dict(existing)
             row.update(clean, client_updated_at=cu, updated_at=now)
-            sets = ", ".join(f"{c} = ?" for c in EDITABLE + ("client_updated_at", "updated_at"))
+            row["lake_key"] = _lake_key(row)
+            written = EDITABLE + ("client_updated_at", "updated_at", "lake_key")
+            sets = ", ".join(f"{c} = ?" for c in written)
             self._exec(f"UPDATE waypoints SET {sets} WHERE id = ?",
-                       tuple(row[c] for c in EDITABLE + ("client_updated_at", "updated_at")) + (wid,))
+                       tuple(row[c] for c in written) + (wid,))
             return "updated", self._public(row)
 
         if clean["source"] == "import" and clean["source_id"]:
@@ -230,6 +244,7 @@ class WaypointStore:
         row = {c: None for c in COLS}
         row.update(clean, id=wid, email=email, client_updated_at=cu, deleted=0, schema_version=1,
                    created_at=now, updated_at=now)
+        row["lake_key"] = _lake_key(row)
         self._insert(row)
         return "created", self._public(row)
 
@@ -273,9 +288,18 @@ class WaypointStore:
             return row
         if not m or m.get("lake_type") not in LAKE_TYPES:
             return row
-        self._exec("UPDATE waypoints SET lake_type = ?, lake_id = ?, lake_name = ? WHERE id = ?",
-                   (m["lake_type"], m.get("lake_id"), m.get("lake_name"), row["id"]))
-        return {**row, "lake_type": m["lake_type"], "lake_id": m.get("lake_id"), "lake_name": m.get("lake_name")}
+        named = {**row, "lake_type": m["lake_type"], "lake_id": m.get("lake_id"), "lake_name": m.get("lake_name")}
+        named["lake_key"] = _lake_key(named)
+        self._exec("UPDATE waypoints SET lake_type = ?, lake_id = ?, lake_name = ?, lake_key = ? WHERE id = ?",
+                   (named["lake_type"], named["lake_id"], named["lake_name"], named["lake_key"], row["id"]))
+        return named
+
+    def set_key(self, wid: str, lake_key: Optional[str]) -> None:
+        self._exec("UPDATE waypoints SET lake_key = ? WHERE id = ?", (lake_key, wid))
+
+    def rows_for_keying(self, email: str) -> List[Dict[str, Any]]:
+        return self._query("SELECT id, lake_type, lake_id, lake_name, lat, lng, lake_key FROM waypoints "
+                           "WHERE email = ? AND deleted = 0", (email,))
 
     def list(self, email: str, lake_id: Optional[str] = None) -> List[Dict[str, Any]]:
         if lake_id:

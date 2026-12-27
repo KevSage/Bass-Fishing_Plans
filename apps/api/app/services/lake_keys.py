@@ -186,7 +186,72 @@ def key_for_row(lake_type, lake_id, lake_name=None, lat=None, lng=None) -> Optio
         return None
 
 
+def is_key(value: Optional[str]) -> bool:
+    return bool(value) and ":" in value and value.split(":", 1)[0] in PREFIXES and len(value) <= 200
+
+
+def plan_lake_key(email: str, provided: Optional[str], location_name: Optional[str],
+                  lat: Optional[float], lng: Optional[float]) -> Optional[str]:
+    """Key for a plan's water: the app's key when it sends one, else the catalog
+    lake of that name (ties by position), else the angler's custom lake there."""
+    if is_key(provided):
+        return provided
+    try:
+        key = current().for_catalog_name(location_name, lat, lng)
+        if key or lat is None or lng is None:
+            return key
+        from app.services.custom_lakes import CustomLakeStore
+        custom = CustomLakeStore().find_by_proximity(email, float(lat), float(lng), 1.0)
+        return f"custom:{custom.id}" if custom else None
+    except Exception as e:
+        print(f"[LakeKeys] plan key skipped: {e}")
+        return None
+
+
 # ------------------------------------------------------------- backfill
+def backfill_keys(emails: Iterable[str], dry_run: bool = True) -> Dict[str, Any]:
+    """Key every table that references water: catches, favorites, sessions,
+    waypoints, plan history. Unkeyable rows are counted, never guessed."""
+    from app.services.fishing_sessions import SessionStore, session_lake_key
+    from app.services.plan_history import plan_history_store
+    from app.services.user_lakes import UserLakeStore
+    from app.services.waypoints import WaypointStore
+
+    emails = list(emails)
+    keys = current()
+    out: Dict[str, Any] = {"dry_run": dry_run, "catches": backfill_catch_keys(emails, dry_run)}
+
+    def tally(name: str, items, compute, write):
+        t = {"rows": 0, "set": 0, "unchanged": 0, "unkeyed": 0}
+        for item in items:
+            t["rows"] += 1
+            key = compute(item)
+            if not key:
+                t["unkeyed"] += 1
+            elif key == item.get("lake_key"):
+                t["unchanged"] += 1
+            else:
+                t["set"] += 1
+                if not dry_run:
+                    write(item, key)
+        out[name] = t
+
+    fav, ses, wps = UserLakeStore(), SessionStore(), WaypointStore()
+    tally("favorites",
+          [{"email": e, "lake_id": f.lake_id, "lake_type": f.lake_type, "lake_key": f.lake_key}
+           for e in emails for f in fav.list_by_user(e)],
+          lambda r: keys.for_row(r["lake_type"], r["lake_id"]),
+          lambda r, k: fav.set_key(r["email"], r["lake_id"], r["lake_type"], k))
+    tally("sessions", [r for e in emails for r in ses.rows_for_keying(e)],
+          session_lake_key, lambda r, k: ses.set_key(r["id"], k))
+    tally("waypoints", [r for e in emails for r in wps.rows_for_keying(e)],
+          lambda r: keys.for_row(r["lake_type"], r["lake_id"], r["lake_name"], r["lat"], r["lng"]),
+          lambda r, k: wps.set_key(r["id"], k))
+    tally("plans", [r for e in emails for r in plan_history_store.rows_for_keying(e)],
+          lambda r: keys.for_catalog_name(r["lake_name"]), lambda r, k: plan_history_store.set_key(r["id"], k))
+    return out
+
+
 def backfill_catch_keys(emails: Iterable[str], dry_run: bool = True) -> Dict[str, Any]:
     """Set lake_key on existing catches from their lake fields. Rows that can't be
     keyed (unresolved water, or a duplicated catalog name with no position) are

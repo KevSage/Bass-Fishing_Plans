@@ -53,6 +53,7 @@ class PlanHistoryStore:
                 );
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_user_email ON plan_history(user_email);")
+            conn.execute("ALTER TABLE plan_history ADD COLUMN IF NOT EXISTS lake_key TEXT")
             conn.commit()
 
     def _init_db(self) -> None:
@@ -71,9 +72,14 @@ class PlanHistoryStore:
                     expires_at TEXT NOT NULL
                 );
             """)
+            try:
+                conn.execute("ALTER TABLE plan_history ADD COLUMN lake_key TEXT")
+            except sqlite3.OperationalError:
+                pass  # already exists
             conn.commit()
 
-    def add_plan(self, user_email: str, plan_link_id: str, lake_name: str, plan_type: str, conditions: dict) -> str:
+    def add_plan(self, user_email: str, plan_link_id: str, lake_name: str, plan_type: str, conditions: dict,
+                 lake_key: Optional[str] = None) -> str:
         email = user_email.lower().strip()
         now = datetime.now(timezone.utc)
         plan_id = f"plan_hist_{int(now.timestamp() * 1000)}"
@@ -95,6 +101,8 @@ class PlanHistoryStore:
                 VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
                 (plan_id, email, plan_link_id, lake_name, now.isoformat(), plan_type, cond_json, 0, now.isoformat(), (now + timedelta(days=30)).isoformat())
             )
+            if lake_key:
+                conn.execute(f"UPDATE plan_history SET lake_key = {p} WHERE id = {p}", (lake_key, plan_id))
             conn.commit()
         return plan_id
 
@@ -122,7 +130,7 @@ class PlanHistoryStore:
         if since is None: since = datetime.now(timezone.utc) - timedelta(days=30)
         p = self._get_p()
         
-        query = f"SELECT id, user_email, plan_link_id, lake_name, generation_date, plan_type, conditions, is_deleted, created_at, expires_at FROM plan_history WHERE user_email = {p} AND generation_date >= {p}"
+        query = f"SELECT id, user_email, plan_link_id, lake_name, generation_date, plan_type, conditions, is_deleted, created_at, expires_at, lake_key FROM plan_history WHERE user_email = {p} AND generation_date >= {p}"
         params = [email, since.isoformat()]
         if not include_deleted: query += " AND is_deleted = 0"
         query += f" ORDER BY generation_date DESC LIMIT {p} OFFSET {p}"
@@ -135,7 +143,7 @@ class PlanHistoryStore:
         for row in rows:
             try: cond = json.loads(row["conditions"])
             except: cond = {}
-            plans.append({"id": row["id"], "user_email": row["user_email"], "plan_link_id": row["plan_link_id"], "lake_name": row["lake_name"], "generation_date": row["generation_date"], "plan_type": row["plan_type"], "conditions": cond, "is_deleted": bool(row["is_deleted"])})
+            plans.append({"id": row["id"], "user_email": row["user_email"], "plan_link_id": row["plan_link_id"], "lake_name": row["lake_name"], "generation_date": row["generation_date"], "plan_type": row["plan_type"], "conditions": cond, "is_deleted": bool(row["is_deleted"]), "lake_key": row["lake_key"]})
         return plans
 
     def count_user_plans(self, email: str, since: Optional[datetime] = None, include_deleted: bool = False) -> int:
@@ -156,6 +164,19 @@ class PlanHistoryStore:
             conn.execute(f"UPDATE plan_history SET is_deleted = 1 WHERE id = {p}", (plan_id,))
             conn.commit()
             return True
+
+    def rows_for_keying(self, email: str) -> List[dict]:
+        p = self._get_p()
+        with self._conn() as conn:
+            rows = conn.execute(f"SELECT id, lake_name, lake_key FROM plan_history WHERE user_email = {p}",
+                                (email.lower().strip(),)).fetchall()
+        return [dict(r) for r in rows]
+
+    def set_key(self, plan_id: str, lake_key: Optional[str]) -> None:
+        p = self._get_p()
+        with self._conn() as conn:
+            conn.execute(f"UPDATE plan_history SET lake_key = {p} WHERE id = {p}", (lake_key, plan_id))
+            conn.commit()
 
 # Global instance
 plan_history_store = PlanHistoryStore()

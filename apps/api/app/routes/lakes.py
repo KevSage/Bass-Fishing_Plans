@@ -196,6 +196,8 @@ class CustomLakeResponse(BaseModel):
 class AddFavoriteRequest(BaseModel):
     lake_id: str
     lake_type: str  # 'known' or 'custom'
+    lat: Optional[float] = None  # the lake's position: tells apart catalog lakes that share a name
+    lng: Optional[float] = None
 
 class ResolveLakeRequest(BaseModel):
     lat: float
@@ -475,7 +477,7 @@ async def add_favorite(
     # Known lakes: no validation needed. lakes.json lives in the frontend only.
     # The frontend already verified the lake exists via hydrateLakeData before sending.
 
-    added = user_lake_store.add(email, request.lake_id, request.lake_type)
+    added = user_lake_store.add(email, request.lake_id, request.lake_type, request.lat, request.lng)
     
     return {
         "success": True,
@@ -527,6 +529,7 @@ async def list_favorites(
             # (lakes.json lives in frontend only, not accessible to backend)
             hydrated.append({
                 "lake_id": fav.lake_id,
+                "lake_key": fav.lake_key,
                 "lake_type": "known",
                 "added_at": fav.added_at,
             })
@@ -536,6 +539,7 @@ async def list_favorites(
             if lake:
                 hydrated.append({
                     "lake_id": fav.lake_id,
+                    "lake_key": fav.lake_key or f"custom:{fav.lake_id}",
                     "lake_type": "custom",
                     "name": lake.name,
                     "lat": lake.lat,

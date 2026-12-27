@@ -2515,9 +2515,9 @@ export function Members() {
       // Helper to add favorite on either platform
       const addFavoriteCrossPlatform = async (id: string, type: "known" | "custom") => {
         if (isNativePlatform() && nativeAuth.userEmail && nativeAuth.userId) {
-          await addFavoriteMobile(nativeAuth.userEmail, nativeAuth.userId, id, type);
+          await addFavoriteMobile(nativeAuth.userEmail, nativeAuth.userId, id, type, selectedCoords);
         } else {
-          await addFavorite(id, type, token!);
+          await addFavorite(id, type, token!, selectedCoords);
         }
       };
 

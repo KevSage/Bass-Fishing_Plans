@@ -302,14 +302,15 @@ def backfill_lake_keys(
     request: BackfillLakeKeysRequest,
     password: str = Header(..., alias="X-Admin-Password"),
 ):
-    """Give existing catches their stable lake_key (cat:/custom:/gnis:/nhd:).
-    New and edited catches get one automatically. Preview with dry_run=true."""
+    """Give existing rows their stable lake_key (cat:/custom:/gnis:/nhd:): catches,
+    favorites, sessions, waypoints, plan history. New and edited rows get one
+    automatically. Preview with dry_run=true."""
     verify_admin(password)
-    from app.services.lake_keys import backfill_catch_keys
+    from app.services.lake_keys import backfill_keys
 
     emails = [request.email] if request.email else \
         [s.email for s in SubscriberStore().list_all(limit=100_000, offset=0, search=None)]
-    return backfill_catch_keys(emails, dry_run=request.dry_run)
+    return backfill_keys(emails, dry_run=request.dry_run)
 
 
 class FixCatchDatesRequest(BaseModel):

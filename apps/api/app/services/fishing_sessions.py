@@ -34,7 +34,7 @@ SESSION_COLS = (
     "id", "email", "lake_type", "lake_id", "lake_name", "identity_source", "status",
     "started_at", "ended_at", "elapsed_s", "recorded_s", "paused_s", "distance_m",
     "track", "depth_model", "location_source", "schema_version", "app_version",
-    "created_at", "updated_at",
+    "created_at", "updated_at", "lake_key",
 )
 
 
@@ -97,6 +97,7 @@ class SessionStore:
             with self._connect() as conn:
                 for d in ddl:
                     conn.execute(d)
+                conn.execute("ALTER TABLE fishing_sessions ADD COLUMN IF NOT EXISTS lake_key TEXT")
                 conn.commit()
             self._ph = "%s"
         else:
@@ -106,6 +107,10 @@ class SessionStore:
             with sqlite3.connect(self._path) as conn:
                 for d in ddl:
                     conn.execute(d)
+                try:
+                    conn.execute("ALTER TABLE fishing_sessions ADD COLUMN lake_key TEXT")
+                except sqlite3.OperationalError:
+                    pass  # already exists
             self._ph = "?"
 
     # -- low level
@@ -165,6 +170,7 @@ class SessionStore:
             row["track"] = json.dumps(track, separators=(",", ":"))
         if row.get("lake_type") not in LAKE_TYPES:
             row["lake_type"] = "unidentified"
+        row["lake_key"] = session_lake_key(row)
         if not row.get("started_at"):
             raise ValueError("started_at is required")
         row["updated_at"] = now
@@ -212,9 +218,18 @@ class SessionStore:
                            (email,))
 
     def set_identity(self, session_id: str, lake_type: str, lake_id: Optional[str], lake_name: Optional[str]) -> None:
-        self._exec("UPDATE fishing_sessions SET lake_type = ?, lake_id = ?, lake_name = ?, "
+        current = self.get(session_id) or {}
+        key = session_lake_key({**current, "lake_type": lake_type, "lake_id": lake_id, "lake_name": lake_name})
+        self._exec("UPDATE fishing_sessions SET lake_type = ?, lake_id = ?, lake_name = ?, lake_key = ?, "
                    "identity_source = 'named', updated_at = ? WHERE id = ?",
-                   (lake_type, lake_id, lake_name, time.time(), session_id))
+                   (lake_type, lake_id, lake_name, key, time.time(), session_id))
+
+    def set_key(self, session_id: str, lake_key: Optional[str]) -> None:
+        self._exec("UPDATE fishing_sessions SET lake_key = ? WHERE id = ?", (lake_key, session_id))
+
+    def rows_for_keying(self, email: str) -> List[Dict[str, Any]]:
+        return self._query("SELECT id, lake_type, lake_id, lake_name, track, lake_key FROM fishing_sessions "
+                           "WHERE email = ?", (email,))
 
     @staticmethod
     def _public(row: Dict[str, Any], include_track: bool = True) -> Dict[str, Any]:
@@ -252,6 +267,14 @@ class SessionStore:
                            "MIN(lat) AS lat, MIN(lng) AS lng FROM chart_requests "
                            "GROUP BY lake_type, lake_id, lake_name ORDER BY requests DESC")
         return rows
+
+
+def session_lake_key(row: Dict[str, Any]) -> Optional[str]:
+    """Stable water key for a session (lake_keys.py). A selected catalog lake is
+    stored by name with no id, so the track's median point breaks name ties."""
+    from app.services.lake_keys import key_for_row
+    pt = _representative_point(row.get("track")) or (None, None)
+    return key_for_row(row.get("lake_type"), row.get("lake_id"), row.get("lake_name"), pt[0], pt[1])
 
 
 def _representative_point(track: Any) -> Optional[tuple]:
