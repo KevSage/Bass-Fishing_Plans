@@ -40,9 +40,12 @@ STATE_CODES = {
 WATER = re.compile(r"\b(lake|lakes|reservoir|pond)\b", re.I)
 # Industrial or structural water, not a fishing lake
 NOT_A_LAKE = re.compile(r"\b(saddle|dike|intake|spillway|auxiliary|tailings?|ash|sediment|settling|cooling|"
-                        r"storage pond|waste\w*|effluent|industrial|packaging|sewage|lagoon|detention|retention|slurry|gypsum|clarifier|"
+                        r"storage pond|tails|waste\w*|effluent|industrial|packaging|sewage|lagoon|detention|retention|slurry|gypsum|clarifier|"
                         r"evaporation|leachate|stormwater|basin|site|structure|watershed|ws|scs|frs|mrs|wsr)\b", re.I)
 TRAILING = re.compile(r"\s+(dam|dike|levee|embankment|structure)(\s+(no\.?|number|#)?\s*\w+)?\s*$", re.I)
+# "Dam (East)", "Dam (#1)": which dam, not part of the lake's name. ("Turtle Lake (Upper)"
+# can be a different lake from Turtle Lake, so a note on the lake itself stays.)
+DAM_NOTE = re.compile(r"\s+(dam|dike)\s*\((east|west|north|south|upper|lower|main|middle|#?\s*\d+\w?)\)\s*$", re.I)
 SMALL_WORDS = {"of", "the", "and", "at", "on", "in"}
 
 
@@ -63,9 +66,13 @@ def clean(name: str) -> Optional[str]:
     s = re.sub(r"\bres\.?$", "Reservoir", s, flags=re.I)
     s = re.sub(r"\bdam\s*(&|and)\s*(lake|reservoir)\b", r"\2", s, flags=re.I)
     s = re.sub(r"\block\s+and\s+dam\b", "", s, flags=re.I)
+    # "Conway Rose Dam, Lake Wackena": several names in one field; take the first lake
+    parts = [p.strip() for p in re.split(r"\bdam\s*,", s, flags=re.I)]
+    if len(parts) > 1:
+        s = next((p for p in parts if WATER.search(p)), parts[0])
     prev = None
     while prev != s:
-        prev, s = s, TRAILING.sub("", s).strip(" ,-")
+        prev, s = s, TRAILING.sub("", DAM_NOTE.sub("", s)).strip(" ,-&")
     s = _title(s.strip())
     if not s or not WATER.search(s) or NOT_A_LAKE.search(s):
         return None
