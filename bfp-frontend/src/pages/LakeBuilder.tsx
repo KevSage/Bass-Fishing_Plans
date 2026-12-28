@@ -130,8 +130,11 @@ export function LakeBuilder() {
   const nativeAuth = useNativeAuth();
 
   // Support for catch_upload mode (from CatchLog)
-  const mode = state?.mode || "standard"; // "standard" | "catch_upload"
+  const mode = state?.mode || "standard"; // "standard" | "catch_upload" | "add"
   const isCatchUploadMode = mode === "catch_upload";
+  // Clarity 2.0 "Add to My Waters": name the water, outline it (USGS outline applied
+  // when there is one), save -> it's created, outlined, saved, and Explore opens on it.
+  const isAddMode = mode === "add";
   const isKnownLake = state?.knownLake === true; // Skip boundary for known lakes
   const returnTo = state?.returnTo || "/members";
 
@@ -147,7 +150,7 @@ export function LakeBuilder() {
 
   const anchorLat = state?.lat || 0;
   const anchorLng = state?.lng || 0;
-  const lakeName = state?.suggestedName || "Custom Water";
+  const lakeName = state?.suggestedName || (isAddMode ? "" : "Custom Water");
   const lakeId = state?.lakeId; // Passed from Members.tsx creation
 
   // State
@@ -285,6 +288,12 @@ export function LakeBuilder() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lookupPoint?.lat, lookupPoint?.lng, isKnownLake]);
 
+  // Add mode: use the official outline as soon as it arrives (the angler can Edit it)
+  useEffect(() => {
+    if (isAddMode && official && !usingOfficial && pins.length === 0) applyOfficialOutline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAddMode, official]);
+
   const applyOfficialOutline = () => {
     if (!official) return;
     setPins(official.anchors);
@@ -391,9 +400,70 @@ export function LakeBuilder() {
   const outlineAcres = () =>
     usingOfficial && official?.acres ? official.acres : calculateAcres(pins);
 
+  /** Create the custom lake (name + outline) and return its id. */
+  const createLake = async (name: string, at: { lat: number; lng: number }): Promise<string> => {
+    const input = { name, lat: at.lat, lng: at.lng, city: state?.city || undefined, state: state?.state || undefined, anchors: pins };
+    if (isNativePlatform() && nativeAuth.userEmail && nativeAuth.userId) {
+      const result: any = await createCustomLakeMobile(nativeAuth.userEmail, nativeAuth.userId, input);
+      if (!result.success) {
+        if (result.existing_lake?.id) return result.existing_lake.id;
+        throw new Error(result.error || "Failed to create lake");
+      }
+      return result.lake_id;
+    }
+    const token = await getToken();
+    if (!token) throw new Error("No auth token");
+    const result: any = await createCustomLake(input, token);
+    if (!("lake_id" in result) || !result.lake_id) {
+      if (result.existing_lake?.id) return result.existing_lake.id;
+      throw new Error(result.error || "Failed to create lake");
+    }
+    return result.lake_id;
+  };
+
+  const saveGeometry = async (id: string, acres: number) => {
+    if (isNativePlatform() && nativeAuth.userEmail && nativeAuth.userId) {
+      await updateCustomLakeGeometryMobile(nativeAuth.userEmail, nativeAuth.userId, id, pins, acres);
+    } else {
+      const token = await getToken();
+      if (!token) throw new Error("No Auth");
+      await updateCustomLakeGeometry(id, pins, token, acres);
+    }
+  };
+
   const handleSave = async () => {
     if (pins.length < MIN_PINS) return;
+    if (isAddMode && !newLakeName.trim()) return;
     setSaving(true);
+
+    // ADD MODE (Clarity 2.0): create, outline, save to My Waters, open in Explore
+    if (isAddMode) {
+      try {
+        const acres = outlineAcres();
+        const id = await createLake(newLakeName.trim(), { lat: anchorLat, lng: anchorLng });
+        await saveGeometry(id, acres);
+        const mw = await import("@/lib/my-waters");
+        const water = { lake_type: "custom" as const, lake_id: id, lake_key: `custom:${id}`, name: newLakeName.trim() };
+        try {
+          await mw.saveWater(water);
+        } catch (e: any) {
+          if (e?.code !== "limit") throw e;      // lake is created and outlined; only saving hit the limit
+        }
+        await mw.loadMyWaters();
+        if (state?.setHome) {
+          const saved = mw.getMyWatersState().saved.find((w) => w.lake_type === "custom" && w.lake_id === id);
+          if (saved) await mw.setHome(saved).catch(() => undefined);
+        }
+        mw.setCurrent(`custom:${id}`);
+        navigate(returnTo === "/members" ? "/explore" : returnTo);
+      } catch (err) {
+        console.error("Add lake failed:", err);
+        alert("Couldn't save this lake. Your outline is still here — try again.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
 
     // CATCH UPLOAD MODE: Create lake, save geometry, return with coords
     if (isCatchUploadMode) {
@@ -488,11 +558,21 @@ export function LakeBuilder() {
       return;
     }
 
-    // USER MODE: Save to DB
-    if (!lakeId) {
-      alert("Error: Missing Lake ID. Cannot save.");
-      setSaving(false);
-      return;
+    // USER MODE: Save to DB. An unsaved water opened from the map arrives without
+    // an id ("Lake Builder will create the custom lake"): create and save it first.
+    let targetLakeId: string | undefined = lakeId;
+    if (!targetLakeId) {
+      try {
+        targetLakeId = await createLake(lakeName || "Custom Water", { lat: anchorLat, lng: anchorLng });
+        const mw = await import("@/lib/my-waters");
+        await mw.saveWater({ lake_type: "custom", lake_id: targetLakeId, lake_key: `custom:${targetLakeId}`, name: lakeName })
+          .catch(() => undefined);   // free limit: the lake still exists with its outline
+      } catch (err) {
+        console.error(err);
+        alert("Failed to save this lake. Please try again.");
+        setSaving(false);
+        return;
+      }
     }
 
     try {
@@ -506,14 +586,14 @@ export function LakeBuilder() {
         await updateCustomLakeGeometryMobile(
           nativeAuth.userEmail,
           nativeAuth.userId,
-          lakeId,
+          targetLakeId,
           pins,
           acres
         );
       } else {
         const token = await getToken();
         if (!token) throw new Error("No Auth");
-        await updateCustomLakeGeometry(lakeId, pins, token, acres);
+        await updateCustomLakeGeometry(targetLakeId, pins, token, acres);
       }
 
       // --- UPDATED NAVIGATION ---
@@ -521,7 +601,7 @@ export function LakeBuilder() {
       navigate("/members", {
         state: {
           refresh: true,
-          lakeId: lakeId,
+          lakeId: targetLakeId,
           timestamp: Date.now(),
         },
       });
@@ -539,10 +619,11 @@ export function LakeBuilder() {
     >
       {/* HEADER */}
       <div className="builder-header">
-        <button onClick={() => navigate(isCatchUploadMode ? "/insights" : "/members")} className="header-btn">
-          <ChevronLeftIcon /> Cancel
+        <button onClick={() => (isAddMode ? navigate(-1) : navigate(isCatchUploadMode ? "/insights" : "/members"))} className="header-btn">
+          {!isAddMode && <ChevronLeftIcon />} Cancel
         </button>
         <div className="header-title">
+          {isAddMode ? <div className="title-name">Lake Builder</div> : <>
           <div className="title-label">
             {isCatchUploadMode
               ? isKnownLake
@@ -553,15 +634,16 @@ export function LakeBuilder() {
           <div className="title-name">
             {isCatchUploadMode ? newLakeName : lakeName}
           </div>
+          </>}
         </div>
-        <button
+        {isAddMode ? <span style={{ width: 64 }} /> : <button
           onClick={handleSave}
           disabled={pins.length < MIN_PINS || saving}
           className="header-btn save"
           style={{ opacity: pins.length < MIN_PINS ? 0.5 : 1 }}
         >
           {saving ? "Saving..." : isAdmin ? "Export" : "Save"}
-        </button>
+        </button>}
       </div>
 
       {/* CATCH UPLOAD PROMPTS */}
@@ -619,7 +701,7 @@ export function LakeBuilder() {
       )}
 
       {/* OFFICIAL OUTLINE OFFER */}
-      {!(isCatchUploadMode && catchUploadStep === "pin") && !usingOfficial && official && (
+      {!isAddMode && !(isCatchUploadMode && catchUploadStep === "pin") && !usingOfficial && official && (
         <div className={`official-card ${isNativePlatform() ? "native-ios" : ""}`}>
           <div className="official-info">
             <div className="official-title">Official outline available</div>
@@ -633,14 +715,46 @@ export function LakeBuilder() {
           </button>
         </div>
       )}
-      {!(isCatchUploadMode && catchUploadStep === "pin") && officialLoading && !official && pins.length === 0 && (
+      {!isAddMode && !(isCatchUploadMode && catchUploadStep === "pin") && officialLoading && !official && pins.length === 0 && (
         <div className={`official-card subtle ${isNativePlatform() ? "native-ios" : ""}`}>
           <div className="official-sub">Looking for an official outline…</div>
         </div>
       )}
 
+      {/* ADD MODE SHEET: name, outline, save */}
+      {isAddMode && (
+        <div className="add-sheet">
+          <label className="add-label" htmlFor="lake-name">Lake name</label>
+          <input id="lake-name" className="add-input" value={newLakeName} placeholder="Name this water"
+            onChange={(e) => setNewLakeName(e.target.value)} autoComplete="off" maxLength={80} />
+          <div className="add-outline">
+            {usingOfficial ? (
+              <span>USGS outline{official?.acres ? <span style={{ opacity: 0.6 }}> · {official.acres.toLocaleString()} ac</span> : null}</span>
+            ) : pins.length ? (
+              <span>Your outline <span style={{ opacity: 0.6 }}>· {pins.length} points</span></span>
+            ) : (
+              <span style={{ opacity: 0.7 }}>{officialLoading ? "Looking for an official outline…" : "Tap around the shoreline to outline it"}</span>
+            )}
+            {usingOfficial ? (
+              <button className="add-link" onClick={handleClear}>Edit</button>
+            ) : pins.length ? (
+              <span style={{ display: "flex", gap: 14 }}>
+                <button className="add-link" onClick={handleUndo}>Undo</button>
+                <button className="add-link" onClick={handleClear}>Clear</button>
+              </span>
+            ) : official ? (
+              <button className="add-link" onClick={applyOfficialOutline}>Use USGS outline</button>
+            ) : null}
+          </div>
+          <button className="add-save" onClick={handleSave}
+            disabled={saving || pins.length < MIN_PINS || !newLakeName.trim()}>
+            {saving ? "Saving…" : "Save lake"}
+          </button>
+        </div>
+      )}
+
       {/* FOOTER CONTROLS - Only show during boundary drawing, not during pin drop */}
-      {!(isCatchUploadMode && catchUploadStep === "pin") && (
+      {!isAddMode && !(isCatchUploadMode && catchUploadStep === "pin") && (
         <div className={`builder-footer ${isNativePlatform() ? "native-ios" : ""}`}>
           {usingOfficial ? (
             <div className="pin-counter official-label">
@@ -676,6 +790,27 @@ export function LakeBuilder() {
       )}
 
       <style>{`
+        .add-sheet {
+          position: absolute; left: 0; right: 0; bottom: 0; z-index: 12;
+          background: rgba(8, 15, 23, 0.96); backdrop-filter: blur(14px);
+          border-top: 1px solid rgba(238,242,247,0.1); border-radius: 18px 18px 0 0;
+          padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 16px); color: #eef2f7;
+        }
+        .add-label { display: block; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+        .add-input {
+          width: 100%; box-sizing: border-box; min-height: 46px; border-radius: 10px; padding: 0 12px;
+          background: rgba(238,242,247,0.06); border: 1px solid rgba(238,242,247,0.18); color: #fff; font-size: 16px;
+        }
+        .add-outline {
+          display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px;
+          min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(238,242,247,0.12); font-size: 15px;
+        }
+        .add-link { background: none; border: none; color: #328BDC; font-weight: 700; font-size: 15px; cursor: pointer; min-height: 44px; }
+        .add-save {
+          width: 100%; margin-top: 14px; min-height: 50px; border-radius: 12px; border: none;
+          background: #328BDC; color: #fff; font-weight: 700; font-size: 16px; cursor: pointer;
+        }
+        .add-save:disabled { background: rgba(238,242,247,0.12); color: rgba(238,242,247,0.5); cursor: default; }
         .builder-header {
           position: absolute; top: 0; left: 0; right: 0;
           height: calc(60px + env(safe-area-inset-top, 0px));

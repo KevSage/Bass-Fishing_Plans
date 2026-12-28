@@ -9,7 +9,8 @@ export default function MapCardPreview() {
   return (
     <div style={{ position: "fixed", inset: 0, background: `#0b141d url(${bg}) center/cover` }}>
       <style>{`body{--shell-tabbar:58px}`}</style>
-      <MapLakeCard name="Black Shoals Reservoir" lat={33.6905} lng={-84.0005} city="Conyers" state="GA"
+      <MapLakeCard name={new URLSearchParams(window.location.search).get("unnamed") ? null : "Black Shoals Reservoir"}
+        lat={33.6905} lng={-84.0005} city="Conyers" state="GA"
         setupMode={setup} onClose={() => {}} />
       <TabBar />
     </div>

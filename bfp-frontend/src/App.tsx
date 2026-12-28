@@ -17,6 +17,7 @@ import { newShellEnabled } from "./lib/rollout";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
 const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
+const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -248,6 +249,9 @@ export default function App() {
             </>
           }
         />
+        {BuilderPreview && (
+          <Route path="/dev/builder" element={<React.Suspense fallback={null}><BuilderPreview /></React.Suspense>} />
+        )}
         {MapCardPreview && (
           <Route path="/dev/map-card" element={<React.Suspense fallback={null}><MapCardPreview /></React.Suspense>} />
         )}

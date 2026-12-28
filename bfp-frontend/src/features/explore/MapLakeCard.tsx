@@ -43,6 +43,8 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
   const navigate = useNavigate();
   const mw = useMyWaters();
   const [official, setOfficial] = useState<Official | null>(null);
+  // Water we can't simply save (unnamed official water, or nothing official): name and outline it first
+  const needsBuilder = (w: Water | null) => !w || (w.lake_type === "usgs" && !official?.name);
   const [lookup, setLookup] = useState<"looking" | "done">("looking");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -66,7 +68,8 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
     [name, lat, lng, city, state, favoriteId, mw.saved, official],
   );
   const isSaved = !!water && mw.saved.some((w) => waterKey(w) === waterKey(water));
-  const title = water?.name || name || "Unnamed water";
+  const title = (water && !(water.lake_type === "usgs" && !official?.name) ? water.name : null)
+    || (name && !/^pinned location$/i.test(name) ? name : null) || "Unnamed water";
   const place = [water?.city ?? city, water?.state ?? state].filter(Boolean).join(", ");
 
   const d = weather?.data;
@@ -84,6 +87,14 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
     } finally {
       setBusy(false);
     }
+  };
+
+  const addInBuilder = () => {
+    navigate("/lake-builder", { state: {
+      mode: "add", lat, lng, city, state,
+      suggestedName: name && !/^unnamed|pinned location$/i.test(name) ? name : "",
+      returnTo: "/explore", setHome: !!setupMode,
+    } });
   };
 
   const view = () => {
@@ -118,7 +129,7 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
           <div style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</div>
           {place && <div style={{ color: MUTED, fontSize: 13.5, marginTop: 2 }}>{place}</div>}
         </div>
-        {!setupMode && water && (
+        {!setupMode && water && !needsBuilder(water) && (
           <button aria-label={isSaved ? `Remove ${title} from saved` : `Save ${title}`} disabled={busy}
             onClick={() => run(() => (isSaved ? unsaveWater(water) : saveWater(water)), "Couldn't update your saved waters.")}
             style={iconBtn}>
@@ -145,8 +156,20 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
 
       {notice && <div role="status" style={{ color: "#fbbf24", fontSize: 13, marginTop: 8 }}>{notice}</div>}
 
+      {lookup === "done" && official && !official.name && (
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10,
+          padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(238,242,247,0.14)", fontSize: 14 }}>
+          <span style={{ fontWeight: 700 }}>USGS outline available</span>
+          {official.acres ? <span style={{ color: MUTED }}>{official.acres.toLocaleString()} ac</span> : null}
+        </div>
+      )}
+
       <div style={{ marginTop: 12 }}>
-        {setupMode ? (
+        {lookup === "done" && needsBuilder(water) ? (
+          <button onClick={addInBuilder} style={primaryBtn(false)}>
+            {setupMode ? "Name it and set as home" : "Add to My Waters"}
+          </button>
+        ) : setupMode ? (
           <button onClick={makeHome} disabled={busy || !water} style={primaryBtn(!water)}>
             {busy ? "Saving…" : water ? "Set as home water" : lookup === "looking" ? "Finding this water…" : "Choose a named lake"}
           </button>

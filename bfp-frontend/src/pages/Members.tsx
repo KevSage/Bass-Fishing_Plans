@@ -2892,7 +2892,7 @@ export function Members() {
       <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} />
 
       {/* Clarity 2.0 Explore map: glass card for the selected water (replaces nothing in today's app) */}
-      {shell && selectedCoords && (waterName || viewingFavoriteId) && !finderVisible && !showWeather &&
+      {shell && selectedCoords && !finderVisible && !showWeather &&
         !showModal && !catchLog.isOpen && (
         <MapLakeCard
           name={waterName || null}
