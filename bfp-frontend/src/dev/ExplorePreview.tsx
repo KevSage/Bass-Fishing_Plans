@@ -3,10 +3,11 @@ import { useState } from "react";
 import TabBar from "@/components/shell/TabBar";
 import { ExploreHome } from "@/features/explore/ExploreHome";
 import { __resetMyWatersForTests, scout } from "@/lib/my-waters";
+import { setAccount } from "@/lib/account-scope";
 
 const SAMPLE = [
   { lake_type: "known", lake_id: "Hard Labor Creek Reservoir", lake_key: "cat:hard-labor-creek-reservoir-ga",
-    name: "Hard Labor Creek Reservoir", city: "Rutledge", state: "GA", bbox: [-83.6205, 33.6475, -83.5905, 33.6805],
+    name: "Hard Labor Creek Reservoir", city: "Rutledge", state: "GA", bbox: [-83.6205, 33.6475, -83.5905, 33.6805], lat: 33.66, lng: -83.60,
     catch_count: 62, is_home: true },
   { lake_type: "known", lake_id: "Fox Lake", lake_key: "cat:fox-lake-ga", name: "Fox Lake", city: "Mansfield",
     state: "GA", bbox: [-83.7395, 33.4495, -83.7295, 33.4575], catch_count: 9 },
@@ -16,6 +17,7 @@ const SAMPLE = [
 
 export default function ExplorePreview() {
   useState(() => {
+    setAccount("preview@example.com");
     __resetMyWatersForTests({ saved: SAMPLE, loaded: true });
     if (new URLSearchParams(window.location.search).get("scout")) {
       scout({ lake_type: "usgs", lake_id: "00320229", lake_key: "gnis:00320229", name: "Randy Poynter Lake",

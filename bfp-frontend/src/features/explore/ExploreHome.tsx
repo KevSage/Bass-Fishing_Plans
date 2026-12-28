@@ -5,9 +5,10 @@
 // between them (or use the lake picker / arrows). The Map button opens the
 // interactive map at that water; Back from the map returns here.
 //
-// Slice 3 fills each page with Conditions, Quick Picks and lake history. Until
-// then a page shows the water itself and its actions. Browsing never changes
-// the home water, the map selection or a running session.
+// Each page: hero, conditions + activity outlook, Quick Picks, Create a plan,
+// Map the bottom (fishfinder), and the angler's history on that water.
+// Conditions load for the visible page and its neighbours only. Browsing never
+// changes the home water, the map selection or a running session.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
@@ -17,6 +18,10 @@ import {
 } from "@/lib/my-waters";
 import { MAP_RETURN_KEY } from "@/lib/shell-nav";
 import { useDiscovery } from "@/hooks/useDiscovery";
+import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { useCatchLog, type CatchEntry } from "@/components/CatchLog";
+import { useLakeHome } from "@/lib/lake-home-api";
+import { catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
 
 const INK = "#080F17";
 const SURFACE = "#101A24";
@@ -64,11 +69,15 @@ export function openMapAt(w: CarouselItem, navigate: ReturnType<typeof useNaviga
   }
 }
 
-function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy }: {
+function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy, near, catches, pro, onHistory }: {
   w: CarouselItem; onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
   onSetHome: () => void; onDepth?: () => void; busy: boolean;
+  near: boolean;            // this page or a neighbour is on screen: load its conditions
+  catches: CatchEntry[]; pro: boolean; onHistory: () => void;
 }) {
   const img = heroUrl(w);
+  const home = useLakeHome(w.key, w.name, w.lat, w.lng, near);
+  const mine = useMemo(() => catchesForWater(catches, w.lake_key, w.name), [catches, w.lake_key, w.name]);
   return (
     <section aria-label={w.name} style={{ width: "100%", flex: "0 0 100%", scrollSnapAlign: "start",
       overflowY: "auto", padding: "0 16px 24px", boxSizing: "border-box" }}>
@@ -95,9 +104,14 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy 
         </div>
       </div>
 
+      <div style={{ display: "grid", gap: 14, marginTop: 14 }}>
+        <ConditionsBlock data={home.data} loading={home.loading} error={home.error} />
+        <QuickPicksBlock data={home.data} />
+      </div>
+
       <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
         <button onClick={onPlan} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", background: BLUE,
-          color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Plan a trip</button>
+          color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Create a plan</button>
         {w.kind === "temporary" ? (
           <button onClick={onSave} disabled={busy} style={{ flex: 1, minHeight: 48, borderRadius: 12, cursor: "pointer",
             border: `1px solid ${BLUE}`, background: "transparent", color: BLUE, fontWeight: 700, fontSize: 15 }}>
@@ -108,12 +122,6 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy 
             {busy ? "Saving…" : "Set as home"}</button>
         ) : null}
       </div>
-
-      {typeof w.catch_count === "number" && w.catch_count > 0 && (
-        <div style={{ marginTop: 16, color: MUTED, fontSize: 14 }}>
-          {w.catch_count} catch{w.catch_count === 1 ? "" : "es"} logged here
-        </div>
-      )}
 
       {onDepth && w.kind !== "temporary" && (
         <button onClick={onDepth} style={{ marginTop: 14, width: "100%", display: "flex", alignItems: "center",
@@ -127,9 +135,8 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy 
         </button>
       )}
 
-      <div style={{ marginTop: 16, background: SURFACE, borderRadius: 14, padding: 16, color: MUTED, fontSize: 14,
-        lineHeight: 1.5, border: "1px solid rgba(238,242,247,0.06)" }}>
-        Conditions, Quick Picks and your history for this water are coming to this page next.
+      <div style={{ marginTop: 14 }}>
+        <HistoryBlock catches={mine} pro={pro} onViewAll={onHistory} />
       </div>
     </section>
   );
@@ -138,6 +145,9 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy 
 export function ExploreHome() {
   const navigate = useNavigate();
   const discovery = useDiscovery();
+  const { entries: catches } = useCatchLog(null, { disableListView: true });
+  const { status } = useMemberStatus();
+  const pro = !!status?.is_member;
   const s = useMyWaters();
   const items = useMemo(() => carousel(s), [s]);
   const current = useMemo(() => currentItem(s), [s]);
@@ -227,7 +237,8 @@ export function ExploreHome() {
       <div ref={pager} onScroll={onScroll} style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory",
         scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
         {items.map((w) => (
-          <LakePage key={w.key} w={w} busy={busy}
+          <LakePage key={w.key} w={w} busy={busy} near={Math.abs(items.indexOf(w) - index) <= 1}
+            catches={catches} pro={pro} onHistory={() => navigate("/insights")}
             onMap={() => openMapAt(w, navigate)}
             onPlan={() => openMapAt(w, navigate, { openLakePanel: Date.now() })}
             onClose={() => dismissTemporary(w.key)}
