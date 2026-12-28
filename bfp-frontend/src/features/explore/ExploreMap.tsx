@@ -1,0 +1,615 @@
+// src/features/explore/ExploreMap.tsx
+//
+// Explore, map first (Clarity 2.0, Dec 28 update). One live map; tapping water
+// selects it (blue shoreline + the lake drawer, collapsed); tapping land clears it.
+// The drawer rises to Lake Home: Tie This On, plan, Fish, history, tools.
+//
+// State kept apart: the selection here never changes the home water, a plan, the
+// Fish session or a catch draft. Selection answers are tokened, so a late answer
+// for lake A can't land under lake B. Deselecting sticks while browsing.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
+import {
+  carousel, findWater, homeWater, loadMyWaters, remember, saveWater, setHome, useMyWaters, waterKey, type Water,
+} from "@/lib/my-waters";
+import { catalogToWater, officialToWater, resolveTapLocal, tokens, type CatalogLake } from "@/lib/explore-selection";
+import { fetchOfficialWater, fetchOfficialWaterById } from "@/lib/official-water";
+import type { Detent } from "@/lib/sheet-snap";
+import { getLakesSync } from "@/hooks/useLakes";
+import { useMapboxSearch, type MapboxFeature } from "@/hooks/useMapboxSearch";
+import { useLakeHome } from "@/lib/lake-home-api";
+import { fishAction } from "@/lib/shell-nav";
+import { sessionRunning, useSession } from "@/lib/session/useSession";
+import { useDiscovery } from "@/hooks/useDiscovery";
+import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { useCatchLog } from "@/components/CatchLog";
+import { getCurrentPosition } from "@/lib/platform";
+import { heroImageUrl } from "@/lib/static-map";
+import { ActivityBadge } from "@/design/ActivityBadge";
+import { Arrow, Chevron, Close, Locate, Pin, Plus, Search, Sonar, Star } from "@/design/icons";
+import { catchesForWater, ConditionsStrip, HistoryBlock, TieThisOnBlock, TodaySheet } from "@/features/explore/LakeModules";
+import { LakeSheet } from "@/features/explore/LakeSheet";
+import { openMapAt } from "@/features/explore/ExploreHome";
+import { ZoomPill } from "@/features/explore/ZoomPill";
+
+const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+const STYLES = [
+  "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn",
+  "mapbox://styles/mapbox/satellite-streets-v12",
+  "mapbox://styles/mapbox/outdoors-v12",
+];
+const STYLE_KEY = "bc_mapbox_style";
+const CAM_KEY = "bc_explore_camera";          // sessionStorage: where the map was
+const CLEARED_KEY = "bc_explore_cleared";     // sessionStorage: the angler cleared the selection
+const DETENT_KEY = "bc_explore_detent";       // sessionStorage: drawer height, restored on return
+const SRC = "c2-selected-water";
+
+type Sel =
+  | { kind: "water"; water: Water; key: string }
+  | { kind: "pending"; lat: number; lng: number }
+  | { kind: "unknown"; lat: number; lng: number; label: string | null };
+
+const place = (w: Water) => [w.city, w.state].filter(Boolean).join(", ");
+const ss = {
+  get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set: (k: string, v: string | null) => { try { if (v == null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch { /* */ } },
+};
+
+function isWaterFeature(f: mapboxgl.MapboxGeoJSONFeature): boolean {
+  if (f.sourceLayer === "water") return true;
+  return (f.layer?.id || "").toLowerCase().includes("water") || (f.sourceLayer || "").toLowerCase().includes("water");
+}
+
+function ringGeoJSON(outline: number[][]): GeoJSON.Feature<GeoJSON.Polygon> {
+  const c = outline.slice();
+  if (c.length && (c[0][0] !== c[c.length - 1][0] || c[0][1] !== c[c.length - 1][1])) c.push(c[0]);
+  return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [c] } };
+}
+
+function drawSelection(map: mapboxgl.Map, outline: number[][] | null) {
+  try {
+    const data: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: outline && outline.length >= 3 ? [ringGeoJSON(outline)] : [] };
+    const src = map.getSource(SRC) as mapboxgl.GeoJSONSource | undefined;
+    if (src) { src.setData(data); return; }
+    map.addSource(SRC, { type: "geojson", data });
+    map.addLayer({ id: `${SRC}-fill`, type: "fill", source: SRC, paint: { "fill-color": "#38BDF8", "fill-opacity": 0.1 } });
+    map.addLayer({ id: `${SRC}-glow`, type: "line", source: SRC, paint: { "line-color": "#38BDF8", "line-width": 10, "line-opacity": 0.35, "line-blur": 6 } });
+    map.addLayer({ id: `${SRC}-line`, type: "line", source: SRC, paint: { "line-color": "#5AC8FA", "line-width": 2.8 } });
+  } catch {
+    /* style still loading: drawn again on style.load */
+  }
+}
+
+/** Frame a water above the drawer, never zooming in past street level or way out. */
+function frame(map: mapboxgl.Map, w: Water, bottom: number, animate = true) {
+  const pad = { top: 120, bottom: bottom + 24, left: 32, right: 32 };
+  const b = w.bbox;
+  if (b && b.length === 4) {
+    const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 14.5 });
+    if (cam) { map.easeTo({ ...cam, duration: animate ? 700 : 0 }); return; }
+  }
+  if (w.lat != null && w.lng != null) map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), padding: pad, duration: animate ? 700 : 0 });
+}
+
+export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: Detent } = {}) {
+  const navigate = useNavigate();
+  const s = useMyWaters();
+  const discovery = useDiscovery();
+  const { entries: catches } = useCatchLog(null, { disableListView: true });
+  const { status } = useMemberStatus();
+  const pro = !!status?.is_member;
+  const session = useSession();
+  const fishing = sessionRunning(session) && !session.preview;
+
+  const box = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const tok = useRef(tokens());
+  const firstDetent = useRef<Detent>((ss.get(DETENT_KEY) as Detent | null) || initialDetent);
+  const [ready, setReady] = useState(false);
+  const [sel, setSel] = useState<Sel | null>(null);
+  const [detent, setDetentState] = useState<Detent>(firstDetent.current);
+  const setDetent = useCallback((d: Detent) => { setDetentState(d); ss.set(DETENT_KEY, d); }, []);
+  const [panel, setPanel] = useState<null | "search" | "lakes" | "nearby">(null);
+  const [today, setToday] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [styleIdx, setStyleIdx] = useState(() => Math.max(0, STYLES.indexOf(localStorage.getItem(STYLE_KEY) || "")));
+  const sheetTop = useRef<number | null>(null);
+  const savedRef = useRef<Water[]>([]);
+  savedRef.current = useMemo(() => [...s.saved, ...s.temporary.map((t) => t.water)], [s.saved, s.temporary]);
+  const outlineRef = useRef<number[][] | null>(null);
+
+  useEffect(() => { void loadMyWaters(); }, []);
+
+  // ---- selection
+  const showOutline = useCallback((outline: number[][] | null) => {
+    outlineRef.current = outline;
+    if (mapRef.current) drawSelection(mapRef.current, outline);
+  }, []);
+
+  const select = useCallback((w: Water, opts: { frame?: boolean; at?: { lat: number; lng: number } } = {}) => {
+    const t = tok.current.next();
+    const key = waterKey(w);
+    setSel({ kind: "water", water: w, key });
+    setDetent(firstDetent.current);
+    firstDetent.current = "collapsed";
+    setNotice(null);
+    ss.set(CLEARED_KEY, null);
+    remember(w);
+    showOutline(w.outline && w.outline.length >= 3 ? w.outline : null);
+    const map = mapRef.current;
+    if (opts.frame && map) frame(map, w, (box.current?.clientHeight || 600) - (sheetTop.current ?? (box.current?.clientHeight || 600) - 200));
+    // Index lakes (search results, saved USGS waters) may have no outline in hand yet
+    const gnis = w.lake_key?.startsWith("gnis:") ? w.lake_key.slice(5) : null;
+    if (!(w.outline && w.outline.length >= 3) && gnis) {
+      void fetchOfficialWaterById(gnis).then((o) => {
+        if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
+      });
+    } else if (opts.at && w.lake_type !== "usgs") {
+      // A catalog or custom lake matched by its traced outline: draw the official shoreline
+      // under the tap when there is one (hand traces are a few points); the lake stays the same.
+      void fetchOfficialWater(opts.at.lat, opts.at.lng).then((o) => {
+        if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
+      });
+    }
+  }, [showOutline]);
+
+  const clear = useCallback(() => {
+    tok.current.next();
+    setSel(null);
+    setToday(false);
+    ss.set(CLEARED_KEY, "1");
+    showOutline(null);
+  }, [showOutline]);
+
+  // ---- map
+  useEffect(() => {
+    if (!el.current || !TOKEN || mapRef.current) return;
+    mapboxgl.accessToken = TOKEN;
+    let cam: { center: [number, number]; zoom: number } | null = null;
+    try { cam = JSON.parse(ss.get(CAM_KEY) || "null"); } catch { /* */ }
+    const m = new mapboxgl.Map({
+      container: el.current,
+      style: STYLES[styleIdx],
+      center: cam?.center || [-84.39, 33.75],
+      zoom: cam?.zoom ?? 6,
+      attributionControl: false,
+      pitchWithRotate: false,
+    });
+    m.dragRotate.disable();
+    m.touchZoomRotate.disableRotation();
+    mapRef.current = m;
+    if (import.meta.env.DEV) (window as any).__xmap = m;     // dev: lets the browser harness tap real coordinates
+    m.on("load", () => setReady(true));
+    m.on("style.load", () => drawSelection(m, outlineRef.current));
+    m.on("moveend", () => {
+      const c = m.getCenter();
+      ss.set(CAM_KEY, JSON.stringify({ center: [c.lng, c.lat], zoom: m.getZoom() }));
+    });
+    return () => { m.remove(); mapRef.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Taps: saved outline → traced catalog lake → official water → unrecognized; land clears
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m) return;
+    const onClick = (e: mapboxgl.MapMouseEvent) => {
+      const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
+      if (local) { select(local, { at: p }); return; }
+      const feats = m.queryRenderedFeatures(e.point);
+      const water = feats.find(isWaterFeature);
+      if (!water) { clear(); return; }
+      const t = tok.current.next();
+      setSel({ kind: "pending", ...p });
+      setDetent("collapsed");
+      showOutline(null);
+      const label = (water.properties?.name as string | undefined) || null;
+      void fetchOfficialWater(p.lat, p.lng).then((o) => {
+        if (!tok.current.current(t)) return;
+        if (o) {
+          const w = officialToWater(o, savedRef.current);
+          tok.current.next();          // select() takes a fresh token
+          select(o.name ? w : { ...w, name: label || w.name });
+        } else {
+          setSel({ kind: "unknown", ...p, label });
+        }
+      });
+    };
+    m.on("click", onClick);
+    return () => { m.off("click", onClick); };
+  }, [ready, select, clear, showOutline]);
+
+  // Start: the water Explore was last on (or Lake Builder just saved), else home — unless
+  // the angler cleared the selection this session. Opens collapsed.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || !(s.loaded || s.offline)) return;
+    started.current = true;
+    if (ss.get(CLEARED_KEY)) return;
+    const w = findWater(s.currentKey, s) || homeWater(s);
+    if (!w) return;
+    select(w);
+    if (mapRef.current) frame(mapRef.current, w, 200, false);   // the collapsed drawer is ~200 px
+  }, [s, select]);
+
+  // Map style (Layers)
+  const cycleStyle = () => {
+    const i = (styleIdx + 1) % STYLES.length;
+    setStyleIdx(i);
+    try { localStorage.setItem(STYLE_KEY, STYLES[i]); } catch { /* */ }
+    mapRef.current?.setStyle(STYLES[i]);
+  };
+
+  const locate = async () => {
+    try {
+      const pos = await getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+      mapRef.current?.easeTo({ center: [pos.longitude, pos.latitude], zoom: Math.max(mapRef.current.getZoom(), 12), duration: 800 });
+    } catch {
+      setNotice("Location is off. Search for a water or move the map.");
+    }
+  };
+
+  // Keep the selected lake in view above the drawer when it rises to the middle
+  const onVisibleTop = useCallback((y: number, d: Detent) => {
+    sheetTop.current = y;
+    const m = mapRef.current;
+    if (!m || d !== "middle" || sel?.kind !== "water") return;
+    const w = sel.water;
+    if (w.lat == null || w.lng == null) return;
+    const h = box.current?.clientHeight || 0;
+    m.easeTo({ center: [w.lng, w.lat], padding: { top: 60, bottom: h - y, left: 0, right: 0 }, duration: 450 });
+  }, [sel]);
+
+  // ---- data for the drawer
+  const water = sel?.kind === "water" ? sel.water : null;
+  const home = useLakeHome(water ? waterKey(water) : null, water?.name || "", water?.lat, water?.lng);
+  const mine = useMemo(() => (water ? catchesForWater(catches, water.lake_key, water.name) : []), [catches, water]);
+  const savedRec = water ? s.saved.find((x) => waterKey(x) === waterKey(water)) : undefined;
+  const isHome = !!savedRec?.is_home;
+
+  const run = async (fn: () => Promise<void>, fail: string) => {
+    setBusy(true);
+    setNotice(null);
+    try { await fn(); } catch (e: any) {
+      setNotice(e?.code === "limit" ? "Free accounts can save one water. Upgrade to Pro to save more." : fail);
+    } finally { setBusy(false); }
+  };
+
+  const item = water ? { ...(savedRec || water), key: waterKey(water), kind: savedRec ? (isHome ? "home" : "saved") : "temporary" } as const : null;
+  const onPlan = () => item && openMapAt(item as any, navigate, { openLakePanel: Date.now() });
+  const onFish = () => {
+    const a = fishAction(fishing);
+    if (fishing || !item) navigate(a.path, { state: a.state });
+    else openMapAt(item as any, navigate, a.state);
+  };
+
+  const addInBuilder = (lat: number, lng: number, label: string | null) =>
+    navigate("/lake-builder", { state: { mode: "add", lat, lng, suggestedName: label || "", returnTo: "/explore" } });
+
+  return (
+    <div className="c2 c2-xmap" ref={box}>
+      <div ref={el} className="c2-xmap__map" />
+      {!TOKEN && <div className="c2-page c2-muted" style={{ paddingTop: 40 }}>The map needs a Mapbox token.</div>}
+
+      {/* No selection: search and the two shortcuts */}
+      {!sel && (
+        <div className="c2-xmap__top">
+          <button className="c2-xmap__search" onClick={() => setPanel("search")}><Search /> <span>Search waters</span></button>
+          <div className="c2-xmap__chips">
+            <button className="c2-glass-chip" onClick={() => setPanel("lakes")}><Star filled size={16} color="var(--blue)" /> My Lakes</button>
+            <button className="c2-glass-chip" onClick={() => setPanel("nearby")}><Pin size={17} color="var(--blue)" /> Nearby Waters</button>
+          </div>
+        </div>
+      )}
+
+      {/* Selected: the activity label sits on the map */}
+      {water && home.data && detent !== "expanded" && (
+        <div className="c2-xmap__badge"><ActivityBadge label={home.data.activity.label} onClick={() => setToday(true)} /></div>
+      )}
+
+      {!sel && (
+        <div className="c2-xmap__controls">
+          <ZoomPill map={mapRef.current} onLayers={cycleStyle} onLocate={locate} />
+        </div>
+      )}
+      {notice && !sel && <div role="status" className="c2-xmap__notice">{notice}</div>}
+
+      {sel && (
+        <LakeSheet
+          detent={detent}
+          onDetent={setDetent}
+          label={water ? `${water.name} details` : "Selected water"}
+          onVisibleTop={onVisibleTop}
+          header={
+            sel.kind === "water" ? (
+              <div className="c2-sheet2__header">
+                <div className="c2-row-between" style={{ alignItems: "flex-start", gap: 10 }}>
+                  <button className="c2-sheet2__name" onClick={() => setPanel("lakes")} aria-haspopup="dialog"
+                    aria-label={`${sel.water.name}. Open My Lakes`}>
+                    {sel.water.name}<Chevron size={20} />
+                  </button>
+                  <button className="c2-icon-btn" onClick={clear} aria-label="Close lake"><Close /></button>
+                </div>
+                <div className="c2-sheet2__place">
+                  {isHome && <span className="c2-chip c2-chip--home" style={{ minHeight: 24, padding: "0 8px" }}><Star filled size={12} /> Home water</span>}
+                  <span>{place(sel.water) || (sel.water.acres ? `${Math.round(sel.water.acres).toLocaleString()} acres` : "")}</span>
+                </div>
+                <ConditionsStrip data={home.data} loading={home.loading} error={home.error} onMore={() => setToday(true)} />
+              </div>
+            ) : sel.kind === "pending" ? (
+              <div className="c2-sheet2__header"><div className="c2-sheet2__name">Finding this water…</div>
+                <div className="c2-sheet2__place">Checking the official lake records</div></div>
+            ) : (
+              <div className="c2-sheet2__header">
+                <div className="c2-row-between">
+                  <div className="c2-sheet2__name">{sel.label || "Unnamed water"}</div>
+                  <button className="c2-icon-btn" onClick={clear} aria-label="Close"><Close /></button>
+                </div>
+                <div className="c2-sheet2__place">Not in the official lake records yet</div>
+                <button className="c2-btn c2-btn--primary" style={{ marginTop: 10 }} onClick={() => addInBuilder(sel.lat, sel.lng, sel.label)}>
+                  <Plus /> Add this water
+                </button>
+              </div>
+            )
+          }
+        >
+          {water && item && (
+            <div className="c2-stack" style={{ paddingTop: 4 }}>
+              {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
+              <TieThisOnBlock data={home.data} />
+              <div style={{ display: "flex", gap: 10 }}>
+                <button className="c2-btn c2-btn--outline" onClick={onPlan}>Build a plan</button>
+                <button className="c2-btn c2-btn--primary" onClick={onFish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>
+              </div>
+              <HistoryBlock catches={mine} pro={pro} onViewAll={() => navigate("/insights")} />
+              {!savedRec ? (
+                <button className="c2-list-row" disabled={busy} onClick={() => run(() => saveWater(water), "Couldn't save this water. Try again.")}>
+                  <Plus size={20} />
+                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>{busy ? "Saving…" : "Save to My Lakes"}</span>
+                    <span className="c2-list-row__sub">Keep it one tap away</span></span>
+                </button>
+              ) : !isHome ? (
+                <button className="c2-list-row" disabled={busy} onClick={() => run(() => setHome(savedRec), "Couldn't change your home water. Try again.")}>
+                  <Star size={20} />
+                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>{busy ? "Saving…" : "Make this my home water"}</span>
+                    <span className="c2-list-row__sub">Explore opens here</span></span>
+                </button>
+              ) : null}
+              {discovery && savedRec && (
+                <button className="c2-list-row" onClick={() => navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`)}>
+                  <Sonar />
+                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Map the bottom</span>
+                    <span className="c2-list-row__sub">Add fishfinder data · review your scans</span></span>
+                  <Chevron color="var(--muted)" />
+                </button>
+              )}
+            </div>
+          )}
+        </LakeSheet>
+      )}
+
+      {today && home.data && <TodaySheet data={home.data} onClose={() => setToday(false)} />}
+
+      {panel === "search" && (
+        <SearchPanel saved={carousel(s)} recent={s.recent} onClose={() => setPanel(null)}
+          onPick={(w) => { setPanel(null); select(w, { frame: true }); }}
+          onPlace={(c) => { setPanel(null); mapRef.current?.easeTo({ center: c, zoom: 11, duration: 800 }); }} />
+      )}
+      {panel === "lakes" && (
+        <MyLakesPanel waters={carousel(s)} current={sel?.kind === "water" ? sel.key : null} onClose={() => setPanel(null)}
+          onPick={(w) => { setPanel(null); select(w, { frame: true }); }}
+          onSearch={() => setPanel("search")} />
+      )}
+      {panel === "nearby" && (
+        <NearbyPanel map={mapRef.current} saved={savedRef.current} onClose={() => setPanel(null)}
+          onPick={(w) => { setPanel(null); select(w, { frame: true }); }} />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ panels
+
+function Thumb({ w }: { w: Water }) {
+  const src = heroImageUrl({ bbox: w.bbox, lat: w.lat, lng: w.lng, outline: w.outline || null, size: "112x112@2x", padding: "10" });
+  return <span className="c2-thumb">{src && <img src={src} alt="" loading="lazy" />}</span>;
+}
+
+function WaterRow({ w, tag, sub, onPick }: { w: Water; tag?: string | null; sub?: string | null; onPick: () => void }) {
+  return (
+    <button className="c2-list-row c2-list-row--water" onClick={onPick}>
+      <Thumb w={w} />
+      <span className="c2-list-row__body">
+        <span className="c2-list-row__title" style={{ display: "block" }}>{w.name}</span>
+        <span className="c2-list-row__sub">{[tag, sub ?? place(w)].filter(Boolean).join(" · ")}</span>
+      </span>
+      <Chevron color="var(--muted)" />
+    </button>
+  );
+}
+
+function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div role="dialog" aria-label={title} className="c2-sheet-backdrop" onClick={onClose}>
+      <div className="c2-sheet c2-sheet--tall" onClick={(e) => e.stopPropagation()}>
+        <div className="c2-row-between" style={{ marginBottom: 6 }}>
+          <div className="c2-sheet__title" style={{ margin: 0 }}>{title}</div>
+          <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${title}`}><Close /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function MyLakesPanel({ waters, current, onClose, onPick, onSearch }: {
+  waters: ReturnType<typeof carousel>; current: string | null; onClose: () => void; onPick: (w: Water) => void; onSearch: () => void;
+}) {
+  const list = waters.filter((w) => w.kind !== "temporary");
+  return (
+    <Panel title="My Lakes" onClose={onClose}>
+      {list.length === 0 ? (
+        <div className="c2-stack" style={{ padding: "8px 0" }}>
+          <p className="c2-muted" style={{ lineHeight: 1.5, margin: 0 }}>No saved lakes yet. Search for one, or tap a lake on the map and save it.</p>
+          <button className="c2-btn c2-btn--primary" onClick={onSearch}><Search size={18} /> Search waters</button>
+        </div>
+      ) : list.map((w) => (
+        <WaterRow key={w.key} w={w} tag={w.kind === "home" ? "Home water" : w.key === current ? "Selected" : null} onPick={() => onPick(w)} />
+      ))}
+    </Panel>
+  );
+}
+
+function featureToWater(f: MapboxFeature, saved: Water[]): Water | null {
+  const pr = f.properties || {};
+  const [lng, lat] = f.center;
+  if (pr.customLakeId) {
+    return saved.find((w) => w.lake_type === "custom" && w.lake_id === pr.customLakeId)
+      || { lake_type: "custom", lake_id: pr.customLakeId, lake_key: `custom:${pr.customLakeId}`, name: f.text, lat, lng };
+  }
+  if (pr.gnisId) {
+    return saved.find((w) => w.lake_key === `gnis:${pr.gnisId}`) || {
+      lake_type: "usgs", lake_id: pr.gnisId, lake_key: `gnis:${pr.gnisId}`, name: f.text, lat, lng,
+      state: pr.state ?? null, bbox: pr.bbox ?? null, acres: pr.acres ?? null, has_outline: true,
+    };
+  }
+  if (f.place_type?.includes("place")) return null;
+  const c = (getLakesSync() as CatalogLake[]).find((l) => l.name === f.text &&
+    Math.abs(l.latitude - lat) < 0.05 && Math.abs(l.longitude - lng) < 0.05);
+  return c ? catalogToWater(c, saved) : null;
+}
+
+function SearchPanel({ saved, recent, onClose, onPick, onPlace }: {
+  saved: ReturnType<typeof carousel>; recent: Water[]; onClose: () => void;
+  onPick: (w: Water) => void; onPlace: (c: [number, number]) => void;
+}) {
+  const [q, setQ] = useState("");
+  const { results, loading, search, clear } = useMapboxSearch();
+  useEffect(() => {
+    const t = setTimeout(() => (q.trim().length >= 2 ? void search(q) : clear()), 220);
+    return () => clearTimeout(t);
+  }, [q, search, clear]);
+  // Before typing: home, then waters actually visited (recent), then the rest saved — no duplicates
+  const suggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { w: Water; tag: string | null }[] = [];
+    const add = (w: Water, tag: string | null) => { const k = waterKey(w); if (!seen.has(k)) { seen.add(k); out.push({ w, tag }); } };
+    saved.filter((w) => w.kind === "home").forEach((w) => add(w, "Home water"));
+    recent.slice(0, 6).forEach((w) => add(w, "Recent"));
+    saved.filter((w) => w.kind === "saved").forEach((w) => add(w, "Saved"));
+    return out;
+  }, [saved, recent]);
+  const all = [...saved, ...recent];
+  return (
+    <Panel title="Search waters" onClose={onClose}>
+      <label className="c2-search-field">
+        <Search size={18} />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Lake, reservoir or town" aria-label="Search waters" />
+      </label>
+      {q.trim().length < 2 ? (
+        suggestions.length ? suggestions.map(({ w, tag }) => <WaterRow key={waterKey(w)} w={w} tag={tag} onPick={() => onPick(w)} />)
+          : <p className="c2-caption" style={{ padding: "8px 2px" }}>Type a lake name, or a town to move the map there.</p>
+      ) : (
+        <>
+          {loading && !results.length && <p className="c2-caption" style={{ padding: "8px 2px" }}>Searching…</p>}
+          {!loading && !results.length && (
+            <p className="c2-caption" style={{ padding: "8px 2px" }}>No match. Close search and tap the water on the map to add it.</p>
+          )}
+          {results.map((f) => {
+            const w = featureToWater(f, all);
+            return (
+              <button key={f.id} className="c2-list-row" onClick={() => (w ? onPick(w) : onPlace(f.center))}>
+                {w ? <Pin size={20} color="var(--blue)" /> : <MapIconish />}
+                <span className="c2-list-row__body">
+                  <span className="c2-list-row__title" style={{ display: "block" }}>{f.text}</span>
+                  <span className="c2-list-row__sub">{f.place_name}</span>
+                </span>
+                <Chevron color="var(--muted)" />
+              </button>
+            );
+          })}
+        </>
+      )}
+    </Panel>
+  );
+}
+
+const MapIconish = () => <Locate size={18} color="var(--muted)" />;
+
+// ------------------------------------------------------------------ nearby
+
+const RADII = [5, 10, 25, 50, 100];
+
+type NearbyRow = { gnis_id: string; name: string; state: string; county?: string | null; lat: number; lng: number;
+  acres?: number | null; bbox?: [number, number, number, number] | null; miles: number };
+
+function NearbyPanel({ map, saved, onClose, onPick }: { map: mapboxgl.Map | null; saved: Water[]; onClose: () => void; onPick: (w: Water) => void }) {
+  const [radius, setRadius] = useState(() => Number(ss.get("bc_nearby_radius")) || 10);
+  const [origin, setOrigin] = useState<{ lat: number; lng: number; mine: boolean } | null>(null);
+  const [rows, setRows] = useState<NearbyRow[] | null>(null);
+  const [err, setErr] = useState(false);
+
+  // Origin: the phone's location when allowed, else the middle of the map
+  useEffect(() => {
+    let live = true;
+    getCurrentPosition({ enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 })
+      .then((p) => live && setOrigin({ lat: p.latitude, lng: p.longitude, mine: true }))
+      .catch(() => {
+        const c = map?.getCenter();
+        if (live && c) setOrigin({ lat: c.lat, lng: c.lng, mine: false });
+      });
+    return () => { live = false; };
+  }, [map]);
+
+  useEffect(() => {
+    if (!origin) return;
+    ss.set("bc_nearby_radius", String(radius));
+    let live = true;
+    setRows(null);
+    setErr(false);
+    void import("@/lib/platform").then(({ getApiBaseUrl }) =>
+      fetch(`${getApiBaseUrl()}/lakes/nearby?lat=${origin.lat.toFixed(4)}&lng=${origin.lng.toFixed(4)}&radius_mi=${radius}&limit=60`)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => live && setRows(d.results || []))
+        .catch(() => live && setErr(true)));
+    return () => { live = false; };
+  }, [origin, radius]);
+
+  const toWater = (r: NearbyRow): Water => saved.find((w) => w.lake_key === `gnis:${r.gnis_id}`) || {
+    lake_type: "usgs", lake_id: r.gnis_id, lake_key: `gnis:${r.gnis_id}`, name: r.name, state: r.state,
+    city: r.county ? `${r.county} Co.` : null, lat: r.lat, lng: r.lng, bbox: r.bbox ?? null, acres: r.acres ?? null, has_outline: true,
+  };
+
+  return (
+    <Panel title="Nearby Waters" onClose={onClose}>
+      <div className="c2-seg" role="radiogroup" aria-label="Distance">
+        {RADII.map((r) => (
+          <button key={r} role="radio" aria-checked={r === radius} className={r === radius ? "is-on" : ""} onClick={() => setRadius(r)}>{r} mi</button>
+        ))}
+      </div>
+      <p className="c2-caption" style={{ margin: "8px 2px" }}>
+        {origin ? (origin.mine ? "Straight-line distance from you." : "Straight-line distance from the middle of the map.") : "Finding your location…"}
+        {" "}Not driving distance or public access.
+      </p>
+      {err && <p className="c2-caption" style={{ color: "var(--amber)" }}>Couldn't load nearby waters. Check your connection.</p>}
+      {rows && rows.length === 0 && (
+        <div className="c2-stack" style={{ padding: "4px 0" }}>
+          <p className="c2-muted" style={{ margin: 0 }}>No named lakes within {radius} miles.</p>
+          {radius < 100 && <button className="c2-btn c2-btn--secondary" onClick={() => setRadius(RADII[RADII.indexOf(radius) + 1])}>Search {RADII[RADII.indexOf(radius) + 1]} miles</button>}
+        </div>
+      )}
+      {rows?.map((r) => {
+        const w = toWater(r);
+        return <WaterRow key={r.gnis_id} w={w} tag={`${r.miles < 10 ? r.miles.toFixed(1) : Math.round(r.miles)} mi`}
+          sub={[r.county ? `${r.county} Co.` : null, r.state, r.acres ? `${Math.round(r.acres).toLocaleString()} ac` : null].filter(Boolean).join(", ")}
+          onPick={() => onPick(w)} />;
+      })}
+    </Panel>
+  );
+}

@@ -197,6 +197,14 @@ class RowAndSearchTests(unittest.TestCase):
                                  wi._cache["by_id"][r["gnis_id"]]._alts) > 200)
             self.assertEqual(fast, brute, q)
 
+    def test_nearby_is_nearest_first_within_the_radius_and_skips_ponds(self):
+        rows = wi.nearby(33.1, -83.8, radius_mi=25)
+        self.assertEqual([r["name"] for r in rows], ["Lake Juliette", "Lanier Lake", "Jackson Lake"])
+        self.assertLess(rows[0]["miles"], rows[1]["miles"])
+        self.assertEqual([r["name"] for r in wi.nearby(33.1, -83.8, radius_mi=5)], ["Lake Juliette"])
+        self.assertEqual(wi.nearby(40.0, -100.0, radius_mi=100), [])
+        self.assertNotIn("Lanier Lake", [r["name"] for r in wi.nearby(33.0, -84.0, radius_mi=5, min_acres=20)])
+
     def test_index_ids(self):
         self.assertTrue(wi.is_index_id("00320229"))
         self.assertTrue(wi.is_index_id("nid-GA04557"))

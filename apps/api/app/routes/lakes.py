@@ -715,6 +715,13 @@ async def search_water_index(q: str, lat: Optional[float] = None, lng: Optional[
     return {"results": water_index.search(q, lat=lat, lng=lng, limit=max(1, min(limit, 25)), state=state)}
 
 
+@router.get("/lakes/nearby")
+async def nearby_waters(lat: float, lng: float, radius_mi: float = 10, limit: int = 60):
+    """Named public lakes near a point, nearest first (straight-line miles)."""
+    from app.services import water_index
+    return {"results": water_index.nearby(lat, lng, radius_mi=radius_mi, limit=max(1, min(limit, 100)))}
+
+
 @router.get("/lakes/water/{gnis_id}")
 async def water_by_gnis(gnis_id: str):
     """One indexed lake plus its official shoreline (all NHD pieces).

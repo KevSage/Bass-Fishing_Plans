@@ -161,9 +161,9 @@ export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
     <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
       <div className="c2-tie">
         <button className="c2-tie__open" onClick={open} aria-label={`Tie this on: ${name}. ${pickLine(p)}. ${p.retrieve || ""}. Lure details`}>
-          {photo && <img key={p.lure_id} className="c2-tie__img" src={photo} alt="" />}
+          {photo && <img key={`${p.lure_id}-img`} className="c2-tie__img" src={photo} alt="" />}
           <span className="c2-tie__fade" />
-          <span key={p.lure_id} className="c2-tie__body">
+          <span key={`${p.lure_id}-body`} className="c2-tie__body">
             <span className="c2-tie__eyebrow">Tie this on</span>
             <span className="c2-tie__name">{name}</span>
             {pickLine(p) && <span className="c2-tie__line">{pickLine(p)}</span>}
