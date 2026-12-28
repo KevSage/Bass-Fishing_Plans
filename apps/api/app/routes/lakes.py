@@ -459,10 +459,11 @@ async def add_favorite(
     # Check free tier limit: 1 favorite max for non-Pro users
     subscriber_store = SubscriberStore()
     subscriber = subscriber_store.get(email)
-    is_pro = bool(subscriber and subscriber.active)
+    # Beta (FREE_MODE): everyone saves freely, same as every other member feature
+    is_pro = os.getenv("FREE_MODE", "false").lower() == "true" or bool(subscriber and subscriber.active)
 
     if not is_pro:
-        current_favorites = user_lake_store.list(email)
+        current_favorites = user_lake_store.list_by_user(email)
         if len(current_favorites) >= 1:
             raise HTTPException(
                 status_code=403,
