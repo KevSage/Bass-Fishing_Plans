@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { MAP_RETURN_KEY } from "@/lib/shell-nav";
 import { confirmSignOut } from "@/lib/account-scope";
 import { clearUserLakes } from "@/lib/user-lakes-store";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -26,6 +27,13 @@ export function Navigation() {
   const navigate = useNavigate();
   // Clarity 2.0 shell: Fish lives in the tab bar and the avatar opens Account directly
   const shell = useNewShell();
+  // On the map, opened from a Lake Home page: Back returns to Explore at that water
+  let mapBack: string | null = null;
+  try {
+    mapBack = shell && location.pathname === "/members" ? sessionStorage.getItem(MAP_RETURN_KEY) : null;
+  } catch {
+    mapBack = null;
+  }
 
   // --- CONTEXTUAL ORB LOGIC ---
   const isPlanPage = location.pathname.startsWith("/plan");
@@ -369,6 +377,19 @@ export function Navigation() {
             justifyContent: "space-between",
           }}
         >
+          {mapBack ? (
+            <button
+              onClick={() => {
+                try { sessionStorage.removeItem(MAP_RETURN_KEY); } catch { /* ignore */ }
+                navigate(mapBack);
+              }}
+              aria-label="Back to your waters"
+              style={{ display: "flex", alignItems: "center", gap: 6, background: "none", border: "none",
+                color: "#fff", fontSize: "1rem", fontWeight: 700, cursor: "pointer", minHeight: 44, padding: 0 }}
+            >
+              <span aria-hidden style={{ fontSize: 22, lineHeight: 1 }}>‹</span> My Waters
+            </button>
+          ) : (
           <Link
             to="/"
             style={{
@@ -408,6 +429,7 @@ export function Navigation() {
               </div>
             )}
           </Link>
+          )}
 
           {/* NAV CONTROLS - Orb + Avatar menu (unified for all screen sizes) */}
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>

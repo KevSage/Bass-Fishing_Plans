@@ -9,8 +9,11 @@
 
 export type TabId = "explore" | "plans" | "fish" | "insights" | "library";
 
+/** sessionStorage: where the map's header Back goes (set when Lake Home opens the map). */
+export const MAP_RETURN_KEY = "bc_map_return";
+
 export const TABS: { id: TabId; label: string; path: string }[] = [
-  { id: "explore", label: "Explore", path: "/members" },
+  { id: "explore", label: "Explore", path: "/explore" },
   { id: "plans", label: "Plans", path: "/plans" },
   { id: "fish", label: "Fish", path: "/members" },
   { id: "insights", label: "Insights", path: "/insights" },
