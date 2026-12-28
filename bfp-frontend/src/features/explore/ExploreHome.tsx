@@ -5,11 +5,12 @@
 // between them (or use the lake picker / arrows). The Map button opens the
 // interactive map at that water; Back from the map returns here.
 //
-// Slice 3 fills each page with Conditions, Quick Picks and lake history. Until
-// then a page shows the water itself and its actions. Browsing never changes
-// the home water, the map selection or a running session.
+// Each page: hero, conditions + activity outlook, Quick Picks, Create a plan,
+// Map the bottom (fishfinder), and the angler's history on that water.
+// Conditions load for the visible page and its neighbours only. Browsing never
+// changes the home water, the map selection or a running session.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   carousel, currentItem, dismissTemporary, loadMyWaters, saveWater, setCurrent, setHome,
@@ -17,29 +18,47 @@ import {
 } from "@/lib/my-waters";
 import { MAP_RETURN_KEY } from "@/lib/shell-nav";
 import { useDiscovery } from "@/hooks/useDiscovery";
+import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { useCatchLog, type CatchEntry } from "@/components/CatchLog";
+import { useLakeHome } from "@/lib/lake-home-api";
+import { heroImageUrl } from "@/lib/static-map";
+import { fetchOfficialWaterById } from "@/lib/official-water";
+import { useHomePreset, type Preset } from "@/lib/home-preset";
+import { Chevron, ChevronDown, Close, MapIcon, Sonar, Wind } from "@/design/icons";
+import { catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
 
-const INK = "#080F17";
-const SURFACE = "#101A24";
-const BLUE = "#328BDC";
-const MUTED = "rgba(238,242,247,0.6)";
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
 function place(w: CarouselItem): string {
   return [w.city, w.state].filter(Boolean).join(", ");
 }
 
-/** Real satellite imagery framed on the water's bounds (no invented outline). */
-function heroUrl(w: CarouselItem): string | null {
-  if (!MAPBOX_TOKEN) return null;
-  const b = w.bbox;
-  if (b && b.length === 4) {
-    const box = `[${b.map((n) => Number(n).toFixed(5)).join(",")}]`;
-    return `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${box}/640x400@2x?padding=24&attribution=false&logo=false&access_token=${MAPBOX_TOKEN}`;
-  }
-  if (w.lat != null && w.lng != null) {
-    return `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${w.lng},${w.lat},13,0/640x400@2x?attribution=false&logo=false&access_token=${MAPBOX_TOKEN}`;
-  }
-  return null;
+/** The hero for a look. Immersive: satellite framed on the water. Technical: the same
+ *  with its verified shoreline (none is invented). Personal: the angler's best catch
+ *  photo from this water, else the satellite view with a nudge. */
+function useHero(w: CarouselItem, preset: Preset, mine: CatchEntry[]) {
+  const [usgsOutline, setUsgsOutline] = useState<number[][] | null>(null);
+  const gnis = w.lake_key?.startsWith("gnis:") ? w.lake_key.slice(5) : null;
+  useEffect(() => {
+    if (preset !== "technical" || w.outline || !gnis) return;
+    let live = true;
+    void fetchOfficialWaterById(gnis).then((o) => {
+      if (live && o?.anchors?.length) {
+        const step = Math.max(1, Math.ceil(o.anchors.length / 80));
+        setUsgsOutline(o.anchors.filter((_, i) => i % step === 0).map((a) => [a.lng, a.lat]));
+      }
+    });
+    return () => { live = false; };
+  }, [preset, w.outline, gnis]);
+  const best = useMemo(() => {
+    const withPhoto = mine.filter((c) => c.photoUrl);
+    return [...withPhoto].sort((a, b) => (b.weight || 0) - (a.weight || 0) || (b.caughtAt || "").localeCompare(a.caughtAt || ""))[0] || null;
+  }, [mine]);
+  if (preset === "personal" && best) return { kind: "photo" as const, src: best.photoUrl!, catch: best };
+  const outline = preset === "technical" ? (w.outline || usgsOutline) : null;
+  // Tall hero: keep the water clear of the header (top) and the title (bottom)
+  return { kind: "map" as const, src: heroImageUrl({ bbox: w.bbox, lat: w.lat, lng: w.lng, outline,
+      size: "600x640@2x", padding: "90,28,210,28" }),
+    noOutline: preset === "technical" && !outline, nudge: preset === "personal" };
 }
 
 /** Open the interactive map at this water; the header's Back returns to Explore. */
@@ -64,72 +83,91 @@ export function openMapAt(w: CarouselItem, navigate: ReturnType<typeof useNaviga
   }
 }
 
-function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy }: {
-  w: CarouselItem; onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
+function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy, near,
+  catches, pro, onHistory, preset, notice, offline }: {
+  w: CarouselItem; index: number; total: number; onSelect: (i: number) => void; onPicker: () => void;
+  onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
   onSetHome: () => void; onDepth?: () => void; busy: boolean;
+  near: boolean;            // this page or a neighbour is on screen: load its conditions
+  catches: CatchEntry[]; pro: boolean; onHistory: () => void; preset: Preset; notice: string | null; offline: boolean;
 }) {
-  const img = heroUrl(w);
+  const home = useLakeHome(w.key, w.name, w.lat, w.lng, near);
+  const mine = useMemo(() => catchesForWater(catches, w.lake_key, w.name), [catches, w.lake_key, w.name]);
+  const hero = useHero(w, preset, mine);
+  const hw = home.data?.weather;
+  const subtitle = [w.kind === "home" ? "Home water" : w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ");
   return (
-    <section aria-label={w.name} style={{ width: "100%", flex: "0 0 100%", scrollSnapAlign: "start",
-      overflowY: "auto", padding: "0 16px 24px", boxSizing: "border-box" }}>
-      <div style={{ position: "relative", height: 254, borderRadius: 18, overflow: "hidden", background: SURFACE,
-        border: "1px solid rgba(238,242,247,0.08)" }}>
-        {img && <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
-        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(8,15,23,0.85), rgba(8,15,23,0) 55%)" }} />
-        <button onClick={onMap} style={{ position: "absolute", top: 12, right: 12, minHeight: 40, padding: "0 14px",
-          borderRadius: 999, border: "1px solid rgba(238,242,247,0.25)", background: "rgba(8,15,23,0.6)",
-          color: "#eef2f7", fontWeight: 700, fontSize: 14, cursor: "pointer", backdropFilter: "blur(8px)" }}>
-          Map
-        </button>
-        {w.kind === "temporary" && (
-          <button onClick={onClose} aria-label={`Close ${w.name}`} style={{ position: "absolute", top: 12, left: 12,
-            width: 40, height: 40, borderRadius: 20, border: "1px solid rgba(238,242,247,0.25)",
-            background: "rgba(8,15,23,0.6)", color: "#eef2f7", fontSize: 20, cursor: "pointer" }}>×</button>
-        )}
-        <div style={{ position: "absolute", left: 16, right: 16, bottom: 14 }}>
-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-0.01em",
-            overflowWrap: "anywhere" }}>{w.name}</div>
-          <div style={{ color: MUTED, fontSize: 14, marginTop: 2 }}>
-            {[w.kind === "home" ? "Home water" : w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ")}
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
-        <button onClick={onPlan} style={{ flex: 1, minHeight: 48, borderRadius: 12, border: "none", background: BLUE,
-          color: "#fff", fontWeight: 700, fontSize: 15, cursor: "pointer" }}>Plan a trip</button>
-        {w.kind === "temporary" ? (
-          <button onClick={onSave} disabled={busy} style={{ flex: 1, minHeight: 48, borderRadius: 12, cursor: "pointer",
-            border: `1px solid ${BLUE}`, background: "transparent", color: BLUE, fontWeight: 700, fontSize: 15 }}>
-            {busy ? "Saving…" : "Save water"}</button>
-        ) : w.kind === "saved" ? (
-          <button onClick={onSetHome} disabled={busy} style={{ flex: 1, minHeight: 48, borderRadius: 12, cursor: "pointer",
-            border: "1px solid rgba(238,242,247,0.2)", background: "transparent", color: "#eef2f7", fontWeight: 600, fontSize: 15 }}>
-            {busy ? "Saving…" : "Set as home"}</button>
-        ) : null}
-      </div>
-
-      {typeof w.catch_count === "number" && w.catch_count > 0 && (
-        <div style={{ marginTop: 16, color: MUTED, fontSize: 14 }}>
-          {w.catch_count} catch{w.catch_count === 1 ? "" : "es"} logged here
-        </div>
-      )}
-
-      {onDepth && w.kind !== "temporary" && (
-        <button onClick={onDepth} style={{ marginTop: 14, width: "100%", display: "flex", alignItems: "center",
-          justifyContent: "space-between", gap: 12, minHeight: 60, padding: "10px 14px", borderRadius: 14, cursor: "pointer",
-          background: SURFACE, border: "1px solid rgba(238,242,247,0.08)", color: "#eef2f7", textAlign: "left" }}>
+    <section aria-label={w.name} className="c2-lake-page">
+      <div className="c2-hero">
+        {hero.src && <img className="c2-hero__img" src={hero.src} alt={hero.kind === "photo" ? "Your catch on this water" : ""} />}
+        <div className="c2-hero__shade" />
+        <div className="c2-hero__top">
           <span>
-            <span style={{ display: "block", fontWeight: 800 }}>Map the bottom</span>
-            <span style={{ color: MUTED, fontSize: 13.5 }}>Add fishfinder data · review your scans</span>
+            {w.kind === "temporary" && (
+              <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${w.name}`}><Close /></button>
+            )}
+            {hero.kind === "map" && hero.noOutline && <span className="c2-chip c2-muted">No shoreline outline yet</span>}
           </span>
-          <span aria-hidden style={{ color: MUTED, fontSize: 20 }}>›</span>
-        </button>
+          {preset === "technical" && hw && (
+            <span style={{ display: "grid", gap: 6, justifyItems: "end" }}>
+              {hw.wind_mph != null && <span className="c2-chip"><Wind size={15} /> {Math.round(hw.wind_mph)} mph{hw.wind_deg != null ? ` ${DIRS[Math.round(((hw.wind_deg % 360) + 360) % 360 / 45) % 8]}` : ""}</span>}
+              {hw.pressure_mb != null && <span className="c2-chip">{(hw.pressure_mb * 0.02953).toFixed(2)} inHg · {String(hw.pressure_trend || "").split(" (")[0]}</span>}
+            </span>
+          )}
+        </div>
+        <div className="c2-hero__body">
+          <div className="c2-row-between" style={{ alignItems: "flex-end" }}>
+            <button className="c2-hero__name" onClick={onPicker} aria-haspopup="dialog" aria-label={`${w.name}. Choose another water`}>
+              {w.name}<ChevronDown size={22} />
+            </button>
+            <button className="c2-chip" onClick={onMap} style={{ minHeight: 40, padding: "0 14px", flex: "0 0 auto" }}>
+              <MapIcon size={16} /> Map
+            </button>
+          </div>
+          {subtitle && <div className="c2-hero__place">{subtitle}</div>}
+          {hero.kind === "photo" && hero.catch && (
+            <div className="c2-hero__place" style={{ color: "var(--text)" }}>
+              {[hero.catch.weight ? `${hero.catch.weight} lb` : null,
+                hero.catch.caughtAt ? new Date(hero.catch.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null,
+                hero.catch.lure || null].filter(Boolean).join(" · ")}
+            </div>
+          )}
+          {hero.kind === "map" && hero.nudge && <div className="c2-hero__place">Log a catch with a photo here to make this yours.</div>}
+        </div>
+      </div>
+
+      {total > 1 && (
+        <div className="c2-dots" role="tablist" aria-label="Your waters">
+          {Array.from({ length: total }, (_, i) => (
+            <button key={i} role="tab" aria-current={i === index} aria-label={`Water ${i + 1} of ${total}`} onClick={() => onSelect(i)} />
+          ))}
+        </div>
       )}
 
-      <div style={{ marginTop: 16, background: SURFACE, borderRadius: 14, padding: 16, color: MUTED, fontSize: 14,
-        lineHeight: 1.5, border: "1px solid rgba(238,242,247,0.06)" }}>
-        Conditions, Quick Picks and your history for this water are coming to this page next.
+      <div className="c2-page c2-stack" style={{ paddingTop: total > 1 ? 6 : 14 }}>
+        {offline && <div className="c2-caption" style={{ color: "var(--amber)" }}>Offline · showing your saved list</div>}
+        {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
+        <ConditionsBlock data={home.data} loading={home.loading} error={home.error} />
+        <QuickPicksBlock data={home.data} />
+        <div style={{ display: "flex", gap: 10 }}>
+          <button className="c2-btn c2-btn--primary" onClick={onPlan}>Create a plan</button>
+          {w.kind === "temporary" ? (
+            <button className="c2-btn c2-btn--secondary" onClick={onSave} disabled={busy}>{busy ? "Saving…" : "Save water"}</button>
+          ) : w.kind === "saved" ? (
+            <button className="c2-btn c2-btn--quiet" onClick={onSetHome} disabled={busy}>{busy ? "Saving…" : "Set as home"}</button>
+          ) : null}
+        </div>
+        {onDepth && w.kind !== "temporary" && (
+          <button className="c2-list-row" onClick={onDepth}>
+            <Sonar />
+            <span className="c2-list-row__body">
+              <span className="c2-list-row__title" style={{ display: "block" }}>Map the bottom</span>
+              <span className="c2-list-row__sub">Add fishfinder data · review your scans</span>
+            </span>
+            <Chevron color="var(--muted)" />
+          </button>
+        )}
+        <HistoryBlock catches={mine} pro={pro} onViewAll={onHistory} />
       </div>
     </section>
   );
@@ -138,6 +176,10 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy 
 export function ExploreHome() {
   const navigate = useNavigate();
   const discovery = useDiscovery();
+  const { entries: catches } = useCatchLog(null, { disableListView: true });
+  const { status } = useMemberStatus();
+  const pro = !!status?.is_member;
+  const preset = useHomePreset();
   const s = useMyWaters();
   const items = useMemo(() => carousel(s), [s]);
   const current = useMemo(() => currentItem(s), [s]);
@@ -165,11 +207,6 @@ export function ExploreHome() {
     if (item && item.key !== current?.key) setCurrent(item.key);
   }, [items, current?.key]);
 
-  const step = (d: number) => {
-    const next = items[index + d];
-    if (next) setCurrent(next.key);
-  };
-
   const run = async (fn: () => Promise<void>, fail: string) => {
     setBusy(true);
     setNotice(null);
@@ -184,18 +221,16 @@ export function ExploreHome() {
 
   if (!items.length) {
     return (
-      <div style={{ minHeight: "100%", background: INK, color: "#eef2f7", padding: "28px 16px" }}>
-        <div style={{ maxWidth: 520, margin: "0 auto" }}>
-          <h1 style={{ fontSize: 28, fontWeight: 800, margin: "0 0 8px" }}>Find your home water</h1>
-          <p style={{ color: MUTED, margin: "0 0 20px", lineHeight: 1.5 }}>
+      <div className="c2 c2-page" style={{ paddingTop: 28 }}>
+        <div style={{ maxWidth: 520, margin: "0 auto" }} className="c2-stack">
+          <h1 className="c2-display">Find your home water</h1>
+          <p className="c2-muted" style={{ lineHeight: 1.5 }}>
             {s.loaded || s.offline
               ? "Search or tap a lake on the map, then set it as your home water."
               : "Loading your waters…"}
           </p>
-          <button onClick={() => { try { sessionStorage.setItem(MAP_RETURN_KEY, "/explore"); } catch { /* */ }
-            navigate("/members", { state: { setupHome: Date.now() } }); }}
-            style={{ width: "100%", minHeight: 48, borderRadius: 12, border: "none", background: BLUE, color: "#fff",
-              fontWeight: 700, fontSize: 15.5, cursor: "pointer" }}>
+          <button className="c2-btn c2-btn--primary" onClick={() => { try { sessionStorage.setItem(MAP_RETURN_KEY, "/explore"); } catch { /* */ }
+            navigate("/members", { state: { setupHome: Date.now() } }); }}>
             Open the map
           </button>
         </div>
@@ -204,30 +239,13 @@ export function ExploreHome() {
   }
 
   return (
-    <div style={{ background: INK, color: "#eef2f7", minHeight: "100%", paddingTop: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 16px 10px" }}>
-        <button onClick={() => setPicker(true)} aria-haspopup="dialog" style={{ display: "flex", alignItems: "center",
-          gap: 6, background: "none", border: "none", color: "#eef2f7", fontSize: 15, fontWeight: 700,
-          cursor: "pointer", minHeight: 44, padding: 0 }}>
-          My Waters <span aria-hidden style={{ color: BLUE }}>▾</span>
-        </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          {s.offline && <span style={{ color: "#fbbf24", fontSize: 12.5, marginRight: 6 }}>Offline</span>}
-          <button aria-label="Previous water" disabled={index === 0} onClick={() => step(-1)}
-            style={arrowStyle(index === 0)}>‹</button>
-          <span aria-live="polite" style={{ color: MUTED, fontSize: 13, minWidth: 36, textAlign: "center" }}>
-            {index + 1}/{items.length}</span>
-          <button aria-label="Next water" disabled={index >= items.length - 1} onClick={() => step(1)}
-            style={arrowStyle(index >= items.length - 1)}>›</button>
-        </div>
-      </div>
-
-      {notice && <div role="status" style={{ margin: "0 16px 10px", color: "#fbbf24", fontSize: 13.5 }}>{notice}</div>}
-
-      <div ref={pager} onScroll={onScroll} style={{ display: "flex", overflowX: "auto", scrollSnapType: "x mandatory",
-        scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
-        {items.map((w) => (
-          <LakePage key={w.key} w={w} busy={busy}
+    <div className="c2 c2-explore">
+      <div ref={pager} onScroll={onScroll} className="c2-pager">
+        {items.map((w, i) => (
+          <LakePage key={w.key} w={w} index={i} total={items.length} busy={busy} near={Math.abs(i - index) <= 1}
+            onSelect={(j) => items[j] && setCurrent(items[j].key)} onPicker={() => setPicker(true)}
+            catches={catches} pro={pro} onHistory={() => navigate("/insights")} preset={preset}
+            notice={i === index ? notice : null} offline={s.offline}
             onMap={() => openMapAt(w, navigate)}
             onPlan={() => openMapAt(w, navigate, { openLakePanel: Date.now() })}
             onClose={() => dismissTemporary(w.key)}
@@ -239,30 +257,23 @@ export function ExploreHome() {
       </div>
 
       {picker && (
-        <div role="dialog" aria-label="My Waters" onClick={() => setPicker(false)}
-          style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(0,0,0,0.5)", display: "flex",
-            alignItems: "flex-end" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxHeight: "70%", overflowY: "auto",
-            background: SURFACE, borderRadius: "18px 18px 0 0", padding: "14px 16px calc(env(safe-area-inset-bottom,0px) + 16px)" }}>
-            <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 8 }}>My Waters</div>
+        <div role="dialog" aria-label="My Waters" className="c2-sheet-backdrop" onClick={() => setPicker(false)}>
+          <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="c2-sheet__title">My Waters</div>
             {items.map((w) => (
-              <button key={w.key} onClick={() => { setCurrent(w.key); setPicker(false); }}
-                style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
-                  minHeight: 52, background: "none", border: "none", borderBottom: "1px solid rgba(238,242,247,0.06)",
-                  color: "#eef2f7", textAlign: "left", cursor: "pointer", padding: "6px 0" }}>
+              <button key={w.key} className="c2-sheet__row c2-row-between" onClick={() => { setCurrent(w.key); setPicker(false); }}>
                 <span>
                   <span style={{ fontWeight: w.key === current?.key ? 800 : 600, display: "block" }}>{w.name}</span>
-                  <span style={{ color: MUTED, fontSize: 13 }}>{place(w)}</span>
+                  <span className="c2-caption">{place(w)}</span>
                 </span>
-                <span style={{ color: w.kind === "home" ? BLUE : MUTED, fontSize: 12.5, fontWeight: 700 }}>
-                  {w.kind === "home" ? "HOME" : w.kind === "temporary" ? "EXPLORING" : ""}
+                <span className="c2-micro" style={{ color: w.kind === "home" ? "var(--blue)" : undefined }}>
+                  {w.kind === "home" ? "Home" : w.kind === "temporary" ? "Exploring" : ""}
                 </span>
               </button>
             ))}
-            <button onClick={() => { setPicker(false); try { sessionStorage.setItem(MAP_RETURN_KEY, "/explore"); } catch { /* */ }
-              navigate("/members"); }}
-              style={{ marginTop: 12, width: "100%", minHeight: 48, borderRadius: 12, border: `1px solid ${BLUE}`,
-                background: "transparent", color: BLUE, fontWeight: 700, cursor: "pointer" }}>
+            <button className="c2-btn c2-btn--secondary" style={{ marginTop: 14 }} onClick={() => {
+              setPicker(false); try { sessionStorage.setItem(MAP_RETURN_KEY, "/explore"); } catch { /* */ }
+              navigate("/members"); }}>
               Explore the map
             </button>
           </div>
@@ -272,7 +283,4 @@ export function ExploreHome() {
   );
 }
 
-function arrowStyle(disabled: boolean): CSSProperties {
-  return { width: 36, height: 36, borderRadius: 18, border: "1px solid rgba(238,242,247,0.15)", background: "none",
-    color: disabled ? "rgba(238,242,247,0.25)" : "#eef2f7", fontSize: 20, cursor: disabled ? "default" : "pointer" };
-}
+const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

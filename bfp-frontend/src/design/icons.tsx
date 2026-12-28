@@ -1,0 +1,52 @@
+// src/design/icons.tsx — one consistent stroke icon set for Clarity 2.0 screens.
+import type { CSSProperties } from "react";
+
+type P = { size?: number; color?: string; style?: CSSProperties; title?: string };
+const base = (size: number, color: string, style?: CSSProperties) => ({
+  width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: color, strokeWidth: 1.8,
+  strokeLinecap: "round" as const, strokeLinejoin: "round" as const, style, "aria-hidden": true,
+});
+
+export const SunCloud = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="8" cy="8" r="3" stroke="#FBBF24" /><path d="M8 2.5v1M2.5 8h1M4.2 4.2l.7.7M11.8 4.2l-.7.7" stroke="#FBBF24" />
+    <path d="M7 19h10a3.5 3.5 0 000-7 5 5 0 00-9.6 1.6A2.7 2.7 0 007 19z" /></svg>
+);
+export const Cloud = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M6.5 19h11a4 4 0 000-8 5.5 5.5 0 00-10.6 1.8A3.1 3.1 0 006.5 19z" /></svg>
+);
+export const Sun = ({ size = 22, style }: P) => (
+  <svg {...base(size, "#FBBF24", style)}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+);
+export const Rain = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M6.5 15h11a4 4 0 000-8 5.5 5.5 0 00-10.6 1.8A3.1 3.1 0 006.5 15z" /><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2" stroke="#7DD3FC" /></svg>
+);
+export const Wind = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 9h11a3 3 0 10-3-3M3 15h15a3 3 0 11-3 3M3 12h8" /></svg>
+);
+export const Drop = ({ size = 18, color = "#7DD3FC", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M12 3s6 6.5 6 11a6 6 0 01-12 0c0-4.5 6-11 6-11z" /></svg>
+);
+export const Sonar = ({ size = 26, color = "#38BDF8", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="6" cy="12" r="1.5" fill={color} /><path d="M10 8a5.6 5.6 0 010 8M13.5 5a10 10 0 010 14M17 2.5a14 14 0 010 19" /></svg>
+);
+export const Chevron = ({ size = 18, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M9 6l6 6-6 6" /></svg>
+);
+export const ChevronDown = ({ size = 18, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M6 9l6 6 6-6" /></svg>
+);
+export const MapIcon = ({ size = 18, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13" /></svg>
+);
+export const Close = ({ size = 18, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M6 6l12 12M18 6L6 18" /></svg>
+);
+
+/** Pick a sky icon from the weather text / cloud cover. */
+export function SkyIcon({ sky, cloud, size = 22 }: { sky?: string; cloud?: number; size?: number }) {
+  const s = (sky || "").toLowerCase();
+  if (/rain|drizzle|storm|shower/.test(s)) return <Rain size={size} />;
+  if (/clear/.test(s) || (cloud != null && cloud < 20)) return <Sun size={size} />;
+  if (/overcast/.test(s) || (cloud != null && cloud > 80)) return <Cloud size={size} />;
+  return <SunCloud size={size} />;
+}

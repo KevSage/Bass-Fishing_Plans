@@ -15,6 +15,8 @@ export function useAccountScopeSync(): void {
 
   useEffect(() => {
     if (!isLoaded || !userLoaded) return;      // still loading: keep the remembered account
+    // Development-only previews (/dev/*) run signed out with a sample account; leave it alone
+    if (import.meta.env.DEV && typeof window !== "undefined" && window.location.pathname.startsWith("/dev/")) return;
     if (!isSignedIn) setAccount(null);
     else if (email) setAccount(email);
   }, [isLoaded, userLoaded, isSignedIn, email]);

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
 from pydantic import BaseModel
 
 from app.services.session_tokens import authenticated_email
@@ -34,10 +34,17 @@ class HomeRequest(BaseModel):
 
 
 @router.get("/mobile-auth/my-waters")
-async def get_my_waters(email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+async def get_my_waters(background: BackgroundTasks, email: Optional[str] = None,
+                        authorization: Optional[str] = Header(None)):
     owner = await authenticated_email(email, authorization, "my-waters")
-    from app.services.my_waters import list_waters
-    return list_waters(owner)
+    from app.services.my_waters import list_waters, shorelines_to_fetch
+    out = list_waters(owner)
+    missing = shorelines_to_fetch(out["waters"])
+    if missing:
+        # Fetch official shorelines not cached yet; the next load draws them (this one uses the fallback)
+        from app.services.official_water import warm
+        background.add_task(warm, missing)
+    return out
 
 
 @router.put("/mobile-auth/my-waters/order")

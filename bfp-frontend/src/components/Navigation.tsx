@@ -18,6 +18,7 @@ export function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [overHero, setOverHero] = useState(true);   // Explore: header floats over the lake hero until scrolled past it
   const [isPro, setIsPro] = useState(false);
 
   const location = useLocation();
@@ -27,6 +28,10 @@ export function Navigation() {
   const navigate = useNavigate();
   // Clarity 2.0 shell: Fish lives in the tab bar and the avatar opens Account directly
   const shell = useNewShell();
+  // Clarity 2.0 header look: same ink as the pages, no gradient or rule. (Also on the
+  // development-only /dev previews, which run signed out.)
+  const shellLook = shell || (import.meta.env.DEV && location.pathname.startsWith("/dev/"));
+  const isExplore = location.pathname === "/explore" || (import.meta.env.DEV && location.pathname === "/dev/explore");
   // On the map, opened from a Lake Home page: Back returns to Explore at that water
   let mapBack: string | null = null;
   try {
@@ -50,7 +55,10 @@ export function Navigation() {
 
   // Scroll Listener for Glass Effect
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 10);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+      setOverHero(window.scrollY < 240);
+    };
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -357,10 +365,13 @@ export function Navigation() {
           left: 0,
           right: 0,
           zIndex: 9999,
-          background: "linear-gradient(to bottom, rgba(20, 20, 25, 0.95) 0%, rgba(15, 15, 18, 0.9) 100%)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.06)",
+          background: shellLook && isExplore && overHero
+            ? "linear-gradient(to bottom, rgba(8, 15, 23, 0.55), rgba(8, 15, 23, 0))"
+            : shellLook ? "rgba(8, 15, 23, 0.97)"
+            : "linear-gradient(to bottom, rgba(20, 20, 25, 0.95) 0%, rgba(15, 15, 18, 0.9) 100%)",
+          backdropFilter: shellLook && isExplore && overHero ? "none" : "blur(16px)",
+          WebkitBackdropFilter: shellLook && isExplore && overHero ? "none" : "blur(16px)",
+          borderBottom: shellLook ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
           transition: "all 0.3s ease",
           // iOS safe area for notch
           paddingTop: "env(safe-area-inset-top, 0px)",
@@ -369,9 +380,9 @@ export function Navigation() {
         <div
           style={{
             width: "100%",
-            padding: "12px 24px",
-            paddingLeft: "max(24px, env(safe-area-inset-left, 24px))",
-            paddingRight: "max(24px, env(safe-area-inset-right, 24px))",
+            padding: shellLook ? "12px 16px" : "12px 24px",
+            paddingLeft: shellLook ? "max(16px, env(safe-area-inset-left, 16px))" : "max(24px, env(safe-area-inset-left, 24px))",
+            paddingRight: shellLook ? "max(16px, env(safe-area-inset-right, 16px))" : "max(24px, env(safe-area-inset-right, 24px))",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -403,7 +414,7 @@ export function Navigation() {
               gap: 12,
             }}
           >
-            {shell ? "Clarity" : "Bass Clarity"}
+            {shellLook ? "Clarity" : "Bass Clarity"}
             {isPro && (
               <div
                 style={{
@@ -434,7 +445,7 @@ export function Navigation() {
           {/* NAV CONTROLS - Orb + Avatar menu (unified for all screen sizes) */}
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             {/* Show Sign In button if not loaded OR if signed out (web only) */}
-            {!isNativePlatform() && (!isLoaded || !isSignedIn) && (
+            {!shellLook && !isNativePlatform() && (!isLoaded || !isSignedIn) && (
               <Link
                 to="/sign-in"
                 style={{
@@ -453,7 +464,7 @@ export function Navigation() {
               </Link>
             )}
 
-            {!shell && <SignedIn>
+            {!shellLook && <SignedIn>
               <Link
                 to={orbDestination}
                 style={{
@@ -470,7 +481,7 @@ export function Navigation() {
 
             {/* Avatar menu button - replaces hamburger for iOS-native feel */}
             <button
-              onClick={() => (shell ? navigate("/account", { state: { from: location.pathname } }) : setIsOpen(!isOpen))}
+              onClick={() => (shellLook ? navigate("/account", { state: { from: location.pathname } }) : setIsOpen(!isOpen))}
               style={{
                 width: 32,
                 height: 32,
@@ -485,7 +496,7 @@ export function Navigation() {
                 alignItems: "center",
                 justifyContent: "center",
               }}
-              aria-label={shell ? "Account" : "Menu"}
+              aria-label={shellLook ? "Account" : "Menu"}
             >
               {isSignedIn ? (
                 user?.firstName?.charAt(0) || nativeAuth.userEmail?.charAt(0).toUpperCase() || "U"

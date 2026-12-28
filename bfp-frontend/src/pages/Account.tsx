@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getPreset, PRESETS, setPreset, type Preset } from "@/lib/home-preset";
 import { useNewShell } from "@/hooks/useNewShell";
 import { discoveryEnabled, newShellEnabled, setDiscovery, setNewShell } from "@/lib/rollout";
 import { confirmSignOut } from "@/lib/account-scope";
@@ -185,6 +186,7 @@ export function Account() {
   const shell = useNewShell();
   const [shellPref, setShellPref] = useState(newShellEnabled);
   const [discoveryPref, setDiscoveryPref] = useState(discoveryEnabled);
+  const [homePreset, setHomePreset] = useState<Preset>(getPreset);
   const nativeAuth = useNativeAuth();
   const navigate = useNavigate();
   const [subscription, setSubscription] = useState<SubscriptionData | null>(
@@ -632,6 +634,19 @@ export function Account() {
               style={{ width: 22, height: 22, accentColor: "#328BDC" }}
             />
           </div>
+
+          {shell && (
+            <div className="preference-row">
+              <div className="preference-label">
+                <span className="preference-name">Home layout</span>
+                <span className="preference-desc">{PRESETS.find((p) => p.id === homePreset)?.description}</span>
+              </div>
+              <select value={homePreset} className="preference-select" aria-label="Lake Home layout"
+                onChange={(e) => { setPreset(e.target.value as Preset); setHomePreset(e.target.value as Preset); }}>
+                {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </div>
+          )}
 
           {shell && (
             <div className="preference-row">

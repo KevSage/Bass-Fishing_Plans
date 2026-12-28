@@ -77,6 +77,15 @@ class MyWatersTests(unittest.TestCase):
         self.assertEqual(w["Bull Sluice Lake"]["bbox"], [-84.31, 34.0, -84.29, 34.01])
         self.assertEqual(w["Randy Poynter Lake"]["lake_key"], "gnis:00320229")
         self.assertEqual(w["Fox Lake"]["catch_count"], 0)
+        self.assertEqual(w["Bull Sluice Lake"]["outline"], None)       # 2 pins: not an outline
+        self.assertIsNone(w["Fox Lake"].get("outline"))
+
+    def test_outline_is_simplified(self):
+        from app.services.my_waters import OUTLINE_POINTS, simplify
+        pins = [{"lat": 34 + i / 1000, "lng": -84 + i / 1000} for i in range(500)]
+        out = simplify(pins)
+        self.assertLessEqual(len(out), OUTLINE_POINTS)
+        self.assertEqual(out[0], [-84.0, 34.0])
 
     def test_order_is_saved_and_unlisted_waters_follow(self):
         from app.services.my_waters import set_order

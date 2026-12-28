@@ -70,3 +70,6 @@ generated/
 .vercel/
 .fly/
 .render/
+
+# Local copy of production lake data (scripts/sync_dev_lakes.py)
+apps/api/data/dev/

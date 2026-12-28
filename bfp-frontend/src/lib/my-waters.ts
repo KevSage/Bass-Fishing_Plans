@@ -34,6 +34,7 @@ export type Water = {
   bbox?: number[] | null;
   acres?: number | null;
   has_outline?: boolean;
+  outline?: number[][] | null;     // simplified shoreline [[lng, lat], ...] (catalog and custom lakes)
   catch_count?: number;
   is_home?: boolean;
   position?: number | null;
