@@ -34,6 +34,9 @@ clarity:
   muddy: -2
 notes: Steady producer on clear highland reservoirs; Blaylock's favorite summer deep technique. Lighter colors clear/sunny,
   darker cloudy/stained.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Shake in place, long soaks
+  warm: Shake, drag a foot, repeat
 sources:
   bassmaster-cold-dropshot: https://www.bassmaster.com/news/cold-water-drop-shotting/
   gameandfish-prespawn-flexible: https://www.gameandfishmag.com/editorial/be-flexible-for-pre-spawn-bass/357640

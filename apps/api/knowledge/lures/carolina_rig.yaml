@@ -31,6 +31,9 @@ light:
   bright_sun: 1
 notes: McClelland's follow-up when the deep crankbait bite dies; search tool for isolated rock/stumps on flats;
   covers more water than a T-rig in bright sun.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow drag with long pauses
+  warm: Sweep and drag
 sources:
   wired2fish-carolina-summer: https://www.wired2fish.com/summer-fishing/carolina-rig-fishing-for-summer-bass
   bassmaster-late-summer: https://www.bassmaster.com/news/late-summertime-strategies/

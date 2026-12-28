@@ -42,6 +42,9 @@ cover:
 - grass
 notes: '''Killer'' prespawn and immediate postspawn. Clear-water use contested (natural colors). Summer: grass/low
   light, not a hot-clear-calm default.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow roll near the bottom
+  warm: Steady, rip it when it hangs
 sources:
   tacklewarehouse-bladed-jig: https://www.tacklewarehouse.com/bass-fishing/gear-guides/bladed-jig-patterns-techniques-for-bass-fishing.html
   gameandfish-chatterbait: https://www.gameandfishmag.com/editorial/blade-baits-bass-fall-fishing/466106

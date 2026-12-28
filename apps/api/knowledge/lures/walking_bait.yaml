@@ -34,6 +34,9 @@ wind:
   windy: -1
 notes: Needs bass feeding on baitfish; shad migration in fall; postspawn favorite. Translucent in clear water (summer
   pilot).
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow walk with pauses
+  warm: Walk the dog, steady
 sources:
   bassmaster-rojas-topwater: https://www.bassmaster.com/tips/dean-rojas-topwater-temperature
   wired2fish-walking-open-water: https://www.wired2fish.com/summer-fishing/5-tips-for-fishing-walking-topwater-lures-in-open

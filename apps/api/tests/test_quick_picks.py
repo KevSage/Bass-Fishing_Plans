@@ -60,6 +60,43 @@ class PickTests(unittest.TestCase):
         self.assertLessEqual(len(r["picks"]), min(3, len(viable_families)))
 
 
+class TieThisOnTests(unittest.TestCase):
+    """Lake Home shows one pick at a time with a retrieve cue and one plain sentence."""
+
+    SWEEP = [dict(phase=ph, water=w, clarity=cl, light=li, wind=wi, wind_mph=mph)
+             for ph, w in (("winter", 42.0), ("prespawn", 54.0), ("spawn", 66.0), ("summer", 84.0), ("fall", 62.0), ("winter", None))
+             for cl in ("clear", "stained", "muddy")
+             for li, wi, mph in (("low_light", "breezy", 12.0), ("bright_sun", "calm", 2.0))]
+
+    def test_every_lure_has_a_cold_and_warm_cue(self):
+        for name, e in kb.lures().items():
+            cue = e.get("retrieve_cue") or {}
+            self.assertTrue(cue.get("cold") and cue.get("warm"), name)
+
+    def test_retrieve_follows_water_temperature(self):
+        self.assertEqual(qp.retrieve_cue("lipless crankbait", cond(phase="winter", water=42.0)), "Slow yo-yo retrieve")
+        self.assertNotEqual(qp.retrieve_cue("lipless crankbait", cond(phase="fall", water=66.0)), "Slow yo-yo retrieve")
+        self.assertEqual(qp.retrieve_cue("lipless crankbait", cond(phase="winter", water=None)), "Slow yo-yo retrieve")
+
+    def test_sentence_uses_conditions_only(self):
+        # Lake Home has no structure data, so nothing may claim a target is there.
+        banned = {t.lower() for t in kb.targets()} | {"grass", "dock", "rock", "laydown", "brush", "riprap", "point", "stump", "timber"}
+        seen = set()
+        for kw in self.SWEEP:
+            for p in qp.pick(cond(**kw))["picks"]:
+                for text in (p["summary"], p["retrieve"]):
+                    self.assertTrue(text)
+                    low = text.lower()
+                    self.assertFalse([b for b in banned if b in low], f"{p['lure']}: {text}")
+                self.assertTrue(p["summary"].endswith("."))
+                seen.add(p["summary"])
+        self.assertGreater(len(seen), 10)
+
+    def test_cycling_picks_dont_repeat_the_same_sentence(self):
+        picks = qp.pick(cond(phase="winter", water=42.0, clarity="stained", light="low_light", wind="breezy", wind_mph=12.0))["picks"]
+        self.assertEqual(len({p["summary"].split(",")[0].split(" a ")[0] for p in picks}), len(picks))
+
+
 class EndpointTests(unittest.TestCase):
     def setUp(self):
         os.environ.setdefault("DATABASE_URL", "")

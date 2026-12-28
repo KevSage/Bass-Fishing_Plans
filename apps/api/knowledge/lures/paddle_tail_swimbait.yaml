@@ -32,6 +32,9 @@ clarity:
 notes: 'Round body (more kick) for stained/warming water; slim body deeper and clear. Tennessee shad clear, pearl stained.
   Tactical Bassin: paddle tails catch cold-water fish but effectiveness is lake-dependent; bottom-contact and mid-column setups.'
 gaps: 'Improved: Tactical Bassin added; still few numeric temperature thresholds in sources.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow roll near the bottom
+  warm: Steady swim
 sources:
   tacklewarehouse-paddletail: https://www.tacklewarehouse.com/bass-fishing/paddle-tail-swimbait-patterns-techniques.html
   bassmaster-spring-swimbait: https://www.bassmaster.com/blog/springtime-swimbait-time

@@ -41,6 +41,9 @@ fronts:
   pre_front: 1
 notes: Wind breaking the surface makes it viable even in clear water on sunny days. Colorado blades for vibration
   in muddy water; painted blades when cloudy.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow roll near the bottom
+  warm: Steady, with a flutter now and then
 sources:
   monsterbass-when: https://monsterbass.com/blogs/fishing-tips/when-to-fish-a-spinnerbait
   outdoorlife-spinnerbait: https://www.outdoorlife.com/fishing/how-to-fish-a-spinnerbait/

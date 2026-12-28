@@ -154,6 +154,7 @@ export default function App() {
   });
   React.useEffect(() => {
     document.body.classList.toggle("has-tabbar", !!tabBar);
+    document.documentElement.classList.toggle("has-tabbar", !!tabBar);
   }, [tabBar]);
 
   // Refresh entitlement status on app launch (ensures Pro stays correct across reinstalls/renewals)

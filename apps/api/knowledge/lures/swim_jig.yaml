@@ -33,6 +33,9 @@ cover:
 - green grass
 - shallow wood
 notes: '12–18 in visibility ideal. Clear water: tone down, swimming trailer. Green grass beats dead grass.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow swim with pauses
+  warm: Steady swim, an occasional twitch
 sources:
   bassmaster-cold-grass-swimjig: https://m.bassmaster.com/blog/cold-water-grass-and-swim-jigs
   bassresource-swindle: https://bassresource.com/fishing/swim-jigs-swindle.html

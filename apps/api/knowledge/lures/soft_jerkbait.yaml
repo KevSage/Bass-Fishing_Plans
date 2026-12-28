@@ -35,6 +35,9 @@ wind:
   windy: -1
 retrieve: Twitch-twitch-pause, let it sink out of sight in calm clear water (Wenners).
 notes: Fluttering glide provokes fry-guarding bass and imitates spawning shad.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow twitch, let it sink
+  warm: Twitch-twitch, pause
 sources:
   tacklewarehouse-fluke: https://www.tacklewarehouse.com/bass-fishing/fluke-patterns-techniques.html
   wired2fish-no-fluke: https://wired2fish.com/spring-fishing-tips/why-soft-jerkbaits-are-no-fluke

@@ -37,6 +37,9 @@ wind:
 retrieve: Longer pauses the colder it gets (3-count in low 50s, 5+ below; up to 30 s in extreme cold).
 notes: 'VanDam: below 45°F and 3+ ft visibility, hard to beat. Nixon: the colder the water, the clearer it must
   be. Wind helps in clear winter water.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Twitch-twitch, long pause
+  warm: Jerk-jerk, short pause
 sources:
   basspro-jerkbait-lessons: https://1source.basspro.com/news-tips/bass/5547/11-lessons-jerkbaits-early-season-bass
   bassmaster-jerk-winter: https://bassmaster.com/tips/jerk-some-winter-bass

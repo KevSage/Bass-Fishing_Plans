@@ -33,6 +33,9 @@ cover:
 - shade
 notes: Best finesse bait for skipping into shade postspawn; Meyer skips docks when the sun is high. Exposed hook
   = avoid heavy cover.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Let it fall, long soaks
+  warm: Twitch and let it fall
 sources:
   fieldandstream-postspawn: https://fieldandstream.com/fishing/post-spawn-bass-fishing-tips
   mlf-meyer-postspawn: https://majorleaguefishing.com/angler-columns/cody-meyer-why-i-rely-on-a-topwater-and-wacky-rig-in-early-postspawn/

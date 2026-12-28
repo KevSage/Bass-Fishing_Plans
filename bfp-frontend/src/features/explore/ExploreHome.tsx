@@ -5,8 +5,8 @@
 // between them (or use the lake picker / arrows). The Map button opens the
 // interactive map at that water; Back from the map returns here.
 //
-// Each page: hero, conditions + activity outlook, Quick Picks, Create a plan,
-// Map the bottom (fishfinder), and the angler's history on that water.
+// Each page: hero (home / save chip, activity badge), conditions strip, Tie This On,
+// Build a plan / Start fishing, the angler's history on that water, Map the bottom.
 // Conditions load for the visible page and its neighbours only. Browsing never
 // changes the home water, the map selection or a running session.
 
@@ -16,7 +16,8 @@ import {
   carousel, currentItem, dismissTemporary, loadMyWaters, saveWater, setCurrent, setHome,
   useMyWaters, type CarouselItem,
 } from "@/lib/my-waters";
-import { MAP_RETURN_KEY } from "@/lib/shell-nav";
+import { fishAction, MAP_RETURN_KEY } from "@/lib/shell-nav";
+import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 import { useCatchLog, type CatchEntry } from "@/components/CatchLog";
@@ -24,8 +25,8 @@ import { useLakeHome } from "@/lib/lake-home-api";
 import { heroImageUrl } from "@/lib/static-map";
 import { fetchOfficialWaterById } from "@/lib/official-water";
 import { useHomePreset, type Preset } from "@/lib/home-preset";
-import { Chevron, ChevronDown, Close, MapIcon, Sonar, Wind } from "@/design/icons";
-import { ActivitySheet, catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
+import { Arrow, Chevron, ChevronDown, Close, MapIcon, Plus, Sonar, Star } from "@/design/icons";
+import { catchesForWater, ConditionsStrip, HistoryBlock, TieThisOnBlock, TodaySheet } from "@/features/explore/LakeModules";
 import { ActivityBadge } from "@/design/ActivityBadge";
 
 
@@ -84,10 +85,10 @@ export function openMapAt(w: CarouselItem, navigate: ReturnType<typeof useNaviga
   }
 }
 
-function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy, near,
+function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onFish, fishing, onSave, onClose, onSetHome, onDepth, busy, near,
   catches, pro, onHistory, preset, notice, offline }: {
   w: CarouselItem; index: number; total: number; onSelect: (i: number) => void; onPicker: () => void;
-  onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
+  onMap: () => void; onPlan: () => void; onFish: () => void; fishing: boolean; onSave: () => void; onClose: () => void;
   onSetHome: () => void; onDepth?: () => void; busy: boolean;
   near: boolean;            // this page or a neighbour is on screen: load its conditions
   catches: CatchEntry[]; pro: boolean; onHistory: () => void; preset: Preset; notice: string | null; offline: boolean;
@@ -95,9 +96,8 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
   const home = useLakeHome(w.key, w.name, w.lat, w.lng, near);
   const mine = useMemo(() => catchesForWater(catches, w.lake_key, w.name), [catches, w.lake_key, w.name]);
   const hero = useHero(w, preset, mine);
-  const hw = home.data?.weather;
-  const [activityOpen, setActivityOpen] = useState(false);
-  const subtitle = [w.kind === "home" ? "Home water" : w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ");
+  const [todayOpen, setTodayOpen] = useState(false);
+  const subtitle = [w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ");
   return (
     <section aria-label={w.name} className="c2-lake-page">
       <div className="c2-hero">
@@ -109,16 +109,17 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
               {w.kind === "temporary" && (
                 <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${w.name}`}><Close /></button>
               )}
-              {home.data && <ActivityBadge label={home.data.activity.label} onClick={() => setActivityOpen(true)} />}
+              {w.kind === "home" ? (
+                <span className="c2-chip c2-chip--home"><Star filled size={15} /> Home water</span>
+              ) : w.kind === "saved" ? (
+                <button className="c2-chip c2-chip--action" onClick={onSetHome} disabled={busy}><Star size={15} /> {busy ? "Saving…" : "Set as home"}</button>
+              ) : (
+                <button className="c2-chip c2-chip--action" onClick={onSave} disabled={busy}><Plus size={15} /> {busy ? "Saving…" : "Save water"}</button>
+              )}
             </span>
             {hero.kind === "map" && hero.noOutline && <span className="c2-chip c2-muted">No shoreline outline yet</span>}
           </span>
-          {preset === "technical" && hw && (
-            <span style={{ display: "grid", gap: 6, justifyItems: "end" }}>
-              {hw.wind_mph != null && <span className="c2-chip"><Wind size={15} /> {Math.round(hw.wind_mph)} mph{hw.wind_deg != null ? ` ${DIRS[Math.round(((hw.wind_deg % 360) + 360) % 360 / 45) % 8]}` : ""}</span>}
-              {hw.pressure_mb != null && <span className="c2-chip">{(hw.pressure_mb * 0.02953).toFixed(2)} inHg · {String(hw.pressure_trend || "").split(" (")[0]}</span>}
-            </span>
-          )}
+          {home.data && <ActivityBadge label={home.data.activity.label} onClick={() => setTodayOpen(true)} />}
         </div>
         <div className="c2-hero__body">
           <div className="c2-row-between" style={{ alignItems: "flex-end" }}>
@@ -152,16 +153,13 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
       <div className="c2-page c2-stack" style={{ paddingTop: total > 1 ? 6 : 14 }}>
         {offline && <div className="c2-caption" style={{ color: "var(--amber)" }}>Offline · showing your saved list</div>}
         {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
-        <ConditionsBlock data={home.data} loading={home.loading} error={home.error} />
-        <QuickPicksBlock data={home.data} />
+        <ConditionsStrip data={home.data} loading={home.loading} error={home.error} onMore={() => setTodayOpen(true)} />
+        <TieThisOnBlock data={home.data} />
         <div style={{ display: "flex", gap: 10 }}>
-          <button className="c2-btn c2-btn--primary" onClick={onPlan}>Create a plan</button>
-          {w.kind === "temporary" ? (
-            <button className="c2-btn c2-btn--secondary" onClick={onSave} disabled={busy}>{busy ? "Saving…" : "Save water"}</button>
-          ) : w.kind === "saved" ? (
-            <button className="c2-btn c2-btn--quiet" onClick={onSetHome} disabled={busy}>{busy ? "Saving…" : "Set as home"}</button>
-          ) : null}
+          <button className="c2-btn c2-btn--outline" onClick={onPlan}>Build a plan</button>
+          <button className="c2-btn c2-btn--primary" onClick={onFish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>
         </div>
+        <HistoryBlock catches={mine} pro={pro} onViewAll={onHistory} />
         {onDepth && w.kind !== "temporary" && (
           <button className="c2-list-row" onClick={onDepth}>
             <Sonar />
@@ -172,9 +170,8 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
             <Chevron color="var(--muted)" />
           </button>
         )}
-        <HistoryBlock catches={mine} pro={pro} onViewAll={onHistory} />
       </div>
-      {activityOpen && home.data && <ActivitySheet data={home.data} onClose={() => setActivityOpen(false)} />}
+      {todayOpen && home.data && <TodaySheet data={home.data} onClose={() => setTodayOpen(false)} />}
     </section>
   );
 }
@@ -185,6 +182,8 @@ export function ExploreHome() {
   const { entries: catches } = useCatchLog(null, { disableListView: true });
   const { status } = useMemberStatus();
   const pro = !!status?.is_member;
+  const session = useSession();
+  const fishing = sessionRunning(session) && !session.preview;
   const preset = useHomePreset();
   const s = useMyWaters();
   const items = useMemo(() => carousel(s), [s]);
@@ -254,6 +253,8 @@ export function ExploreHome() {
             notice={i === index ? notice : null} offline={s.offline}
             onMap={() => openMapAt(w, navigate)}
             onPlan={() => openMapAt(w, navigate, { openLakePanel: Date.now() })}
+            fishing={fishing}
+            onFish={() => { const a = fishAction(fishing); if (fishing) navigate(a.path, { state: a.state }); else openMapAt(w, navigate, a.state); }}
             onClose={() => dismissTemporary(w.key)}
             onSave={() => run(() => saveWater(w), "Couldn't save this water. Try again.")}
             onSetHome={() => run(() => setHome(w), "Couldn't change your home water. Try again.")}
@@ -288,5 +289,3 @@ export function ExploreHome() {
     </div>
   );
 }
-
-const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

@@ -41,6 +41,9 @@ notes: 'Texas-rig family: same seasonal pattern, but a finesse version on spinni
   active, and in clearer lakes (a flipping jig is better in stained water/heavy cover).'
 gaps: 'Resolved: season/temperature inherited from the Texas rig (founder expertise: same presentation, weight on the hook);
   finesse modifiers from shaky-head sources.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow drag, shake in place
+  warm: Drag and shake
 sources:
   infisherman-cold-front: https://www.in-fisherman.com/editorial/how-to-catch-cold-front-bass/155678
   outdoorlife-clear-water: https://www.outdoorlife.com/articles/fishing/2007/09/clear-water-bass/

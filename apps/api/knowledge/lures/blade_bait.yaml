@@ -31,6 +31,9 @@ clarity:
   muddy: -1
 notes: Bass suspend around bait off 45° banks and bluffs; count down to the fish, short hops. Fall = late fall once
   below ~55°F.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Short lifts off bottom, let it fall
+  warm: Rip it up, let it fall back
 sources:
   wired2fish-blade-basics: https://www.wired2fish.com/winter-fishing/blade-bait-basics
   gameandfish-winter-blade: https://www.gameandfishmag.com/editorial/winter-bass-with-blade-baits/489374

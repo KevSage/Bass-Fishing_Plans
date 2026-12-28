@@ -23,7 +23,11 @@ export type Activity = {
 
 export type QuickPick = {
   lure: string; lure_id: string; family: string; kind: string; why: string; reasons: string[];
-  colors: string[]; depth_ft?: string | null; score: number;
+  colors: string[]; depth_ft?: [number, number] | null; score: number;
+  /** One plain sentence from today's conditions (no targets: the Lake Home has no structure data). */
+  summary?: string;
+  /** Short retrieve cue for today's water temperature. */
+  retrieve?: string | null;
 };
 
 export type LakeHomeData = {
@@ -83,7 +87,9 @@ export function useLakeHome(lakeKey: string | null, name: string, lat?: number |
     return () => { live = false; };
   }, [lakeKey, name, lat, lng, enabled]);
   const mine = state.key === lakeKey;
-  return { data: mine ? state.data : null, error: mine && state.error, loading: !!lakeKey && !mine };
+  // A water with no coordinates can't be looked up: report it as unavailable, never "loading" forever.
+  const located = !!lakeKey && lat != null && lng != null;
+  return { data: mine ? state.data : null, error: (mine && state.error) || (!!lakeKey && !located), loading: located && !mine };
 }
 
 export function __clearLakeHomeCache() {

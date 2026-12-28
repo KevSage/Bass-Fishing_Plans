@@ -27,7 +27,7 @@ from typing import Any, Dict, List, Optional
 
 from app.engine import kb
 from app.engine.conditions import Conditions, derive
-from app.engine.score import FAST, color_shortlist, score_lure, terminal_for
+from app.engine.score import FAST, _modifier, color_shortlist, score_lure, terminal_for
 
 PHASE_ALIASES = {"pre_spawn": "prespawn", "pre-spawn": "prespawn", "pre spawn": "prespawn",
                  "post_spawn": "postspawn", "post-spawn": "postspawn", "post spawn": "postspawn"}
@@ -51,6 +51,64 @@ def lure_id(name: str) -> str:
 def _why(reasons: List[str]) -> str:
     text = "; ".join(reasons[:3])
     return (text[:1].upper() + text[1:]) if text else "Fits today's conditions"
+
+
+PROPER = {"texas rig": "Texas rig", "carolina rig": "Carolina rig", "ned rig": "Ned rig",
+          "neko rig": "Neko rig", "whopper plopper": "Whopper Plopper"}
+COLD_RETRIEVE_BELOW_F = 55.0
+
+
+def _a(name: str) -> str:
+    shown = PROPER.get(name, name)
+    return ("an " if shown[:1].lower() in "aeiou" else "a ") + shown
+
+
+def retrieve_cue(lure: str, c: Conditions) -> Optional[str]:
+    """One-line retrieve for today's water: the cold cue under 55°F (or in winter when the
+    temperature is unknown), else the warm one. From knowledge/lures/*.yaml."""
+    cue = kb.lures()[lure].get("retrieve_cue") or {}
+    cold = c.water_temp_f < COLD_RETRIEVE_BELOW_F if c.water_temp_f is not None else c.phase == "winter"
+    return cue.get("cold" if cold else "warm")
+
+
+def _temp_word(t: float) -> str:
+    return "Cold" if t < 50 else "Cool" if t < 60 else "Warm" if t < 75 else "Hot"
+
+
+def summary(s: Dict[str, Any], c: Conditions, variant: int = 0) -> str:
+    """One plain sentence on why this lure fits today, from conditions only (the Lake Home has
+    no structure or target data, so it never mentions grass, docks or other targets)."""
+    e = kb.lures()[s["lure"]]
+    a = _a(s["lure"])
+    ideal = any("ideal" in r for r in s["reasons"])
+    staple = (e.get("seasons") or {}).get(c.phase) == "strong"
+    helps = None
+    if c.wind != "calm" and _modifier(e, "wind", c.wind) > 0:
+        helps = "the wind"
+    elif c.light == "low_light" and _modifier(e, "light", c.light) > 0:
+        helps = "the low light"
+    elif c.light == "bright_sun" and _modifier(e, "light", c.light) > 0:
+        helps = "the bright sun"
+    elif c.front == "pre_front" and _modifier(e, "fronts", c.front) > 0:
+        helps = "the coming front"
+    elif _modifier(e, "clarity", c.clarity) > 0:
+        helps = f"likely {c.clarity} water"
+
+    temp = _temp_word(c.water_temp_f) if c.water_temp_f is not None else None
+    if ideal and temp:
+        # Three phrasings so cycling through the picks doesn't read like a form letter.
+        lead = [f"{temp} water keeps {a} in its best range",
+                f"{a[0].upper() + a[1:]} is right at home in {temp.lower()} water",
+                f"{temp} water is {a}'s sweet spot"][variant % 3]
+        return f"{lead}, and {helps} helps it today." if helps else f"{lead} today."
+    if staple:
+        lead = f"{a[0].upper() + a[1:]} is a {c.phase} staple"
+        if helps:
+            return f"{lead}, and {helps} helps it today."
+        return f"{lead}, and it still works in {temp.lower()} water." if temp else f"{lead}."
+    if helps:
+        return f"{helps[0].upper() + helps[1:]} favors {a} today."
+    return f"{a[0].upper() + a[1:]} fits today's conditions."
 
 
 def pick(c: Conditions, n: int = 3, lake_name: Optional[str] = None) -> Dict[str, Any]:
@@ -81,7 +139,7 @@ def pick(c: Conditions, n: int = 3, lake_name: Optional[str] = None) -> Dict[str
             families.add(s["family"])
 
     picks = []
-    for s in chosen:
+    for i, s in enumerate(chosen):
         term = terminal_for(s["lure"], c)
         picks.append({
             "lure": s["lure"],
@@ -89,6 +147,8 @@ def pick(c: Conditions, n: int = 3, lake_name: Optional[str] = None) -> Dict[str
             "family": s["family"],
             "kind": FAMILY_LABELS.get(s["family"], "lure"),
             "why": _why(s["reasons"]),
+            "summary": summary(s, c, i),
+            "retrieve": retrieve_cue(s["lure"], c),
             "reasons": s["reasons"],
             "colors": color_shortlist(s["lure"], c, term.get("soft_plastic"), n=2, lake_name=lake_name),
             **term,

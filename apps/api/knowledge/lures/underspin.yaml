@@ -31,6 +31,9 @@ clarity:
   muddy: -2
 notes: Sight-oriented, little vibration — most effective in clear water. Keep it above the fish. Summer only for schooling.
   The soft body behind the blade is the trailer — usually a paddle tail swimbait (or a fluke).
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow roll at the fish's depth
+  warm: Steady swim
 sources:
   wired2fish-underspins: https://www.wired2fish.com/winter-fishing/how-to-fool-suspended-bass-with-underspins
   basspro-underspin: https://1source.basspro.com/news-tips/bass/5680/understanding-underspin
