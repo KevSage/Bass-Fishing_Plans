@@ -132,6 +132,32 @@ class LakeKeys:
                 return self.for_catalog(min(pts, key=lambda lp: _km(here, lp[1]))[0])
         return None
 
+    # -- from a position (rows whose lake fields don't resolve)
+    BANK_KM = 0.3
+
+    def for_position(self, lat: Optional[float], lng: Optional[float]) -> Optional[str]:
+        """The catalog lake whose traced outline holds the point, else the nearest
+        outline within 300 m (bank anglers). Lakes without an outline never match:
+        a center point can't say where a lake ends."""
+        if lat is None or lng is None:
+            return None
+        from app.services.custom_lakes import CustomLakeStore as C
+        lat, lng = float(lat), float(lng)
+        best, best_km = None, self.BANK_KM
+        for lake in self.catalog:
+            poly = C._polygon(lake.get("anchors"))
+            if not poly:
+                continue
+            b = lake.get("bbox")
+            if b and not (b[1] - 0.01 <= lat <= b[3] + 0.01 and b[0] - 0.01 <= lng <= b[2] + 0.01):
+                continue
+            if C._point_in_polygon(lat, lng, poly):
+                return self.for_catalog(lake)
+            d = C._distance_to_polygon_km(lat, lng, poly)
+            if d <= best_km:
+                best, best_km = lake, d
+        return self.for_catalog(best) if best else None
+
     # -- from existing row fields
     def for_row(self, lake_type: Optional[str], lake_id: Optional[str], lake_name: Optional[str] = None,
                 lat: Optional[float] = None, lng: Optional[float] = None) -> Optional[str]:
@@ -253,12 +279,15 @@ def backfill_keys(emails: Iterable[str], dry_run: bool = True) -> Dict[str, Any]
 
 
 def backfill_catch_keys(emails: Iterable[str], dry_run: bool = True) -> Dict[str, Any]:
-    """Set lake_key on existing catches from their lake fields. Rows that can't be
-    keyed (unresolved water, or a duplicated catalog name with no position) are
-    counted, not guessed."""
+    """Set lake_key on existing catches from their lake fields, else from the
+    catch's position inside a traced outline (reported under by_position). Rows
+    that still can't be keyed are counted, not guessed."""
     from app.services.catches import CatchStore
 
+    from app.services.custom_lakes import CustomLakeStore
+
     store = CatchStore()
+    customs = CustomLakeStore()
     keys = current()
     users: List[Dict[str, Any]] = []
     totals = {"catches": 0, "set": 0, "unchanged": 0, "unkeyed": 0}
@@ -266,9 +295,19 @@ def backfill_catch_keys(emails: Iterable[str], dry_run: bool = True) -> Dict[str
         catches = store.list_by_user(email, limit=10_000)
         if not catches:
             continue
-        u = {"email": email, "catches": len(catches), "set": 0, "unchanged": 0, "unkeyed": 0, "unkeyed_lakes": {}}
+        u = {"email": email, "catches": len(catches), "set": 0, "unchanged": 0, "unkeyed": 0,
+             "unkeyed_lakes": {}, "by_position": {}}
         for c in catches:
             key = keys.for_row(c.lake_type, c.lake_id, c.lake_name, c.lat, c.lng)
+            if not key and c.lat is not None and c.lng is not None:
+                # Lake fields don't resolve ("Hard labor creek", unresolved water): the
+                # catch's own position inside one of this angler's outlined lakes or a
+                # traced catalog lake decides. Never a guess from a center point.
+                custom = customs.find_by_proximity(email, float(c.lat), float(c.lng), 0.0)
+                key = f"custom:{custom.id}" if custom else keys.for_position(c.lat, c.lng)
+                if key:
+                    label = f"{c.lake_name or '(no lake)'} -> {key}"
+                    u["by_position"][label] = u["by_position"].get(label, 0) + 1
             if not key:
                 u["unkeyed"] += 1
                 name = c.lake_name or "(no lake)"
