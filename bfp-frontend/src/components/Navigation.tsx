@@ -8,6 +8,7 @@ import { SignedIn, SignedOut } from "./PlatformAuth";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { isNativePlatform, getApiBaseUrl } from "@/lib/platform";
 import { useNativeAuth } from "@/context/NativeAuthContext";
+import { useNewShell } from "@/hooks/useNewShell";
 
 // Define API Base for status check
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -23,6 +24,8 @@ export function Navigation() {
   const { getToken, isSignedIn, isLoaded, signOut } = usePlatformAuth();
   const nativeAuth = useNativeAuth();
   const navigate = useNavigate();
+  // Clarity 2.0 shell: Fish lives in the tab bar and the avatar opens Account directly
+  const shell = useNewShell();
 
   // --- CONTEXTUAL ORB LOGIC ---
   const isPlanPage = location.pathname.startsWith("/plan");
@@ -379,7 +382,7 @@ export function Navigation() {
               gap: 12,
             }}
           >
-            Bass Clarity
+            {shell ? "Clarity" : "Bass Clarity"}
             {isPro && (
               <div
                 style={{
@@ -428,7 +431,7 @@ export function Navigation() {
               </Link>
             )}
 
-            <SignedIn>
+            {!shell && <SignedIn>
               <Link
                 to={orbDestination}
                 style={{
@@ -441,11 +444,11 @@ export function Navigation() {
               >
                 <MapOrb size={30} active={true} variant={orbVariant} />
               </Link>
-            </SignedIn>
+            </SignedIn>}
 
             {/* Avatar menu button - replaces hamburger for iOS-native feel */}
             <button
-              onClick={() => setIsOpen(!isOpen)}
+              onClick={() => (shell ? navigate("/account", { state: { from: location.pathname } }) : setIsOpen(!isOpen))}
               style={{
                 width: 32,
                 height: 32,
@@ -460,7 +463,7 @@ export function Navigation() {
                 alignItems: "center",
                 justifyContent: "center",
               }}
-              aria-label="Menu"
+              aria-label={shell ? "Account" : "Menu"}
             >
               {isSignedIn ? (
                 user?.firstName?.charAt(0) || nativeAuth.userEmail?.charAt(0).toUpperCase() || "U"

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useNewShell } from "@/hooks/useNewShell";
+import { newShellEnabled, setNewShell } from "@/lib/rollout";
 import { confirmSignOut } from "@/lib/account-scope";
 import { Link, useNavigate } from "react-router-dom";
 import { PlanHistory } from "../components/PlanHistory";
@@ -180,6 +182,8 @@ const DEFAULT_MAP_STYLE = "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdn
 export function Account() {
   const { user, isLoaded } = usePlatformUser();
   const { signOut, getToken } = usePlatformAuth();
+  const shell = useNewShell();
+  const [shellPref, setShellPref] = useState(newShellEnabled);
   const nativeAuth = useNativeAuth();
   const navigate = useNavigate();
   const [subscription, setSubscription] = useState<SubscriptionData | null>(
@@ -584,8 +588,8 @@ export function Account() {
           )}
         </section>
 
-        {/* PLAN HISTORY (Premium Feature) */}
-        {memberStatus?.has_subscription && <PlanHistory />}
+        {/* PLAN HISTORY (Premium Feature). In the Clarity 2.0 layout it lives in the Plans tab. */}
+        {memberStatus?.has_subscription && !shell && <PlanHistory />}
 
         {/* QUICK LINKS GRID */}
         <nav className="nav-grid">
@@ -613,6 +617,20 @@ export function Account() {
         {/* PREFERENCES SECTION */}
         <section className="glass-card preferences-card">
           <h2 className="preferences-title">Preferences</h2>
+
+          <div className="preference-row">
+            <div className="preference-label">
+              <span className="preference-name">Clarity 2.0 layout (preview)</span>
+              <span className="preference-desc">New bottom tabs: Explore, Plans, Fish, Insights, Library</span>
+            </div>
+            <input
+              type="checkbox"
+              checked={shellPref}
+              onChange={(e) => { setNewShell(e.target.checked); setShellPref(e.target.checked); }}
+              aria-label="Use the Clarity 2.0 layout"
+              style={{ width: 22, height: 22, accentColor: "#328BDC" }}
+            />
+          </div>
 
           <div className="preference-row">
             <div className="preference-label">
