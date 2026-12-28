@@ -135,3 +135,88 @@ async def delete_scan(scan_id: str, email: Optional[str] = None, authorization: 
         return await run_in_threadpool(lambda: asyncio.run(su.remove(owner, scan_id)))
     except LookupError:
         raise HTTPException(status_code=404, detail="Scan not found")
+
+
+# ---------------------------------------------------------------- discovery (behind DISCOVERY_ENABLED)
+# GET  /mobile-auth/depth/scans/{id}/series       per-second survey for replay (owner's own data)
+# GET  /mobile-auth/depth/scans/{id}/discovery    passes to revisit + the angler's decisions
+# PUT  /mobile-auth/depth/discovery/marks         {scan_id, candidate_id, shortlisted?, verified?, dismissed?}
+# GET  /mobile-auth/depth/discovery/shortlist     saved-for-next-trip passes (?lake_key=)
+
+from app.services import discovery as dv  # noqa: E402
+
+
+def _discovery_on() -> None:
+    if not dv.enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+
+
+class MarkRequest(BaseModel):
+    email: Optional[str] = None
+    scan_id: str
+    candidate_id: str
+    shortlisted: Optional[bool] = None
+    verified: Optional[bool] = None
+    dismissed: Optional[bool] = None
+
+
+@router.get("/mobile-auth/depth/scans/{scan_id}/series")
+async def scan_series(scan_id: str, from_s: Optional[int] = None, to_s: Optional[int] = None,
+                      email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    _discovery_on()
+    owner = await authenticated_email(email, authorization, "sonar")
+    out = await run_in_threadpool(su.series_for, owner, scan_id)
+    if not out:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    rows = out["rows"]
+    if from_s is not None or to_s is not None:
+        lo, hi = from_s if from_s is not None else 0, to_s if to_s is not None else 10 ** 9
+        rows = [r for r in rows if lo <= r[0] <= hi]
+    t0 = out["t0_ms"]
+    from datetime import datetime, timezone
+    return {**{k: v for k, v in out.items() if k not in ("rows", "t0_ms")},
+            "t0_utc": datetime.fromtimestamp(t0 / 1000, timezone.utc).isoformat() if t0 is not None else None,
+            "columns": ["sec", "depth_m", "temp_c", "lat", "lng"],
+            "rows": [[r[0], r[1], r[2], round(r[3], 6) if r[3] is not None else None,
+                      round(r[4], 6) if r[4] is not None else None] for r in rows]}
+
+
+@router.get("/mobile-auth/depth/scans/{scan_id}/discovery")
+async def scan_discovery(scan_id: str, email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    _discovery_on()
+    owner = await authenticated_email(email, authorization, "sonar")
+    out = await run_in_threadpool(su.discovery_for, owner, scan_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    marks = {m["candidate_id"]: m for m in dv.MarkStore().for_scan(owner, scan_id)}
+    cands = [{**c, "mark": marks.pop(c["id"], None)} for c in out["candidates"]]
+    # decisions on passes an earlier detector proposed stay visible, from their snapshot
+    return {**out, "candidates": cands, "earlier_marks": list(marks.values())}
+
+
+@router.put("/mobile-auth/depth/discovery/marks")
+async def put_mark(body: MarkRequest, authorization: Optional[str] = Header(None)):
+    _discovery_on()
+    owner = await authenticated_email(body.email, authorization, "sonar")
+    out = await run_in_threadpool(su.discovery_for, owner, body.scan_id)
+    if out is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    store = dv.MarkStore()
+    cand = next((c for c in out["candidates"] if c["id"] == body.candidate_id), None)
+    if not cand:
+        prior = store.get(owner, body.candidate_id)
+        if not prior:
+            raise HTTPException(status_code=404, detail="Pass not found")
+        cand = {"id": prior["candidate_id"], "scan_id": prior["scan_id"], "lake_key": prior["lake_key"],
+                **prior["snapshot"]}
+    flags = {k: v for k, v in (("shortlisted", body.shortlisted), ("verified", body.verified),
+                               ("dismissed", body.dismissed)) if v is not None}
+    return store.set(owner, cand, **flags)
+
+
+@router.get("/mobile-auth/depth/discovery/shortlist")
+async def shortlist(lake_key: Optional[str] = None, email: Optional[str] = None,
+                    authorization: Optional[str] = Header(None)):
+    _discovery_on()
+    owner = await authenticated_email(email, authorization, "sonar")
+    return {"passes": dv.MarkStore().shortlist(owner, lake_key)}
