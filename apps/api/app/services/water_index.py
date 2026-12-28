@@ -15,21 +15,35 @@ Sources (U.S. public domain):
 NHD was frozen in 2023 (successor: 3DHP), which is why we keep our own copy
 instead of querying USGS live for search.
 
-Import: POST /admin/import-water-index {"state": "GA"} (one state per call).
+  - USACE National Inventory of Dams (data/nid_lakes.json, scripts/build_nid_lakes.py):
+    reservoir names GNIS lacks. NHD polygons at a dam that carry no GNIS name
+    (Lake Juliette, Ross Barnett Reservoir) are indexed under "nid-<NID id>";
+    named polygons gain the dam's names as search aliases, and a polygon whose
+    GNIS label shares no word with the reservoir's name at the same size is
+    renamed (Lake Fork, TX, is labelled "Case Lake" in NHD).
+
+Import: POST /admin/import-water-index {"state": "GA"} (one state, waits) or
+        {"states": ["ALL"]} (background; GET /admin/import-water-index/status).
 Search: GET /lakes/search?q=...&lat=&lng=
+
+Memory: search keeps every row in RAM (≈700 bytes each with __slots__; all
+48 states ≈ 90k rows ≈ 60 MB). A word-prefix index means a search scores only
+rows whose words start like the query's, not every row.
 """
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import io
 import json
 import math
 import os
 import sqlite3
+import sys
 import time
 import zipfile
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 import httpx
 
@@ -81,45 +95,67 @@ class WaterIndexStore:
             with self._connect() as conn:
                 conn.execute(ddl)
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_water_index_state ON water_index(state)")
+                conn.execute("ALTER TABLE water_index ADD COLUMN IF NOT EXISTS aliases TEXT")
         else:
             base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
             os.makedirs(base, exist_ok=True)
             self._path = os.path.join(base, "water_index.sqlite3")
             with sqlite3.connect(self._path) as conn:
                 conn.execute(ddl)
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(water_index)")}
+                if "aliases" not in cols:
+                    conn.execute("ALTER TABLE water_index ADD COLUMN aliases TEXT")
 
-    def all(self) -> List[Dict[str, Any]]:
+    def iter_all(self) -> Iterable[Dict[str, Any]]:
+        """Rows one at a time, so loading 90k of them never holds 90k dicts at once."""
         sql = "SELECT * FROM water_index"
+        def parse(r: Dict[str, Any]) -> Dict[str, Any]:
+            r["nhd_ids"] = json.loads(r["nhd_ids"]) if r.get("nhd_ids") else []
+            r["bbox"] = json.loads(r["bbox"]) if r.get("bbox") else None
+            r["aliases"] = json.loads(r["aliases"]) if r.get("aliases") else []
+            return r
         if self._use_pg:
             with self._connect() as conn:
-                rows = [dict(r) for r in conn.execute(sql).fetchall()]
+                for r in conn.execute(sql):
+                    yield parse(dict(r))
         else:
             with sqlite3.connect(self._path) as conn:
                 conn.row_factory = sqlite3.Row
-                rows = [dict(r) for r in conn.execute(sql).fetchall()]
-        for r in rows:
-            r["nhd_ids"] = json.loads(r["nhd_ids"]) if r.get("nhd_ids") else []
-            r["bbox"] = json.loads(r["bbox"]) if r.get("bbox") else None
-        return rows
+                for r in conn.execute(sql):
+                    yield parse(dict(r))
+
+    def all(self) -> List[Dict[str, Any]]:
+        return list(self.iter_all())
+
+    def counts_by_state(self) -> Dict[str, int]:
+        """Straight from the database (works across workers, unlike the in-memory copy)."""
+        sql = "SELECT state, COUNT(*) AS n FROM water_index GROUP BY state"
+        if self._use_pg:
+            with self._connect() as conn:
+                return {r["state"]: r["n"] for r in conn.execute(sql).fetchall()}
+        with sqlite3.connect(self._path) as conn:
+            return {s: n for s, n in conn.execute(sql).fetchall()}
 
     def upsert_many(self, rows: List[Dict[str, Any]]) -> None:
         now = time.time()
         args = [(r["gnis_id"], r["name"], r["kind"], r["state"], r["county"], r["lat"], r["lng"],
-                 r["acres"], json.dumps(r["nhd_ids"]), json.dumps(r["bbox"]), now) for r in rows]
+                 r["acres"], json.dumps(list(r["nhd_ids"])), json.dumps(r["bbox"]), now,
+                 json.dumps(list(r.get("aliases") or [])) if r.get("aliases") else None) for r in rows]
+        cols = "gnis_id, name, kind, state, county, lat, lng, acres, nhd_ids, bbox, updated_at, aliases"
         if self._use_pg:
             with self._connect() as conn:
                 with conn.cursor() as cur:
-                    cur.executemany("""
-                        INSERT INTO water_index (gnis_id, name, kind, state, county, lat, lng, acres, nhd_ids, bbox, updated_at)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    cur.executemany(f"""
+                        INSERT INTO water_index ({cols})
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON CONFLICT (gnis_id) DO UPDATE SET name=EXCLUDED.name, kind=EXCLUDED.kind,
                           state=EXCLUDED.state, county=EXCLUDED.county, lat=EXCLUDED.lat, lng=EXCLUDED.lng,
                           acres=EXCLUDED.acres, nhd_ids=EXCLUDED.nhd_ids, bbox=EXCLUDED.bbox,
-                          updated_at=EXCLUDED.updated_at""", args)
+                          updated_at=EXCLUDED.updated_at, aliases=EXCLUDED.aliases""", args)
                 conn.commit()
         else:
             with sqlite3.connect(self._path) as conn:
-                conn.executemany("INSERT OR REPLACE INTO water_index VALUES (?,?,?,?,?,?,?,?,?,?,?)", args)
+                conn.executemany(f"INSERT OR REPLACE INTO water_index ({cols}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", args)
 
 
 # Names anglers use that GNIS doesn't have (GNIS keeps the old name).
@@ -127,25 +163,92 @@ class WaterIndexStore:
 ALIASES: Dict[str, List[str]] = {
     "00320229": ["Randy Poynter Lake"],   # GNIS: Black Shoals Reservoir
     "00336603": ["Fox Lake"],             # GNIS: Boyle Lake Number Five (Charlie Elliott PFA)
+    "00337387": ["Lake Varner"],          # GNIS: Lower Williams Lake (814 ac; NID: Cornish Creek Reservoir)
+}
+# Searchable only (the GNIS name stays the one shown): local names nobody files officially.
+SEARCH_ALIASES: Dict[str, List[str]] = {
+    "00335836": ["Clarks Hill Lake"],     # J. Strom Thurmond Reservoir (NID former name: Clark Hill)
+    "00324814": ["Lake Eufaula"],         # Walter F George Reservoir (NID spells it "Eufala")
 }
 
-# In-memory copy for search (a few thousand rows per state). Reloaded after imports.
-_cache: Dict[str, Any] = {"rows": None, "loaded_at": 0.0}
+FIELDS = ("gnis_id", "name", "kind", "state", "county", "lat", "lng", "acres", "nhd_ids", "bbox", "aliases")
+
+
+class Row:
+    """One indexed lake, kept small: every row of every state lives in RAM for search.
+    Reads like the dict it replaced (row["name"], row.get("bbox"), {**row})."""
+
+    __slots__ = FIELDS + ("_n", "_alts")
+
+    def __init__(self, d: Dict[str, Any]) -> None:
+        intern = sys.intern
+        self.gnis_id = d["gnis_id"]
+        self.name = d["name"]
+        self.kind = intern(d["kind"]) if d.get("kind") else None
+        self.state = intern(d["state"])
+        self.county = intern(d["county"]) if d.get("county") else None
+        self.lat = d["lat"]
+        self.lng = d["lng"]
+        self.acres = d.get("acres")
+        self.nhd_ids = tuple(d.get("nhd_ids") or ())
+        b = d.get("bbox")
+        self.bbox = tuple(b) if b else None
+        self.aliases = tuple(d.get("aliases") or ())
+        shown = ALIASES.get(self.gnis_id, [])
+        extra = SEARCH_ALIASES.get(self.gnis_id, [])
+        self._n = core(self.name)
+        self._alts = tuple(dict.fromkeys(core(a) for a in (*shown, *self.aliases, *extra) if core(a) != self._n))
+
+    def __getitem__(self, k: str) -> Any:
+        if k not in FIELDS:
+            raise KeyError(k)
+        return getattr(self, k)
+
+    def get(self, k: str, default: Any = None) -> Any:
+        return getattr(self, k, default) if k in FIELDS else default
+
+    def keys(self) -> Tuple[str, ...]:
+        return FIELDS
+
+    def __contains__(self, k: object) -> bool:
+        return k in FIELDS
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {k: getattr(self, k) for k in FIELDS}
+
+
+# In-memory copy for search. Reloaded after imports.
+_cache: Dict[str, Any] = {"rows": None, "by_id": None, "prefix": None, "loaded_at": 0.0}
 CACHE_TTL_S = 6 * 3600
 
 
-def _rows() -> List[Dict[str, Any]]:
+def _words(r: Row) -> Iterable[str]:
+    for n in (r._n, *r._alts):
+        yield from n.split()
+
+
+def _build(raw: Iterable[Dict[str, Any]]) -> None:
+    rows = [Row(d) for d in raw]
+    prefix: Dict[str, List[int]] = {}
+    for i, r in enumerate(rows):
+        for p in {w[:2] for w in _words(r)}:
+            prefix.setdefault(p, []).append(i)
+    _cache.update(rows=rows, by_id={r.gnis_id: r for r in rows}, prefix=prefix, loaded_at=time.time())
+
+
+def _rows() -> List[Row]:
     if _cache["rows"] is None or time.time() - _cache["loaded_at"] > CACHE_TTL_S:
-        rows = WaterIndexStore().all()
-        for r in rows:
-            r["_n"] = core(r["name"])
-            r["_alts"] = [core(a) for a in ALIASES.get(r["gnis_id"], [])]
-        _cache.update(rows=rows, loaded_at=time.time())
+        _build(WaterIndexStore().iter_all())
     return _cache["rows"]
 
 
 def invalidate() -> None:
     _cache["rows"] = None
+    try:  # lake keys map NHD polygons to index rows: rebuild them with the new rows
+        from app.services import lake_keys
+        lake_keys._cache["keys"] = None
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------- import
@@ -225,12 +328,138 @@ async def import_state(st: str) -> Dict[str, Any]:
             continue
         ps.sort(key=lambda p: -p["acres"])
         rows.append({**names[gid], "acres": round(acres, 1), "nhd_ids": [p["id"] for p in ps],
-                     "bbox": _bbox_of([ring for p in ps for ring in p["rings"]])})
+                     "bbox": _bbox_of([ring for p in ps for ring in p["rings"]]), "aliases": []})
+
+    claimed = {n for r in _rows() if r.state != st for n in r.nhd_ids}   # other states' polygons
+    nid = await _attach_nid(st, rows, claimed)
     WaterIndexStore().upsert_many(rows)
     invalidate()
     return {"state": st, "gnis_lakes": len(names), "with_outline": len(pieces),
             "aliased_same_point": aliased, "matched_by_point": by_point_found,
-            "indexed": len(rows), "seconds": round(time.time() - t0, 1)}
+            "indexed": len(rows), **nid, "seconds": round(time.time() - t0, 1)}
+
+
+# ---------------------------------------------------------------- NID (dam inventory) names
+NID_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                        "data", "nid_lakes.json")
+NID_RADIUS_M = 600            # the reservoir touches its dam; GNIS points can be far, dams are not
+NID_RATIO = (0.5, 2.0)        # NHD polygon acres / NID surface acres (NID is normal pool; NHD a snapshot)
+
+
+def load_nid(st: Optional[str] = None) -> List[Dict[str, Any]]:
+    try:
+        with open(NID_PATH) as f:
+            lakes = json.load(f)["lakes"]
+    except (OSError, ValueError, KeyError):
+        return []
+    return [l for l in lakes if not st or l["state"] == st]
+
+
+def _ratio_ok(a: Optional[float], b: Optional[float], bounds: Tuple[float, float]) -> bool:
+    return bool(a and b) and bounds[0] <= a / b <= bounds[1]
+
+
+def pick_polygon(feats: List[Dict[str, Any]], nid_acres: float) -> Optional[Dict[str, Any]]:
+    """The NHD polygon at a dam that is this reservoir: within NID_RATIO of the
+    dam's listed surface area, closest in size. Small ponds by the dam lose."""
+    best, best_err = None, None
+    for f in feats:
+        a = f.get("acres")
+        if not _ratio_ok(a, nid_acres, NID_RATIO):
+            continue
+        err = abs(math.log(a / nid_acres))
+        if best is None or err < best_err:
+            best, best_err = f, err
+    return best
+
+
+def apply_nid(st: str, rows: List[Dict[str, Any]], claimed: Set[str],
+              matches: List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]) -> Dict[str, Any]:
+    """Fold dam-inventory names into this state's rows (in place). `matches` pairs each
+    NID lake with the polygon picked at its dam (or None). Pure: no network.
+
+      - polygon already indexed under an official USGS name: the dam's names become
+        search aliases; the shown name never changes (a dam's registered name is often
+        not what anglers call the lake: "Lake Toccoa" is Blue Ridge Lake).
+      - polygon indexed only because a GNIS point fell inside it (a pond's name on a
+        24,700-acre reservoir): the reservoir's name from its dam is shown instead.
+      - polygon not indexed at all (no GNIS label, or a label no state indexes):
+        a new "nid-<NID id>" lake."""
+    by_gid = {r["gnis_id"]: r for r in rows}
+    by_nhd = {n: r for r in rows for n in r["nhd_ids"]}
+    taken = set(claimed) | set(by_nhd)
+    added = aliased = 0
+    renamed: List[str] = []
+    for lake, poly in matches:
+        if not poly:
+            continue
+        names = [lake["name"], *lake.get("alts", [])]
+        row = by_gid.get(poly.get("gnis_id") or "") or by_nhd.get(poly["id"])
+        if row:
+            mine = {core(row["name"])} | {core(a) for a in row["aliases"]}
+            new = [n for n in names if core(n) not in mine]
+            if not new:
+                continue
+            if row.get("_by_point") and not row.get("_renamed") and core(lake["name"]) in {core(n) for n in new}:
+                renamed.append(f"{row['name']} -> {lake['name']} ({row['gnis_id']})")
+                row["aliases"] = [row["name"], *row["aliases"]]
+                row["name"] = lake["name"]
+                row["_renamed"] = True     # the largest dam's name wins (nid_lakes.json is sorted by size)
+                new = [n for n in new if core(n) != core(lake["name"])]
+            row["aliases"] = list(dict.fromkeys([*row["aliases"], *new]))
+            aliased += 1
+            continue
+        if poly["id"] in taken:
+            continue   # another state's lake, or already named: never claim it twice
+        b = poly.get("bbox")
+        lat, lng = ((b[1] + b[3]) / 2, (b[0] + b[2]) / 2) if b else (lake["lat"], lake["lng"])
+        row = {"gnis_id": f"nid-{lake['nid']}", "name": lake["name"], "kind": "reservoir", "state": st,
+               "county": lake.get("county"), "lat": round(lat, 6), "lng": round(lng, 6),
+               "acres": round(poly["acres"], 1), "nhd_ids": [poly["id"]], "bbox": b,
+               "aliases": list(lake.get("alts", []))}
+        rows.append(row)
+        by_gid[row["gnis_id"]] = row
+        by_nhd[poly["id"]] = row
+        taken.add(poly["id"])
+        added += 1
+    return {"nid_lakes": len(matches), "nid_added": added, "nid_aliased": aliased, "nid_renamed": renamed}
+
+
+async def _attach_nid(st: str, rows: List[Dict[str, Any]], claimed: Set[str]) -> Dict[str, Any]:
+    lakes = load_nid(st)
+    if not lakes:
+        return {"nid_lakes": 0, "nid_added": 0, "nid_aliased": 0, "nid_renamed": []}
+    sem = asyncio.Semaphore(8)
+
+    async def at_dam(client: httpx.AsyncClient, lake: Dict[str, Any]):
+        params = {"geometry": f"{lake['lng']},{lake['lat']}", "geometryType": "esriGeometryPoint", "inSR": 4326,
+                  "spatialRel": "esriSpatialRelIntersects", "distance": NID_RADIUS_M, "units": "esriSRUnit_Meter",
+                  "where": "FTYPE IN (390,436)", "outFields": "GNIS_ID,PERMANENT_IDENTIFIER,AREASQKM",
+                  "returnGeometry": "true", "outSR": 4326, "maxAllowableOffset": FRAME_SIMPLIFY_DEG,
+                  "geometryPrecision": 5, "f": "json"}
+        async with sem:
+            for attempt in range(2):
+                try:
+                    r = await client.get(NHD_QUERY, params=params)
+                    if r.status_code == 200:
+                        feats = r.json().get("features") or []
+                        break
+                except Exception:
+                    pass
+            else:
+                return None
+        polys = []
+        for f in feats:
+            a = f.get("attributes") or {}
+            rings = (f.get("geometry") or {}).get("rings") or []
+            polys.append({"id": str(a.get("PERMANENT_IDENTIFIER")), "gnis_id": a.get("GNIS_ID") or None,
+                          "acres": float(a.get("AREASQKM") or 0) * 1_000_000 / SQM_PER_ACRE,
+                          "bbox": _bbox_of(rings)})
+        return pick_polygon(polys, lake["acres"])
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        picks = await asyncio.gather(*[at_dam(client, l) for l in lakes])
+    return apply_nid(st, rows, claimed, list(zip(lakes, picks)))
 
 
 async def _attach_unmatched(names: Dict[str, Dict[str, Any]],
@@ -286,6 +515,7 @@ async def _attach_unmatched(names: Dict[str, Dict[str, Any]],
     for g, ps in zip(remaining, results):
         if ps:
             pieces[g] = ps
+            names[g]["_by_point"] = True   # named only because its GNIS point lies in the polygon
             found += 1
     return aliased, found
 
@@ -334,20 +564,36 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
     qn = core(q)
     if len(qn) < 2:
         return []
-    out = []
-    for r in _rows():
-        if state and r["state"] != state.upper():
-            continue
-        m = max([_match_score(qn, r["_n"])] + [_match_score(qn, a) for a in r.get("_alts", [])])
-        if not m:
-            continue
-        # Size matters a lot: "lanier" means the 38,000-acre lake, not an 18-acre pond.
-        score = m + 140 * math.log10(max(r.get("acres") or 1, 1))  # 10 ac +140, 10,000 ac +560
-        dist = None
-        if lat is not None and lng is not None:
-            dist = _km(lat, lng, r["lat"], r["lng"])
-            score += max(0.0, 250 * (1 - dist / 80))               # nearby lakes first
-        out.append((score, dist, r))
+    rows = _rows()
+    st = state.upper() if state else None
+
+    def scored(candidates: Iterable[Row], substring_only: bool = False):
+        for r in candidates:
+            if st and r.state != st:
+                continue
+            m = max(_match_score(qn, n) for n in (r._n, *r._alts))
+            if not m or (substring_only and m > 200):
+                continue
+            # Size matters a lot: "lanier" means the 38,000-acre lake, not an 18-acre pond.
+            score = m + 140 * math.log10(max(r.acres or 1, 1))     # 10 ac +140, 10,000 ac +560
+            dist = None
+            if lat is not None and lng is not None:
+                dist = _km(lat, lng, r.lat, r.lng)
+                score += max(0.0, 250 * (1 - dist / 80))           # nearby lakes first
+            yield (score, dist, r)
+
+    # Every tier but "contains" needs each query word to start a word of the name,
+    # so only rows sharing those 2-letter word prefixes can score.
+    prefix = _cache["prefix"]
+    ids: Optional[Set[int]] = None
+    for w in qn.split():
+        hit = set(prefix.get(w[:2], ()))
+        ids = hit if ids is None else ids & hit
+    cands = [rows[i] for i in sorted(ids or ())]
+    out = list(scored(cands))
+    if not out and len(qn) >= 3:     # "anier" -> Lanier: the slow path, only when nothing starts like it
+        seen = {id(r) for r in cands}
+        out += scored((r for r in rows if id(r) not in seen), substring_only=True)
     out.sort(key=lambda x: -x[0])
     # Several names can share one polygon (old + current reservoir names): keep the best match.
     seen, unique = set(), []
@@ -359,23 +605,34 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
         unique.append(item)
     out = unique
     return [{
-        "gnis_id": r["gnis_id"], "name": (ALIASES.get(r["gnis_id"]) or [r["name"]])[0], "kind": r["kind"], "state": r["state"],
-        "county": r["county"], "lat": r["lat"], "lng": r["lng"], "acres": r["acres"],
-        "bbox": r["bbox"], "nhd_ids": r["nhd_ids"],
+        "gnis_id": r.gnis_id, "name": (ALIASES.get(r.gnis_id) or [r.name])[0], "kind": r.kind, "state": r.state,
+        "county": r.county, "lat": r.lat, "lng": r.lng, "acres": r.acres,
+        "bbox": list(r.bbox) if r.bbox else None, "nhd_ids": list(r.nhd_ids),
         "distance_km": round(d, 1) if d is not None else None,
     } for _, d, r in out[:limit]]
 
 
+def is_index_id(lake_id: Optional[str]) -> bool:
+    """A water index id: a GNIS id (up to 8 digits) or a dam-named lake ("nid-GA01234")."""
+    s = str(lake_id or "")
+    return (s.isdigit() and len(s) <= 8) or (s.startswith("nid-") and len(s) > 4)
+
+
 def get(gnis_id: str) -> Optional[Dict[str, Any]]:
-    gid = gnis_id.zfill(8)
-    r = next((r for r in _rows() if r["gnis_id"] == gid), None)
-    if r and gid in ALIASES:
-        r = {**r, "name": ALIASES[gid][0]}
-    return r
+    gid = str(gnis_id)
+    gid = gid.zfill(8) if gid.isdigit() else gid
+    _rows()
+    r = _cache["by_id"].get(gid)
+    if not r:
+        return None
+    d = r.to_dict()
+    d["bbox"] = list(r.bbox) if r.bbox else None
+    d["nhd_ids"] = list(r.nhd_ids)
+    d["aliases"] = list(r.aliases)
+    if gid in ALIASES:
+        d["name"] = ALIASES[gid][0]
+    return d
 
 
 def stats() -> Dict[str, int]:
-    counts: Dict[str, int] = {}
-    for r in _rows():
-        counts[r["state"]] = counts.get(r["state"], 0) + 1
-    return counts
+    return WaterIndexStore().counts_by_state()
