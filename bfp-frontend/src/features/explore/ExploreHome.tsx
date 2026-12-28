@@ -21,30 +21,45 @@ import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 import { useCatchLog, type CatchEntry } from "@/components/CatchLog";
 import { useLakeHome } from "@/lib/lake-home-api";
+import { heroImageUrl } from "@/lib/static-map";
+import { fetchOfficialWaterById } from "@/lib/official-water";
+import { PRESETS, setPreset, useHomePreset, type Preset } from "@/lib/home-preset";
 import { catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
 
 const INK = "#080F17";
 const SURFACE = "#101A24";
 const BLUE = "#328BDC";
 const MUTED = "rgba(238,242,247,0.6)";
-const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 
 function place(w: CarouselItem): string {
   return [w.city, w.state].filter(Boolean).join(", ");
 }
 
-/** Real satellite imagery framed on the water's bounds (no invented outline). */
-function heroUrl(w: CarouselItem): string | null {
-  if (!MAPBOX_TOKEN) return null;
-  const b = w.bbox;
-  if (b && b.length === 4) {
-    const box = `[${b.map((n) => Number(n).toFixed(5)).join(",")}]`;
-    return `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${box}/640x400@2x?padding=24&attribution=false&logo=false&access_token=${MAPBOX_TOKEN}`;
-  }
-  if (w.lat != null && w.lng != null) {
-    return `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${w.lng},${w.lat},13,0/640x400@2x?attribution=false&logo=false&access_token=${MAPBOX_TOKEN}`;
-  }
-  return null;
+/** The hero for a look. Immersive: satellite framed on the water. Technical: the same
+ *  with its verified shoreline (none is invented). Personal: the angler's best catch
+ *  photo from this water, else the satellite view with a nudge. */
+function useHero(w: CarouselItem, preset: Preset, mine: CatchEntry[]) {
+  const [usgsOutline, setUsgsOutline] = useState<number[][] | null>(null);
+  const gnis = w.lake_key?.startsWith("gnis:") ? w.lake_key.slice(5) : null;
+  useEffect(() => {
+    if (preset !== "technical" || w.outline || !gnis) return;
+    let live = true;
+    void fetchOfficialWaterById(gnis).then((o) => {
+      if (live && o?.anchors?.length) {
+        const step = Math.max(1, Math.ceil(o.anchors.length / 80));
+        setUsgsOutline(o.anchors.filter((_, i) => i % step === 0).map((a) => [a.lng, a.lat]));
+      }
+    });
+    return () => { live = false; };
+  }, [preset, w.outline, gnis]);
+  const best = useMemo(() => {
+    const withPhoto = mine.filter((c) => c.photoUrl);
+    return [...withPhoto].sort((a, b) => (b.weight || 0) - (a.weight || 0) || (b.caughtAt || "").localeCompare(a.caughtAt || ""))[0] || null;
+  }, [mine]);
+  if (preset === "personal" && best) return { kind: "photo" as const, src: best.photoUrl!, catch: best };
+  const outline = preset === "technical" ? (w.outline || usgsOutline) : null;
+  return { kind: "map" as const, src: heroImageUrl({ bbox: w.bbox, lat: w.lat, lng: w.lng, outline }),
+    noOutline: preset === "technical" && !outline, nudge: preset === "personal" };
 }
 
 /** Open the interactive map at this water; the header's Back returns to Explore. */
@@ -69,21 +84,33 @@ export function openMapAt(w: CarouselItem, navigate: ReturnType<typeof useNaviga
   }
 }
 
-function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy, near, catches, pro, onHistory }: {
+function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy, near, catches, pro, onHistory, preset }: {
   w: CarouselItem; onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
   onSetHome: () => void; onDepth?: () => void; busy: boolean;
   near: boolean;            // this page or a neighbour is on screen: load its conditions
-  catches: CatchEntry[]; pro: boolean; onHistory: () => void;
+  catches: CatchEntry[]; pro: boolean; onHistory: () => void; preset: Preset;
 }) {
-  const img = heroUrl(w);
   const home = useLakeHome(w.key, w.name, w.lat, w.lng, near);
   const mine = useMemo(() => catchesForWater(catches, w.lake_key, w.name), [catches, w.lake_key, w.name]);
+  const hero = useHero(w, preset, mine);
+  const hw = home.data?.weather;
   return (
     <section aria-label={w.name} style={{ width: "100%", flex: "0 0 100%", scrollSnapAlign: "start",
       overflowY: "auto", padding: "0 16px 24px", boxSizing: "border-box" }}>
       <div style={{ position: "relative", height: 254, borderRadius: 18, overflow: "hidden", background: SURFACE,
         border: "1px solid rgba(238,242,247,0.08)" }}>
-        {img && <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+        {hero.src && <img src={hero.src} alt={hero.kind === "photo" ? "Your catch on this water" : ""}
+          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+        {hero.kind === "map" && hero.noOutline && (
+          <span style={{ position: "absolute", top: 16, left: w.kind === "temporary" ? 60 : 14, fontSize: 12, color: MUTED,
+            background: "rgba(8,15,23,0.6)", padding: "3px 8px", borderRadius: 999 }}>No shoreline outline yet</span>
+        )}
+        {preset === "technical" && hw && (
+          <span style={{ position: "absolute", top: 58, right: 12, display: "grid", gap: 4, fontSize: 12.5, textAlign: "right" }}>
+            {hw.wind_mph != null && <span style={chip}>Wind {Math.round(hw.wind_mph)} mph{hw.wind_deg != null ? ` from ${["N","NE","E","SE","S","SW","W","NW"][Math.round(((hw.wind_deg % 360) + 360) % 360 / 45) % 8]}` : ""}</span>}
+            {hw.pressure_mb != null && <span style={chip}>{(hw.pressure_mb * 0.02953).toFixed(2)} inHg · {String(hw.pressure_trend || "").split(" (")[0]}</span>}
+          </span>
+        )}
         <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(8,15,23,0.85), rgba(8,15,23,0) 55%)" }} />
         <button onClick={onMap} style={{ position: "absolute", top: 12, right: 12, minHeight: 40, padding: "0 14px",
           borderRadius: 999, border: "1px solid rgba(238,242,247,0.25)", background: "rgba(8,15,23,0.6)",
@@ -100,6 +127,16 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy,
             overflowWrap: "anywhere" }}>{w.name}</div>
           <div style={{ color: MUTED, fontSize: 14, marginTop: 2 }}>
             {[w.kind === "home" ? "Home water" : w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ")}
+            {hero.kind === "photo" && hero.catch && (
+              <span style={{ display: "block", color: "#eef2f7", marginTop: 2 }}>
+                {[hero.catch.weight ? `${hero.catch.weight} lb` : null,
+                  hero.catch.caughtAt ? new Date(hero.catch.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null,
+                  hero.catch.lure || null].filter(Boolean).join(" · ")}
+              </span>
+            )}
+            {hero.kind === "map" && hero.nudge && (
+              <span style={{ display: "block", marginTop: 2 }}>Log a catch with a photo here to make this yours.</span>
+            )}
           </div>
         </div>
       </div>
@@ -148,6 +185,8 @@ export function ExploreHome() {
   const { entries: catches } = useCatchLog(null, { disableListView: true });
   const { status } = useMemberStatus();
   const pro = !!status?.is_member;
+  const preset = useHomePreset();
+  const [lookSheet, setLookSheet] = useState(false);
   const s = useMyWaters();
   const items = useMemo(() => carousel(s), [s]);
   const current = useMemo(() => currentItem(s), [s]);
@@ -223,6 +262,8 @@ export function ExploreHome() {
         </button>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           {s.offline && <span style={{ color: "#fbbf24", fontSize: 12.5, marginRight: 6 }}>Offline</span>}
+          <button onClick={() => setLookSheet(true)} aria-label="Change the Lake Home look" style={{ ...arrowStyle(false),
+            width: "auto", padding: "0 12px", fontSize: 13.5, fontWeight: 700 }}>Look</button>
           <button aria-label="Previous water" disabled={index === 0} onClick={() => step(-1)}
             style={arrowStyle(index === 0)}>‹</button>
           <span aria-live="polite" style={{ color: MUTED, fontSize: 13, minWidth: 36, textAlign: "center" }}>
@@ -238,7 +279,7 @@ export function ExploreHome() {
         scrollbarWidth: "none", WebkitOverflowScrolling: "touch" }}>
         {items.map((w) => (
           <LakePage key={w.key} w={w} busy={busy} near={Math.abs(items.indexOf(w) - index) <= 1}
-            catches={catches} pro={pro} onHistory={() => navigate("/insights")}
+            catches={catches} pro={pro} onHistory={() => navigate("/insights")} preset={preset}
             onMap={() => openMapAt(w, navigate)}
             onPlan={() => openMapAt(w, navigate, { openLakePanel: Date.now() })}
             onClose={() => dismissTemporary(w.key)}
@@ -248,6 +289,25 @@ export function ExploreHome() {
           />
         ))}
       </div>
+
+      {lookSheet && (
+        <div role="dialog" aria-label="Lake Home look" onClick={() => setLookSheet(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 3000, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "flex-end" }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", background: SURFACE, borderRadius: "18px 18px 0 0",
+            padding: "14px 16px calc(env(safe-area-inset-bottom,0px) + 16px)" }}>
+            <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 6 }}>Lake Home look</div>
+            {PRESETS.map((p) => (
+              <button key={p.id} onClick={() => { setPreset(p.id); setLookSheet(false); }} aria-pressed={preset === p.id}
+                style={{ width: "100%", textAlign: "left", minHeight: 56, background: "none", border: "none", color: "#eef2f7",
+                  borderBottom: "1px solid rgba(238,242,247,0.06)", cursor: "pointer", padding: "8px 0" }}>
+                <span style={{ fontWeight: preset === p.id ? 800 : 600, display: "block" }}>{preset === p.id ? "✓ " : ""}{p.label}</span>
+                <span style={{ color: MUTED, fontSize: 13 }}>{p.description}</span>
+              </button>
+            ))}
+            <div style={{ color: MUTED, fontSize: 12.5, marginTop: 8 }}>Same information and actions in every look.</div>
+          </div>
+        </div>
+      )}
 
       {picker && (
         <div role="dialog" aria-label="My Waters" onClick={() => setPicker(false)}
@@ -287,3 +347,6 @@ function arrowStyle(disabled: boolean): CSSProperties {
   return { width: 36, height: 36, borderRadius: 18, border: "1px solid rgba(238,242,247,0.15)", background: "none",
     color: disabled ? "rgba(238,242,247,0.25)" : "#eef2f7", fontSize: 20, cursor: disabled ? "default" : "pointer" };
 }
+
+const chip: CSSProperties = { background: "rgba(8,15,23,0.65)", color: "#eef2f7", padding: "3px 8px", borderRadius: 999,
+  backdropFilter: "blur(6px)", fontWeight: 600 };

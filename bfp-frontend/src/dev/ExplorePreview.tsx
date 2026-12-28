@@ -4,6 +4,7 @@ import TabBar from "@/components/shell/TabBar";
 import { ExploreHome } from "@/features/explore/ExploreHome";
 import { __resetMyWatersForTests, scout } from "@/lib/my-waters";
 import { setAccount } from "@/lib/account-scope";
+import { setPreset } from "@/lib/home-preset";
 
 const SAMPLE = [
   { lake_type: "known", lake_id: "Hard Labor Creek Reservoir", lake_key: "cat:hard-labor-creek-reservoir-ga",
@@ -18,6 +19,8 @@ const SAMPLE = [
 export default function ExplorePreview() {
   useState(() => {
     setAccount("preview@example.com");
+    const look = new URLSearchParams(window.location.search).get("look");
+    if (look === "technical" || look === "personal" || look === "immersive") setPreset(look);
     __resetMyWatersForTests({ saved: SAMPLE, loaded: true });
     if (new URLSearchParams(window.location.search).get("scout")) {
       scout({ lake_type: "usgs", lake_id: "00320229", lake_key: "gnis:00320229", name: "Randy Poynter Lake",
