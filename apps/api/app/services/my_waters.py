@@ -140,7 +140,7 @@ def hydrate(email: str, fav, keys, custom_store, counts: Dict[str, int]) -> Opti
                    outline=simplify(anchors), outline_source="custom" if len(anchors) >= 3 else None)
     else:  # usgs
         from app.services import water_index
-        row = water_index.get(fav.lake_id) if fav.lake_id and fav.lake_id.isdigit() and len(fav.lake_id) <= 8 else None
+        row = water_index.get(fav.lake_id) if water_index.is_index_id(fav.lake_id) else None
         if row:
             out.update(name=row.get("name"), state=row.get("state"), city=row.get("county"),
                        lat=row.get("lat"), lng=row.get("lng"), bbox=row.get("bbox"), acres=row.get("acres"),

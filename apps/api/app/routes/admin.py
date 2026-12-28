@@ -9,7 +9,7 @@ import os
 import secrets
 import json
 from pathlib import Path
-from typing import Optional, List, Any
+from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import BaseModel, EmailStr
 
@@ -416,7 +416,31 @@ async def backfill_catch_weather(
 
 
 class ImportWaterIndexRequest(BaseModel):
-    state: str                        # two-letter code, one state per call (~20-60 s)
+    state: Optional[str] = None       # one state, waits for the result (~20-120 s)
+    states: Optional[List[str]] = None  # several, or ["ALL"]: runs in the background
+
+
+# One background import at a time (per worker); progress is also visible from the
+# database through index_by_state, so the status call works on any worker.
+_water_job: Dict[str, Any] = {"running": False, "queue": [], "done": [], "current": None,
+                              "started_at": None, "finished_at": None}
+
+
+async def _run_water_job(states: List[str]) -> None:
+    import time as _t
+    from app.services import water_index
+    _water_job.update(running=True, queue=list(states), done=[], current=None, started_at=_t.time(), finished_at=None)
+    try:
+        while _water_job["queue"]:
+            st = _water_job["queue"].pop(0)
+            _water_job["current"] = st
+            try:
+                res = await water_index.import_state(st)
+            except Exception as e:                      # one bad state must not stop the rest
+                res = {"state": st, "error": str(e)[:300]}
+            _water_job["done"].append(res)
+    finally:
+        _water_job.update(running=False, current=None, finished_at=_t.time())
 
 
 @router.post("/import-water-index")
@@ -424,15 +448,38 @@ async def import_water_index(
     request: ImportWaterIndexRequest,
     password: str = Header(..., alias="X-Admin-Password"),
 ):
-    """Import every named lake/reservoir ≥ 5 acres in a state from USGS (GNIS + NHD)
-    into the water index used by lake search. Safe to re-run (upserts)."""
+    """Import every named lake/reservoir ≥ 5 acres from USGS (GNIS + NHD), plus reservoirs
+    named only in the dam inventory, into the water index used by lake search.
+    Safe to re-run (upserts). {"state": "GA"} waits; {"states": ["ALL"]} runs in the
+    background (poll GET /admin/import-water-index/status)."""
     verify_admin(password)
+    import asyncio
     from app.services import water_index
+    if request.states:
+        wanted = [s.upper() for s in request.states]
+        states = sorted(water_index.STATE_NAMES) if "ALL" in wanted else wanted
+        bad = [s for s in states if s not in water_index.STATE_NAMES]
+        if bad:
+            raise HTTPException(status_code=400, detail=f"unknown states {bad}")
+        if _water_job["running"]:
+            raise HTTPException(status_code=409, detail="an import is already running")
+        asyncio.create_task(_run_water_job(states))
+        return {"started": True, "states": states}
+    if not request.state:
+        raise HTTPException(status_code=400, detail="state or states is required")
     try:
         result = await water_index.import_state(request.state)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {**result, "index_by_state": water_index.stats()}
+
+
+@router.get("/import-water-index/status")
+async def import_water_index_status(password: str = Header(..., alias="X-Admin-Password")):
+    verify_admin(password)
+    from app.services import water_index
+    counts = water_index.stats()
+    return {**{k: v for k, v in _water_job.items()}, "index_by_state": counts, "total": sum(counts.values())}
 
 
 class CacheShorelinesRequest(BaseModel):
