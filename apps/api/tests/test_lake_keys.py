@@ -87,6 +87,10 @@ class CatchStoreKeyTests(unittest.TestCase):
         self.mod = catches_mod
         self._orig_path = catches_mod.CatchStore._sqlite_path
         catches_mod.CatchStore._sqlite_path = lambda _self: os.path.join(self.tmp.name, "c.sqlite3")
+        from app.services import custom_lakes as custom_mod
+        self.custom_mod = custom_mod
+        self._orig_custom_path = custom_mod.CustomLakeStore._sqlite_path
+        custom_mod.CustomLakeStore._sqlite_path = lambda _self: os.path.join(self.tmp.name, "u.sqlite3")
         self._orig_current = lk.current
         snapshot = keys()
         lk.current = lambda: snapshot
@@ -94,6 +98,7 @@ class CatchStoreKeyTests(unittest.TestCase):
 
     def tearDown(self):
         self.mod.CatchStore._sqlite_path = self._orig_path
+        self.custom_mod.CustomLakeStore._sqlite_path = self._orig_custom_path
         lk.current = self._orig_current
         self.tmp.cleanup()
         if self._db is None:
@@ -122,6 +127,39 @@ class CatchStoreKeyTests(unittest.TestCase):
         lk.backfill_catch_keys(["a@x.com"], dry_run=False)
         self.assertEqual(self.store.get(cid, "a@x.com").lake_key, "cat:hard-labor-creek-reservoir-ga")
         self.assertEqual(lk.backfill_catch_keys(["a@x.com"], dry_run=True)["set"], 0)
+
+
+    def test_backfill_keys_a_loosely_named_catch_by_its_position(self):
+        traced = keys()
+        traced.catalog.append({"name": "Traced Lake", "state": "GA", "catalog_id": "traced-lake-ga",
+                               "anchors": SQUARE, "bbox": [-83.61, 33.69, -83.59, 33.71]})
+        lk.current = lambda: traced
+        cid = self.store.create("a@x.com", "2026-12-20", "largemouth", 33.70, -83.60, time="09:00",
+                                lake_type="unresolved", lake_name="Hard labor creek")
+        self.store._update_fields(cid, "a@x.com", lake_key=None)
+        r = lk.backfill_catch_keys(["a@x.com"], dry_run=False)
+        self.assertEqual(r["users"][0]["by_position"], {"Hard labor creek -> cat:traced-lake-ga": 1})
+        self.assertEqual(self.store.get(cid, "a@x.com").lake_key, "cat:traced-lake-ga")
+
+
+SQUARE = [{"lat": 33.69, "lng": -83.61}, {"lat": 33.69, "lng": -83.59},
+          {"lat": 33.71, "lng": -83.59}, {"lat": 33.71, "lng": -83.61}]
+
+
+class PositionTests(unittest.TestCase):
+    def setUp(self):
+        self.k = lk.LakeKeys([{"name": "Traced Lake", "state": "GA", "anchors": SQUARE,
+                               "bbox": [-83.61, 33.69, -83.59, 33.71]},
+                              {"name": "Untraced Lake", "state": "GA", "latitude": 33.80, "longitude": -83.60}])
+
+    def test_inside_the_outline_or_on_the_bank(self):
+        self.assertEqual(self.k.for_position(33.70, -83.60), "cat:traced-lake-ga")
+        self.assertEqual(self.k.for_position(33.7118, -83.60), "cat:traced-lake-ga")   # ~200 m off the edge
+
+    def test_far_from_any_outline_or_only_near_a_center_point(self):
+        self.assertIsNone(self.k.for_position(33.72, -83.60))      # ~1.1 km off
+        self.assertIsNone(self.k.for_position(33.80, -83.60))      # untraced lake's center
+        self.assertIsNone(self.k.for_position(None, None))
 
 
 class OtherTablesTests(unittest.TestCase):
