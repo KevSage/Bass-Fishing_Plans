@@ -16,7 +16,7 @@ Saving limits for free accounts are unchanged (enforced where waters are added).
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def _catalog_lake(keys, fav) -> Optional[Dict[str, Any]]:
@@ -40,7 +40,54 @@ def simplify(anchors: Any) -> Optional[List[List[float]]]:
     return pts[::step]
 
 
-OFFICIAL_POINTS = 120
+OFFICIAL_POINTS = 300   # shape-preserving simplification keeps creek arms; still fits a static-map URL
+
+
+def _rdp(pts: List[Tuple[float, float]], eps: float) -> List[Tuple[float, float]]:
+    """Douglas-Peucker on (x, y) points, iterative (no recursion limit on long shorelines)."""
+    if len(pts) < 3:
+        return pts
+    keep = [False] * len(pts)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+    while stack:
+        a, b = stack.pop()
+        (x1, y1), (x2, y2) = pts[a], pts[b]
+        dx, dy = x2 - x1, y2 - y1
+        norm = (dx * dx + dy * dy) ** 0.5 or 1e-12
+        far, idx = 0.0, -1
+        for i in range(a + 1, b):
+            d = abs(dy * (pts[i][0] - x1) - dx * (pts[i][1] - y1)) / norm
+            if d > far:
+                far, idx = d, i
+        if far > eps and idx > 0:
+            keep[idx] = True
+            stack += [(a, idx), (idx, b)]
+    return [p for p, k in zip(pts, keep) if k]
+
+
+def simplify_shape(ring: List[Tuple[float, float]], max_points: int) -> List[Tuple[float, float]]:
+    """Fewest-change simplification to at most max_points (tolerance found by bisection)."""
+    if len(ring) <= max_points:
+        return ring
+    # A shoreline is a closed loop (first point == last): split it at the point
+    # farthest from the start so each half is an open line Douglas-Peucker can handle.
+    x0, y0 = ring[0]
+    m = max(range(len(ring)), key=lambda i: (ring[i][0] - x0) ** 2 + (ring[i][1] - y0) ** 2)
+
+    def rdp_loop(eps: float) -> List[Tuple[float, float]]:
+        return _rdp(ring[: m + 1], eps)[:-1] + _rdp(ring[m:], eps)
+
+    lo, hi = 0.0, 0.05            # degrees
+    best = ring[:: max(1, -(-len(ring) // max_points))]
+    for _ in range(18):
+        mid = (lo + hi) / 2
+        out = rdp_loop(mid)
+        if len(out) <= max_points:
+            best, hi = out, mid
+        else:
+            lo = mid
+    return best
 
 
 def official_outline(gnis_id: Optional[str] = None, nhd_id: Optional[str] = None) -> Optional[List[List[float]]]:
@@ -48,19 +95,19 @@ def official_outline(gnis_id: Optional[str] = None, nhd_id: Optional[str] = None
     (no network call here). Largest piece's outer ring, simplified. None if not cached."""
     try:
         from app.services.usgs_lakes import USGSWaterbodyStore, outer_ring
-        store = USGSWaterbodyStore()
-        ids: List[str] = [nhd_id] if nhd_id else []
+        pieces: List[Dict[str, Any]] = []
+        if nhd_id:
+            wb = USGSWaterbodyStore().get(nhd_id)
+            pieces += [wb] if wb else []
         if gnis_id:
-            from app.services import water_index
-            row = water_index.get(str(gnis_id))
-            ids += list((row or {}).get("nhd_ids") or [])
-        pieces = [wb for wb in (store.get(i) for i in ids) if wb and wb.get("rings")]
+            from app.services.official_water import cached_pieces
+            pieces += cached_pieces(str(gnis_id))
+        pieces = [wb for wb in pieces if wb and wb.get("rings")]
         if not pieces:
             return None
         wb = max(pieces, key=lambda w: w.get("area_acres") or 0)
-        ring = outer_ring(wb["rings"])
-        step = max(1, -(-len(ring) // OFFICIAL_POINTS))
-        pts = [[round(float(x), 5), round(float(y), 5)] for x, y in ring[::step]]
+        ring = [(float(x), float(y)) for x, y in outer_ring(wb["rings"])]
+        pts = [[round(x, 5), round(y, 5)] for x, y in simplify_shape(ring, OFFICIAL_POINTS)]
         return pts if len(pts) >= 3 else None
     except Exception:
         return None
@@ -77,7 +124,10 @@ def hydrate(email: str, fav, keys, custom_store, counts: Dict[str, int]) -> Opti
             out.update(name=lake.get("name"), city=lake.get("city"), state=lake.get("state"),
                        lat=lake.get("latitude", lake.get("lat")), lng=lake.get("longitude", lake.get("lng")),
                        bbox=lake.get("bbox"), acres=lake.get("acres"), has_outline=bool(lake.get("anchors")),
-                       outline=official_outline(gnis_id=lake.get("usgs_gnis_id")) or simplify(lake.get("anchors")))
+                       gnis_id=lake.get("usgs_gnis_id"))
+            official = official_outline(gnis_id=lake.get("usgs_gnis_id")) if lake.get("usgs_gnis_id") else None
+            out.update(outline=official or simplify(lake.get("anchors")),
+                       outline_source="official" if official else ("catalog" if lake.get("anchors") else None))
     elif fav.lake_type == "custom":
         lake = custom_store.get(fav.lake_id, email)
         if not lake:
@@ -87,23 +137,31 @@ def hydrate(email: str, fav, keys, custom_store, counts: Dict[str, int]) -> Opti
                  max(a["lng"] for a in anchors), max(a["lat"] for a in anchors)] if anchors else None)
         out.update(name=lake.name, city=lake.city, state=lake.state, lat=lake.lat, lng=lake.lng,
                    bbox=bbox, has_outline=bool(anchors), lake_key=fav.lake_key or f"custom:{lake.id}",
-                   outline=simplify(anchors))
+                   outline=simplify(anchors), outline_source="custom" if len(anchors) >= 3 else None)
     else:  # usgs
         from app.services import water_index
         row = water_index.get(fav.lake_id) if fav.lake_id and fav.lake_id.isdigit() and len(fav.lake_id) <= 8 else None
         if row:
             out.update(name=row.get("name"), state=row.get("state"), city=row.get("county"),
                        lat=row.get("lat"), lng=row.get("lng"), bbox=row.get("bbox"), acres=row.get("acres"),
-                       has_outline=True, outline=official_outline(gnis_id=fav.lake_id))
+                       has_outline=True, gnis_id=fav.lake_id)
+            official = official_outline(gnis_id=fav.lake_id)
+            out.update(outline=official, outline_source="official" if official else None)
         else:
             from app.services.usgs_lakes import USGSWaterbodyStore
             wb = USGSWaterbodyStore().get(fav.lake_id)
             b = (wb or {}).get("bbox")
             out.update(name=(wb or {}).get("name") or "Unnamed water", bbox=b, acres=(wb or {}).get("area_acres"),
                        has_outline=bool(wb), outline=official_outline(nhd_id=fav.lake_id) if wb else None,
+                       outline_source="official" if wb else None,
                        lat=(b[1] + b[3]) / 2 if b else None, lng=(b[0] + b[2]) / 2 if b else None)
     out["catch_count"] = counts.get(out.get("lake_key") or "", 0)
     return out
+
+
+def shorelines_to_fetch(waters: List[Dict[str, Any]]) -> List[str]:
+    """GNIS ids of saved waters linked to USGS whose official shoreline isn't cached yet."""
+    return [str(w["gnis_id"]) for w in waters if w.get("gnis_id") and w.get("outline_source") != "official"]
 
 
 def list_waters(email: str) -> Dict[str, Any]:

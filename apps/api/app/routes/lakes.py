@@ -721,34 +721,14 @@ async def water_by_gnis(gnis_id: str):
 
     `anchors` = largest piece's shoreline in pin format (Lake Builder / custom
     lake geometry); `pieces` = every piece's rings for drawing big split reservoirs."""
-    import httpx
     from app.services import water_index
-    from app.services.usgs_lakes import (NHD_WATERBODY_QUERY, SIMPLIFY_DEG, USGSWaterbodyStore,
-                                         _parse, outer_ring)
+    from app.services.official_water import ensure_pieces
+    from app.services.usgs_lakes import outer_ring
 
     lake = water_index.get(gnis_id)
     if not lake:
         raise HTTPException(status_code=404, detail="Lake not in index")
-
-    store = USGSWaterbodyStore()
-    pieces = [p for p in (store.get(i) for i in lake["nhd_ids"]) if p]
-    if len(pieces) < len(lake["nhd_ids"]):
-        try:
-            ids = ",".join(f"'{i}'" for i in lake["nhd_ids"])
-            async with httpx.AsyncClient(timeout=15) as client:
-                resp = await client.post(NHD_WATERBODY_QUERY, data={
-                    "where": f"PERMANENT_IDENTIFIER IN ({ids})",
-                    "outFields": "PERMANENT_IDENTIFIER,GNIS_NAME,AREASQKM,ELEVATION,FTYPE",
-                    "returnGeometry": "true", "outSR": 4326, "maxAllowableOffset": SIMPLIFY_DEG,
-                    "geometryPrecision": 6, "f": "json"})
-            resp.raise_for_status()
-            pieces = [wb for wb in (_parse(f) for f in resp.json().get("features") or []) if wb]
-            for wb in pieces:
-                store.put(wb)
-        except Exception as e:
-            print(f"[water index] outline fetch failed for {gnis_id}: {e}")
-            pieces = pieces or []
-
+    pieces = await ensure_pieces(gnis_id)
     pieces.sort(key=lambda wb: -(wb.get("area_acres") or 0))
     anchors = []
     if pieces:

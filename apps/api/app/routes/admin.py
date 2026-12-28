@@ -435,6 +435,27 @@ async def import_water_index(
     return {**result, "index_by_state": water_index.stats()}
 
 
+class CacheShorelinesRequest(BaseModel):
+    limit: int = 40                   # lakes to fetch this call (USGS is slow; re-run until remaining is 0)
+
+
+@router.post("/cache-shorelines")
+async def cache_shorelines(
+    request: CacheShorelinesRequest,
+    password: str = Header(..., alias="X-Admin-Password"),
+):
+    """Fetch and cache official USGS shorelines for catalog lakes linked to USGS, so
+    Lake Home heroes and My Waters draw the real shoreline. Safe to re-run."""
+    verify_admin(password)
+    from app.routes.lakes import get_known_lakes
+    from app.services.official_water import cached_pieces, warm
+    linked = [str(l["usgs_gnis_id"]) for l in get_known_lakes() if l.get("usgs_gnis_id")]
+    missing = [g for g in linked if not cached_pieces(g)]
+    result = await warm(missing, limit=max(1, min(request.limit, 200)))
+    return {"linked": len(linked), "already_cached": len(linked) - len(missing), **result,
+            "remaining": max(0, len(missing) - result["fetched"])}
+
+
 class LinkCatalogRequest(BaseModel):
     dry_run: bool = True              # preview first
     approve: Optional[List[str]] = None   # catalog lake names to link even if 'uncertain'

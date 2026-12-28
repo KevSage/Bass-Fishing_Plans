@@ -47,6 +47,15 @@ class LakeCatalogStore:
     def load(self) -> Optional[List[Dict]]:
         """Saved catalog, or None if not using Postgres / nothing saved yet."""
         if not self.enabled:
+            # Local development only: a copy of the production catalog written by
+            # scripts/sync_dev_lakes.py (data/dev/ is git-ignored). Never used on Render.
+            dev = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                               "data", "dev", "lake_catalog.json")
+            if os.path.exists(dev):
+                import json
+                with open(dev) as f:
+                    return json.load(f)
+        if not self.enabled:
             return None
         with self._pg_conn() as conn:
             row = conn.execute("SELECT lakes FROM lake_catalog WHERE id = 1").fetchone()
