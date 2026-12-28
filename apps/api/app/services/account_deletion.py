@@ -4,7 +4,8 @@ Delete an account and everything stored for it (App Store guideline 5.1.1(v)).
 
 Deleted (every row owned by the email):
   catches (+ their photos in R2), custom lakes, saved waters, Finder sessions,
-  session events, chart requests, waypoints, personal depth charts, depth
+  session events, chart requests, waypoints, personal depth charts and the
+  uploaded fishfinder files behind them, depth
   checks, plans (share links stop working) and plan history, daily plan usage,
   push device tokens, notification log, home region, catch-date fix log, and
   the subscriber record.
@@ -45,6 +46,7 @@ TABLES: List[Tuple[str, str, str]] = [
     ("chart_requests", "email", "fishing_sessions.sqlite3"),
     ("waypoints", "email", "waypoints.sqlite3"),
     ("personal_charts", "email", "personal_charts.sqlite3"),
+    ("sonar_scans", "email", "sonar_scans.sqlite3"),
     ("depth_checks", "email", "depth_checks.sqlite3"),
     ("plan_links", "email", "plan_links.sqlite3"),
     ("plan_history", "user_email", "plan_history.sqlite3"),

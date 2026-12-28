@@ -157,8 +157,9 @@ data/           Everything stored for your account, one JSON file per table.
 Counts:
 {counts}
 
-Not included: push-notification device tokens, and the binary depth grids of
-personal charts (their settings are in data/personal_charts.json).
+Not included: push-notification device tokens, the binary depth grids of
+personal charts (their settings are in data/personal_charts.json), and copies
+of fishfinder files you uploaded (each is listed in data/sonar_scans.json).
 """
 
 
