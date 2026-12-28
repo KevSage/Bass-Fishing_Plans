@@ -35,6 +35,10 @@ export const type = {
   micro: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" as const },
 } as const;
 
+/** Activity outlook: colour and orb pulse speed per level (from the original plan page badge). */
 export const ACTIVITY_COLOR: Record<string, string> = {
-  Defensive: "#94A3B8", Selective: "#7DD3FC", Opportunistic: "#60A5FA", Active: "#4ADE80", Aggressive: "#FBBF24",
+  Aggressive: "#4ADE80", Active: "#60A5FA", Opportunistic: "#FACC15", Selective: "#FB923C", Defensive: "#F87171",
+};
+export const ACTIVITY_PULSE: Record<string, string> = {
+  Aggressive: "0.6s", Active: "1.2s", Opportunistic: "2s", Selective: "3.5s", Defensive: "5s",
 };

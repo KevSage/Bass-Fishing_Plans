@@ -9,13 +9,12 @@
 //                 those catches (Pro: analysis), recent catches.
 // Counts describe what was logged, never catch rates or effectiveness.
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
 import type { LakeHomeData } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
-import { ACTIVITY_COLOR } from "@/design/tokens";
-import { Chevron, Drop, SkyIcon, Wind } from "@/design/icons";
+import { Drop, SkyIcon, Wind } from "@/design/icons";
 
 const SURFACE = "#101A24";
 const BLUE = "#328BDC";
@@ -37,8 +36,6 @@ export function Card({ children, style }: { children: ReactNode; style?: CSSProp
 
 // ---------------------------------------------------------------- conditions + activity
 export function ConditionsBlock({ data, loading, error }: { data: LakeHomeData | null; loading: boolean; error: boolean }) {
-  const [open, setOpen] = useState(false);
-  const navigate = useNavigate();
   if (!data) {
     return <div className="c2-pill" style={{ justifyContent: "center" }}>
       <span className="c2-muted" style={{ fontWeight: 500 }}>{loading ? "Today's conditions…" : error ? "Conditions unavailable right now" : ""}</span>
@@ -47,7 +44,6 @@ export function ConditionsBlock({ data, loading, error }: { data: LakeHomeData |
   const w = data.weather;
   const water = w.water_temp_f ?? w.estimated_water_temp_f;
   const measured = w.water_temp_source?.type === "usgs";
-  const a = data.activity;
   return (
     <>
       <div className="c2-pill" role="group" aria-label="Today's conditions">
@@ -63,31 +59,30 @@ export function ConditionsBlock({ data, loading, error }: { data: LakeHomeData |
           </span>
         )}
       </div>
-      <button className="c2-row-between" onClick={() => setOpen(true)} style={{ width: "100%", minHeight: 44, textAlign: "left" }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <span className="c2-badge" style={{ background: ACTIVITY_COLOR[a.label] || BLUE }}>{a.label}</span>
-          <span className="c2-muted" style={{ fontSize: 14.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {a.summary.split(" · ").slice(1).join(" · ")}</span>
-        </span>
-        <Chevron color="var(--muted)" />
-      </button>
-      {open && (
-        <div role="dialog" aria-label="Activity outlook" className="c2-sheet-backdrop" onClick={() => setOpen(false)}>
-          <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
-            <div className="c2-sheet__title">{a.label} <span className="c2-muted" style={{ fontWeight: 600, fontSize: 15 }}>{a.score}/10</span></div>
-            <p style={{ lineHeight: 1.5, marginBottom: 10 }}>{a.meaning}</p>
-            {a.factors ? (
-              <ul style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7, margin: "0 0 10px" }}>
-                {a.factors.map((f) => <li key={f.factor}>{f.effect === "up" ? "▲" : f.effect === "down" ? "▼" : "■"} {f.factor}</li>)}
-              </ul>
-            ) : (
-              <button className="c2-link" onClick={() => navigate("/upgrade")}>See what's driving it · Clarity Pro</button>
-            )}
-            <p className="c2-caption">{a.basis} Updated {age(data.as_of)}.</p>
-          </div>
-        </div>
-      )}
     </>
+  );
+}
+
+/** What the activity level means and (Pro) what's driving it. Opened from the hero badge. */
+export function ActivitySheet({ data, onClose }: { data: LakeHomeData; onClose: () => void }) {
+  const navigate = useNavigate();
+  const a = data.activity;
+  return (
+    <div role="dialog" aria-label="Activity outlook" className="c2-sheet-backdrop" onClick={onClose}>
+      <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="c2-sheet__title">{a.label} <span className="c2-muted" style={{ fontWeight: 600, fontSize: 15 }}>{a.score}/10</span></div>
+        <p className="c2-muted" style={{ marginBottom: 8 }}>{a.summary.split(" · ").slice(1).join(" · ")}</p>
+        <p style={{ lineHeight: 1.5, marginBottom: 10 }}>{a.meaning}</p>
+        {a.factors ? (
+          <ul style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7, margin: "0 0 10px" }}>
+            {a.factors.map((f) => <li key={f.factor}>{f.effect === "up" ? "▲" : f.effect === "down" ? "▼" : "■"} {f.factor}</li>)}
+          </ul>
+        ) : (
+          <button className="c2-link" onClick={() => navigate("/upgrade")}>See what's driving it · Clarity Pro</button>
+        )}
+        <p className="c2-caption">{a.basis} Updated {age(data.as_of)}.</p>
+      </div>
+    </div>
   );
 }
 
