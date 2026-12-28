@@ -49,6 +49,7 @@ export type CatchRecord = {
   // Stable water key from the server: cat:<id> | custom:<id> | gnis:<id> | nhd:<id>
   // (null = unresolved water, or a legacy row not yet keyed).
   lake_key?: string | null;
+  client_id?: string | null;   // set by the app at Save; matches an unsent local copy
 };
 
 export type CreateCatchInput = {
@@ -80,6 +81,8 @@ export type CreateCatchInput = {
   // Device UTC offset (minutes east of UTC) at the catch time. Tells the server this
   // build saves the local day correctly (older builds put evening catches a day ahead).
   utc_offset_min?: number;
+  /** One per catch, made at Save. A retried upload returns the same row. */
+  client_id?: string;
 };
 
 export type CustomLake = {
@@ -205,7 +208,7 @@ export async function listCatches(
   return apiRequest(`/catches?limit=${limit}&offset=${offset}`, {}, token);
 }
 
-type CatchPage = { catches: CatchRecord[]; total: number; has_more?: boolean; next_offset?: number | null };
+type CatchPage = { catches: CatchRecord[]; total: number; has_more?: boolean; next_offset?: number | null; error?: string };
 
 /**
  * Every catch, newest first, fetched a page at a time. The list used to be one
@@ -219,6 +222,9 @@ export async function listAllCatches(fetchPage: (limit: number, offset: number) 
   let offset = 0;
   for (let i = 0; i < maxPages; i++) {
     const page = await fetchPage(pageSize, offset);
+    // The server reports a failed read as 200 + error; treat it as a failure so the
+    // app keeps its cached list instead of showing an empty one.
+    if (page.error) throw new Error(`Catch list unavailable: ${page.error}`);
     all.push(...page.catches);
     if (!page.has_more || !page.catches.length) break;
     offset = page.next_offset ?? offset + page.catches.length;

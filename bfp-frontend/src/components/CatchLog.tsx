@@ -56,6 +56,8 @@ import {
   formatTimeForApi,
 } from "@/lib/exif-utils";
 import { localDateString, localTimeString } from "@/lib/catch-dates";
+import { isOnServer } from "@/lib/catch-local";
+import { getAccount, onAccountChange, queueKey, readScoped, removeScoped, writeScoped, newClientId } from "@/lib/account-scope";
 // IMPORT COMPRESSION UTILITY
 import { compressImage } from "@/lib/image-utils";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
@@ -169,6 +171,9 @@ export type CatchEntry = {
   // Stable water key (cat:/custom:/gnis:/nhd:). Group by this, not lakeName:
   // catalog names repeat across states (e.g. Lake Marion SC / FL).
   lakeKey?: string;
+  // Made once when the angler taps Save and sent as client_id, so a retried
+  // upload (offline queue, flaky signal) can never create a second catch.
+  clientId?: string;
 };
 
 export type ActiveLake = {
@@ -226,6 +231,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     waterTemp: record.water_temp ?? undefined,
     waterTempSource: record.water_temp_source || undefined,
     lakeKey: record.lake_key || undefined,
+    clientId: record.client_id || undefined,
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {
@@ -284,6 +290,8 @@ function entryToApiInput(
 
     // Marks the date as the local day (see lib/catch-dates.ts).
     utc_offset_min: -caughtAt.getTimezoneOffset(),
+
+    client_id: entry.clientId,
   };
 }
 
@@ -592,19 +600,65 @@ function getSpeciesLabel(species?: BassSpecies): string {
 // =============================================================================
 // GLOBAL CACHE (The Fix for Stale/Slow Data)
 // =============================================================================
+// Everything below is per account (lib/account-scope.ts): two people on one
+// phone never see or upload each other's catches.
 let globalEntriesCache: CatchEntry[] | null = null;
+let globalEntriesAccount: string | null = null;   // whose catches globalEntriesCache holds
 const API_CACHE_KEY = "bc_api_catches_cache";
 const LAST_CATCH_DEFAULTS_KEY = "bc_last_catch_defaults";
+const OFFLINE_KEY = "offline_catches";
+
+function setGlobalEntries(entries: CatchEntry[] | null) {
+  globalEntriesCache = entries;
+  globalEntriesAccount = getAccount();
+}
+
+/** The in-memory list, only if it belongs to the signed-in account. */
+function currentGlobalEntries(): CatchEntry[] | null {
+  return globalEntriesAccount === getAccount() ? globalEntriesCache : null;
+}
+
+// A previous account's list must never be shown or reused. On sign-out, its copy
+// of the server list is removed from the phone too (unsent catches stay, and
+// upload when that person signs back in).
+onAccountChange((next, previous) => {
+  globalEntriesCache = null;
+  globalEntriesAccount = null;
+  if (!next && previous) removeScoped(API_CACHE_KEY, previous);
+});
 
 // Offline copy of the server list. With a long history it can exceed the WebView's
 // storage quota; skip the copy then instead of throwing out of a fetch/save/delete.
 function saveCatchCache(entries: CatchEntry[]) {
+  writeScoped(API_CACHE_KEY, JSON.stringify(entries));
+}
+
+function readOfflineCatches(): CatchEntry[] {
   try {
-    localStorage.setItem(API_CACHE_KEY, JSON.stringify(entries));
+    return JSON.parse(localStorage.getItem(queueKey(OFFLINE_KEY)) || "[]");
   } catch {
-    /* storage full: keep going without the offline copy */
+    return [];
   }
 }
+
+/** Unsent catches for this account. Throws if storage is full (the caller tells the angler). */
+function writeOfflineCatches(entries: CatchEntry[]) {
+  localStorage.setItem(queueKey(OFFLINE_KEY), JSON.stringify(entries));
+}
+
+/** Server list + unsent catches stored on this device for the signed-in account. */
+function loadLocalEntries(): CatchEntry[] {
+  let cachedEntries: CatchEntry[] = [];
+  try {
+    cachedEntries = JSON.parse(readScoped(API_CACHE_KEY) || "[]");
+  } catch {
+    cachedEntries = [];
+  }
+  const offlineEntries = getAccount() ? readOfflineCatches() : [];
+  const offlineIds = new Set(offlineEntries.map((e) => e.id));
+  return [...offlineEntries, ...cachedEntries.filter((e) => !offlineIds.has(e.id))];
+}
+
 
 // Store last used lure/color/species for auto-population
 type LastCatchDefaults = {
@@ -621,12 +675,12 @@ function saveLastCatchDefaults(lure: string, color: string, species: BassSpecies
     species,
     timestamp: Date.now(),
   };
-  localStorage.setItem(LAST_CATCH_DEFAULTS_KEY, JSON.stringify(defaults));
+  writeScoped(LAST_CATCH_DEFAULTS_KEY, JSON.stringify(defaults));
 }
 
 function loadLastCatchDefaults(): LastCatchDefaults | null {
   try {
-    const stored = localStorage.getItem(LAST_CATCH_DEFAULTS_KEY);
+    const stored = readScoped(LAST_CATCH_DEFAULTS_KEY);
     if (!stored) return null;
     const defaults: LastCatchDefaults = JSON.parse(stored);
     // Only use if within 24 hours
@@ -650,7 +704,7 @@ export function onEntriesUpdate(callback: () => void): () => void {
 
 // Direct access to global cache - bypasses React state for marker rendering
 export function getGlobalEntries(): CatchEntry[] {
-  return globalEntriesCache || [];
+  return currentGlobalEntries() || [];
 }
 
 // GLOBAL sync lock - shared across ALL useCatchLog instances to prevent duplicate syncs
@@ -668,37 +722,26 @@ export function useCatchLog(
   const { getToken, isSignedIn } = usePlatformAuth();
   // Get native auth credentials for mobile endpoints
   const nativeAuth = useNativeAuth();
-  const OFFLINE_KEY = "offline_catches";
-
   const [state, setState] = useState<CatchLogState>(() => {
     // Load from globalEntriesCache if available (preserves data across component remounts)
     // Otherwise load from localStorage
-    if (globalEntriesCache && globalEntriesCache.length > 0) {
-      console.log('[CatchLog] INIT - source: globalEntriesCache, entries:', globalEntriesCache.length);
+    const mem = currentGlobalEntries();
+    if (mem && mem.length > 0) {
+      console.log('[CatchLog] INIT - source: globalEntriesCache, entries:', mem.length);
       return {
         isOpen: false,
         view: "list",
-        entries: globalEntriesCache,
+        entries: mem,
         selectedEntry: null,
         isEditing: false,
         visibleCount: ENTRIES_PER_PAGE,
       };
     }
 
-    // No cache - load from localStorage
-    const cached = localStorage.getItem(API_CACHE_KEY);
-    const offline = localStorage.getItem(OFFLINE_KEY);
-    const cachedEntries: CatchEntry[] = cached ? JSON.parse(cached) : [];
-    const offlineEntries: CatchEntry[] = offline ? JSON.parse(offline) : [];
-
-    // Merge offline + cached, keeping offline entries that aren't already in cache
-    const offlineIds = new Set(offlineEntries.map(e => e.id));
-    const uniqueCached = cachedEntries.filter(e => !offlineIds.has(e.id));
-    const initialEntries = [...offlineEntries, ...uniqueCached];
-
-    console.log('[CatchLog] INIT - source: localStorage, cached:', cachedEntries.length, 'offline:', offlineEntries.length, 'merged:', initialEntries.length);
-
-    if (initialEntries.length > 0) globalEntriesCache = initialEntries;
+    // No cache - load this account's copy from device storage
+    const initialEntries = loadLocalEntries();
+    console.log('[CatchLog] INIT - source: localStorage, entries:', initialEntries.length);
+    if (initialEntries.length > 0) setGlobalEntries(initialEntries);
 
     return {
       isOpen: false,
@@ -716,21 +759,15 @@ export function useCatchLog(
   // Version counter to signal when entries change (helps trigger re-renders in consumers)
   const [entriesVersion, setEntriesVersion] = useState(0);
 
-  const getOfflineCatches = useCallback((): CatchEntry[] => {
-    try {
-      const stored = localStorage.getItem(OFFLINE_KEY);
-      return stored ? JSON.parse(stored) : [];
-    } catch (e) {
-      console.error(e);
-      return [];
-    }
-  }, []);
+  const getOfflineCatches = useCallback((): CatchEntry[] => readOfflineCatches(), []);
 
   const fetchCatches = useCallback(async () => {
     if (state.entries.length === 0) setIsLoading(true);
     setError(null);
     try {
       let apiEntries: CatchEntry[] = [];
+      let fetchedOk = false;           // the server answered (an empty list is a real answer)
+      const fetchAccount = getAccount();
 
       const isNative = isNativePlatform();
       const hasNativeAuth = !!(nativeAuth.userEmail && nativeAuth.userId);
@@ -744,6 +781,7 @@ export function useCatchLog(
           const records = await listAllCatches((limit, offset) =>
             listCatchesMobile(nativeAuth.userEmail!, nativeAuth.userId!, limit, offset));
           apiEntries = records.map(apiRecordToEntry);
+          fetchedOk = true;
         } catch (apiErr) {
           console.warn("Mobile catch fetch failed:", apiErr);
         }
@@ -754,6 +792,7 @@ export function useCatchLog(
           try {
             const records = await listAllCatches((limit, offset) => listCatches(token, limit, offset));
             apiEntries = records.map(apiRecordToEntry);
+            fetchedOk = true;
           } catch (apiErr) {
             console.warn("Background fetch failed:", apiErr);
           }
@@ -765,22 +804,17 @@ export function useCatchLog(
         return;
       }
 
+      // Signed out or switched accounts while the request was out: drop the answer
+      if (getAccount() !== fetchAccount) return;
+
       // Filter out offline catches that have been synced (exist on server)
-      // Match by caughtAt time + lake + weight to detect duplicates
       const offline = getOfflineCatches();
-      const trulyOffline = offline.filter((offlineEntry) => {
-        const matchesServerEntry = apiEntries.some((apiEntry) =>
-          apiEntry.caughtAt === offlineEntry.caughtAt &&
-          apiEntry.lakeName === offlineEntry.lakeName &&
-          apiEntry.weight === offlineEntry.weight
-        );
-        return !matchesServerEntry; // Keep only if NOT on server
-      });
+      const trulyOffline = offline.filter((offlineEntry) => !isOnServer(offlineEntry, apiEntries));
 
       // Update offline storage with only truly offline catches
       if (trulyOffline.length !== offline.length) {
         console.log(`[CatchLog] Cleaned ${offline.length - trulyOffline.length} synced catches from offline storage`);
-        localStorage.setItem(OFFLINE_KEY, JSON.stringify(trulyOffline));
+        try { writeOfflineCatches(trulyOffline); } catch { /* storage full: cleaned next time */ }
       }
 
       // Also preserve any local-only entries from current state that aren't in API
@@ -798,11 +832,12 @@ export function useCatchLog(
       if (localOnlyEntries.length > 0) {
         console.log('[CatchLog] Found', localOnlyEntries.length, 'local-only entries, preserving them');
         const updatedOffline = [...localOnlyEntries, ...trulyOffline];
-        localStorage.setItem(OFFLINE_KEY, JSON.stringify(updatedOffline));
+        try { writeOfflineCatches(updatedOffline); } catch { /* storage full */ }
       }
 
-      // If API fetch failed (no apiEntries) and no offline catches, preserve existing cache
-      if (apiEntries.length === 0 && trulyOffline.length === 0 && localOnlyEntries.length === 0) {
+      // If the fetch FAILED and nothing is waiting to upload, keep showing the cached list.
+      // (A successful empty answer, e.g. a new account, must replace it.)
+      if (!fetchedOk && trulyOffline.length === 0 && localOnlyEntries.length === 0) {
         console.log('[CatchLog] Offline or API failed - preserving cached data');
         setIsLoading(false);
         return;
@@ -810,10 +845,10 @@ export function useCatchLog(
 
       const mergedEntries = [...demoEntries, ...localOnlyEntries, ...trulyOffline, ...apiEntries];
       console.log('[CatchLog] FETCH COMPLETE - apiEntries:', apiEntries.length, 'trulyOffline:', trulyOffline.length, 'localOnly:', localOnlyEntries.length, 'demo:', demoEntries.length, 'merged:', mergedEntries.length);
-      globalEntriesCache = mergedEntries;
+      setGlobalEntries(mergedEntries);
 
-      // Only update API cache if we actually got data from the API
-      if (apiEntries.length > 0) {
+      // Only update the offline copy when the server actually answered
+      if (fetchedOk) {
         saveCatchCache(apiEntries);
       }
 
@@ -854,6 +889,15 @@ export function useCatchLog(
 
   // Track which auth credentials we've fetched for
   const lastFetchedAuthRef = useRef<string | null>(null);
+
+  // Signed in as someone else (or signed out): show only that account's catches
+  useEffect(() => onAccountChange(() => {
+    const entries = loadLocalEntries();
+    setGlobalEntries(entries.length > 0 ? entries : null);
+    lastFetchedAuthRef.current = null;    // fetch the new account's list
+    setState((s) => ({ ...s, entries, selectedEntry: null, isEditing: false, view: "list" }));
+    setEntriesVersion((v) => v + 1);
+  }), []);
 
   useEffect(() => {
     const isNative = isNativePlatform();
@@ -916,12 +960,22 @@ export function useCatchLog(
       return;
     }
 
+    // Upload only as the account these catches belong to
+    const syncAccount = getAccount();
+    if (!syncAccount || (isNative && nativeAuth.userEmail?.toLowerCase() !== syncAccount)) {
+      console.log('[CatchLog] syncOfflineCatches: account not confirmed, skipping');
+      setIsLoading(false);
+      globalSyncInProgress = false;
+      return;
+    }
+
     let syncedCount = 0;
     let photosUploaded = 0;
 
     // Process one catch at a time and update localStorage IMMEDIATELY after each success
     // This prevents re-syncing if interrupted
     for (const entry of offline) {
+      if (getAccount() !== syncAccount) break;   // signed out mid-sync: the rest wait for their owner
       try {
         const input = entryToApiInput(entry, activeLake);
         input.source = entry.source || "manual";
@@ -976,7 +1030,7 @@ export function useCatchLog(
         // This prevents re-syncing if the app is interrupted
         const currentOffline = getOfflineCatches();
         const updatedOffline = currentOffline.filter(c => c.id !== entry.id);
-        localStorage.setItem(OFFLINE_KEY, JSON.stringify(updatedOffline));
+        try { writeOfflineCatches(updatedOffline); } catch { /* removed again after the next fetch */ }
         console.log('[CatchLog] Synced catch', entry.id, '- removed from offline storage');
 
         syncedCount++;
@@ -1157,6 +1211,7 @@ export function useCatchLog(
         ...catchData,
         ...(inSession && ctx ? { session: ctx } : {}),
         id: tempId,
+        clientId: catchData.clientId || newClientId(),
         createdAt: new Date().toISOString(),
         isOffline: false,
       };
@@ -1179,7 +1234,7 @@ export function useCatchLog(
         const savedEntry = { ...newEntry, id: response.catch_id };
         if (newEntry.session) recordCatch(response.catch_id); // session event (catch also carries session_id)
         const newEntries = [savedEntry, ...state.entries];
-        globalEntriesCache = newEntries;
+        setGlobalEntries(newEntries);
         setState((s) => ({
           ...s,
           entries: newEntries,
@@ -1197,10 +1252,7 @@ export function useCatchLog(
         const offlineEntry = { ...newEntry, isOffline: true };
         try {
           const currentOffline = getOfflineCatches();
-          localStorage.setItem(
-            OFFLINE_KEY,
-            JSON.stringify([offlineEntry, ...currentOffline]),
-          );
+          writeOfflineCatches([offlineEntry, ...currentOffline]);
           const newEntries = [offlineEntry, ...state.entries];
           setState((s) => ({
             ...s,
@@ -1238,13 +1290,13 @@ export function useCatchLog(
       });
 
       // Use globalEntriesCache to avoid stale closure issues with state.entries
-      const currentEntries = globalEntriesCache || state.entries;
+      const currentEntries = currentGlobalEntries() || state.entries;
       console.log("[CatchLog] Current entries count:", currentEntries.length);
 
       const updatedEntries = currentEntries.map((c) =>
         c.id === id ? { ...c, ...updates } : c,
       );
-      globalEntriesCache = updatedEntries;
+      setGlobalEntries(updatedEntries);
 
       const updatedEntry = updatedEntries.find((c) => c.id === id);
       console.log("[CatchLog] Optimistic update applied:", {
@@ -1267,11 +1319,11 @@ export function useCatchLog(
         if (isOfflineCatch) {
           // Offline catches: update in localStorage only, skip API
           console.log("[CatchLog] Updating offline catch locally:", id);
-          const offlineCatches = JSON.parse(localStorage.getItem(OFFLINE_KEY) || "[]");
+          const offlineCatches = getOfflineCatches();
           const updatedOffline = offlineCatches.map((c: CatchEntry) =>
             c.id === id ? { ...c, ...updates } : c
           );
-          localStorage.setItem(OFFLINE_KEY, JSON.stringify(updatedOffline));
+          writeOfflineCatches(updatedOffline);
           console.log("[CatchLog] Offline catch updated in localStorage");
         } else {
           // Online catches: update via API
@@ -1321,9 +1373,9 @@ export function useCatchLog(
   const deleteCatch = useCallback(
     async (id: string) => {
       // Use globalEntriesCache to avoid stale closure issues
-      const currentEntries = globalEntriesCache || state.entries;
+      const currentEntries = currentGlobalEntries() || state.entries;
       const remaining = currentEntries.filter((c) => c.id !== id);
-      globalEntriesCache = remaining;
+      setGlobalEntries(remaining);
       setState((s) => ({
         ...s,
         entries: remaining,
@@ -1349,10 +1401,7 @@ export function useCatchLog(
       } catch (err) {
         if (id.startsWith("offline-")) {
           const offline = getOfflineCatches();
-          localStorage.setItem(
-            OFFLINE_KEY,
-            JSON.stringify(offline.filter((c) => c.id !== id)),
-          );
+          try { writeOfflineCatches(offline.filter((c) => c.id !== id)); } catch { /* storage full */ }
         } else {
           console.error("Delete failed", err);
           fetchCatches();

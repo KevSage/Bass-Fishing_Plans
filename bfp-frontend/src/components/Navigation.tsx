@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { confirmSignOut } from "@/lib/account-scope";
 import { clearUserLakes } from "@/lib/user-lakes-store";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -116,6 +117,7 @@ export function Navigation() {
   const isActive = (path: string) => location.pathname === path;
 
   const handleSignOut = async () => {
+    if (!confirmSignOut()) return;   // unsent catches stay on the phone; this only tells the angler
     await signOut();
     clearUserLakes();
     setUserMenuOpen(false);

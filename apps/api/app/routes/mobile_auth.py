@@ -1446,6 +1446,7 @@ class MobileCreateCatchRequest(BaseModel):
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
     session_id: Optional[str] = None
     utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
+    client_id: Optional[str] = None  # one per catch, made at Save; retries return the same row
 
 
 @router.post("/create-catch")
@@ -1459,7 +1460,7 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
     catch_store = CatchStore()
 
     try:
-        catch_id = catch_store.create(
+        catch_id, created = catch_store.create_or_get(
             email=request.email,
             date=request.date,
             species=request.species,
@@ -1486,7 +1487,10 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
             weather_source=request.weather_source,
             session_id=request.session_id,
             utc_offset_min=request.utc_offset_min,
+            client_id=request.client_id,
         )
+        if not created:  # a retried save: same row, no second weather fill
+            return {"success": True, "catch_id": catch_id, "duplicate": True}
         schedule_fill(background_tasks, catch_id, request.email)  # historical weather + USGS water temp
         return {"success": True, "catch_id": catch_id}
     except Exception as e:

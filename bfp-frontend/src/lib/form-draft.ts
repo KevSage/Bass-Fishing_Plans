@@ -6,8 +6,10 @@
 
 import { Preferences } from "@capacitor/preferences";
 import { isNativePlatform } from "./platform";
+import { getAccount } from "./account-scope";
 
-const DRAFT_KEY = "bc_catch_form_draft";
+// One draft per account: a draft never follows a different person who signs in
+const draftKey = () => `bc_catch_form_draft:${getAccount() ?? "anon"}`;
 const DRAFT_EXPIRY_MS = 60 * 60 * 1000; // 1 hour
 
 export type CatchFormDraft = {
@@ -35,7 +37,12 @@ export type CatchFormDraft = {
 };
 
 // In-memory fallback for when both storage methods fail
-let memoryDraft: { draft: CatchFormDraft; savedAt: number } | null = null;
+let memoryDraft: { draft: CatchFormDraft; savedAt: number; account?: string | null } | null = null;
+
+/** Forget an in-memory draft that belongs to a different account. */
+function dropForeignDraft() {
+  if (memoryDraft && memoryDraft.account !== getAccount()) memoryDraft = null;
+}
 
 export async function saveCatchFormDraftAsync(draft: CatchFormDraft): Promise<void> {
   try {
@@ -54,7 +61,7 @@ export async function saveCatchFormDraftAsync(draft: CatchFormDraft): Promise<vo
     if (previewSizeKB > 500) {
       console.log("[Draft] PhotoPreview too large (" + previewSizeKB.toFixed(0) + "KB), storing in memory only");
       // Store full draft in memory, minimal draft in Preferences
-      memoryDraft = { draft, savedAt: Date.now() };
+      memoryDraft = { draft, savedAt: Date.now(), account: getAccount() };
       draftToSave = { ...draft, photoPreview: "__MEMORY__" };
     }
 
@@ -66,17 +73,17 @@ export async function saveCatchFormDraftAsync(draft: CatchFormDraft): Promise<vo
 
     if (isNativePlatform()) {
       // Use Capacitor Preferences for native
-      await Preferences.set({ key: DRAFT_KEY, value: payload });
+      await Preferences.set({ key: draftKey(), value: payload });
       console.log("[Draft] Save successful (Capacitor Preferences)");
     } else {
       // Use localStorage for web
-      localStorage.setItem(DRAFT_KEY, payload);
+      localStorage.setItem(draftKey(), payload);
       console.log("[Draft] Save successful (localStorage)");
     }
   } catch (e) {
     console.error("[Draft] Failed to save form draft:", e);
     // Always save to memory as fallback
-    memoryDraft = { draft, savedAt: Date.now() };
+    memoryDraft = { draft, savedAt: Date.now(), account: getAccount() };
     console.log("[Draft] Saved to memory as fallback");
   }
 }
@@ -88,19 +95,20 @@ export function saveCatchFormDraft(draft: CatchFormDraft): void {
     console.error("[Draft] Async save failed:", e);
   });
   // Also store in memory immediately as backup
-  memoryDraft = { draft, savedAt: Date.now() };
+  memoryDraft = { draft, savedAt: Date.now(), account: getAccount() };
 }
 
 export async function loadCatchFormDraftAsync(): Promise<CatchFormDraft | null> {
+  dropForeignDraft();
   try {
     let stored: string | null = null;
 
     if (isNativePlatform()) {
-      const result = await Preferences.get({ key: DRAFT_KEY });
+      const result = await Preferences.get({ key: draftKey() });
       stored = result.value;
       console.log("[Draft] Loading from Capacitor Preferences, stored:", !!stored);
     } else {
-      stored = localStorage.getItem(DRAFT_KEY);
+      stored = localStorage.getItem(draftKey());
       console.log("[Draft] Loading from localStorage, stored:", !!stored);
     }
 
@@ -160,6 +168,7 @@ export async function loadCatchFormDraftAsync(): Promise<CatchFormDraft | null> 
 
 // Sync wrapper - returns null, caller should use async version
 export function loadCatchFormDraft(): CatchFormDraft | null {
+  dropForeignDraft();
   // For sync access, only memory draft is available
   if (memoryDraft && Date.now() - memoryDraft.savedAt <= DRAFT_EXPIRY_MS) {
     console.log("[Draft] Sync load: returning memory draft");
@@ -174,9 +183,9 @@ export async function clearCatchFormDraftAsync(): Promise<void> {
   try {
     memoryDraft = null;
     if (isNativePlatform()) {
-      await Preferences.remove({ key: DRAFT_KEY });
+      await Preferences.remove({ key: draftKey() });
     } else {
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey());
     }
   } catch (e) {
     console.error("[Draft] Failed to clear form draft:", e);
@@ -191,6 +200,7 @@ export function clearCatchFormDraft(): void {
 }
 
 export async function hasCatchFormDraftAsync(): Promise<boolean> {
+  dropForeignDraft();
   try {
     if (memoryDraft && Date.now() - memoryDraft.savedAt <= DRAFT_EXPIRY_MS) {
       return true;
@@ -198,10 +208,10 @@ export async function hasCatchFormDraftAsync(): Promise<boolean> {
 
     let stored: string | null = null;
     if (isNativePlatform()) {
-      const result = await Preferences.get({ key: DRAFT_KEY });
+      const result = await Preferences.get({ key: draftKey() });
       stored = result.value;
     } else {
-      stored = localStorage.getItem(DRAFT_KEY);
+      stored = localStorage.getItem(draftKey());
     }
 
     if (!stored) return false;
@@ -213,5 +223,6 @@ export async function hasCatchFormDraftAsync(): Promise<boolean> {
 }
 
 export function hasCatchFormDraft(): boolean {
+  dropForeignDraft();
   return memoryDraft !== null && Date.now() - memoryDraft.savedAt <= DRAFT_EXPIRY_MS;
 }

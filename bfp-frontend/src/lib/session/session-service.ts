@@ -19,6 +19,7 @@
 // 30 m GPS accuracy, flagged "GPS weak" from 10-30 m, explicit states for dry /
 // no data / unmapped, and the trace breaks at gaps instead of bridging them.
 
+import { getAccount } from "@/lib/account-scope";
 import { setAwakeReason } from "@/lib/keep-awake";
 import {
   DepthModel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, loadConfidence, surfaceFt,
@@ -66,6 +67,8 @@ export type SessionStatus = "idle" | "active" | "paused" | "ended";
 export type SessionState = {
   status: SessionStatus;
   id: string | null;
+  /** Account that started the session (lib/account-scope). Its data only uploads as that account. */
+  account?: string | null;
   preview: boolean;
   identity: SessionIdentity | null;
   startedAt: number | null;
@@ -134,9 +137,15 @@ let lastTrackUpload = 0;
 let syncing = false;
 let depthPending = false;   // true until we know whether this lake has a depth map
 
+// `account`: who the session belongs to. Items only upload while that account is
+// signed in, so a second person signing in on this phone never receives them.
+// Items queued before Dec 2026 have none and upload as whoever is signed in.
 type QueueItem =
-  | { kind: "event"; sessionId: string; event: { id: string; type: string; ts: string; schema_version: number; payload: any } }
-  | { kind: "header"; sessionId: string; withTrack: boolean; body: any };   // body: snapshot at queue time
+  | { kind: "event"; sessionId: string; account?: string; event: { id: string; type: string; ts: string; schema_version: number; payload: any } }
+  | { kind: "header"; sessionId: string; account?: string; withTrack: boolean; body: any };   // body: snapshot at queue time
+
+/** The account this session's queued data belongs to. */
+const owner = (): string | undefined => state.account || getAccount() || undefined;
 
 // ---------------------------------------------------------------- helpers
 const uuid = (): string =>
@@ -287,7 +296,7 @@ function slimWeather(d: any) {
 function addEvent(type: string, payload: any = {}, ts = Date.now()) {
   if (!state.id || state.preview) return;
   const q = readQueue();
-  q.push({ kind: "event", sessionId: state.id, event: { id: uuid(), type, ts: new Date(ts).toISOString(), schema_version: SCHEMA_VERSION, payload } });
+  q.push({ kind: "event", sessionId: state.id, account: owner(), event: { id: uuid(), type, ts: new Date(ts).toISOString(), schema_version: SCHEMA_VERSION, payload } });
   writeQueue(q);
 }
 
@@ -295,7 +304,7 @@ function queueHeader(withTrack: boolean) {
   if (!state.id || state.preview) return;
   // A newer header replaces older ones for the session (a track-less one never replaces one with a track).
   const q = readQueue().filter((i) => !(i.kind === "header" && i.sessionId === state.id && (!i.withTrack || withTrack)));
-  q.push({ kind: "header", sessionId: state.id, withTrack, body: headerBody(withTrack, state) });
+  q.push({ kind: "header", sessionId: state.id, account: owner(), withTrack, body: headerBody(withTrack, state) });
   writeQueue(q);
 }
 
@@ -351,13 +360,17 @@ export async function syncNow(): Promise<void> {
   try {
     const base = getApiBaseUrl();
     const email = await authEmail();
+    const me = (email || getAccount() || "").toLowerCase();
+    if (!me) return;                                   // nobody signed in: everything waits
+    const mine = (i: QueueItem) => !i.account || i.account === me;
+    const currentIsMine = !state.account || state.account === me;
     let q = readQueue();
     // Events first (batched per session), then headers.
     const bySession = new Map<string, QueueItem[]>();
-    q.forEach((i) => i.kind === "event" && bySession.set(i.sessionId, [...(bySession.get(i.sessionId) || []), i]));
+    q.forEach((i) => i.kind === "event" && mine(i) && bySession.set(i.sessionId, [...(bySession.get(i.sessionId) || []), i]));
     for (const [sid, items] of bySession) {
       // The session row must exist before events reference it.
-      if (sid === state.id && !(await putHeader(base, sid, false, email, headerBody(false, state)))) return;
+      if (sid === state.id && !(currentIsMine && await putHeader(base, sid, false, email, headerBody(false, state)))) return;
       const res = await fetch(`${base}/mobile-auth/sessions/${sid}/events`, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, events: items.map((i) => (i as any).event) }),
@@ -369,7 +382,7 @@ export async function syncNow(): Promise<void> {
         writeQueue(q);
       } else return;
     }
-    for (const h of readQueue().filter((i) => i.kind === "header") as Extract<QueueItem, { kind: "header" }>[]) {
+    for (const h of readQueue().filter((i) => i.kind === "header" && mine(i)) as Extract<QueueItem, { kind: "header" }>[]) {
       // Current session: send fresh values. Older sessions: the snapshot queued with them.
       const body = h.sessionId === state.id ? headerBody(h.withTrack, state) : h.body;
       if (!(await putHeader(base, h.sessionId, h.withTrack, email, body))) return;
@@ -586,7 +599,7 @@ export async function startSession(identity: SessionIdentity, at: LatLng): Promi
   const src = createLocationSource();
   const now = Date.now();
   anchor = at;
-  state = { ...initial(), status: "active", id: uuid(), identity, startedAt: now, locationSource: src.kind };
+  state = { ...initial(), status: "active", id: uuid(), account: getAccount(), identity, startedAt: now, locationSource: src.kind };
   source = src;
   const res = await src.start((f) => onFix(f));
   if (!res.ok) {

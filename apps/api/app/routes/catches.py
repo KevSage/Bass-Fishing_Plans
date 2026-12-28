@@ -47,6 +47,7 @@ class CreateCatchRequest(BaseModel):
     sky_condition: Optional[str] = None
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
     utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
+    client_id: Optional[str] = None  # one per catch, made at Save; retries return the same row
 
 
 class CatchResponse(BaseModel):
@@ -78,6 +79,7 @@ class CatchResponse(BaseModel):
     water_temp: Optional[float] = None
     water_temp_source: Optional[str] = None
     lake_key: Optional[str] = None
+    client_id: Optional[str] = None
 
 
 # =============================================================================
@@ -96,7 +98,7 @@ async def create_catch(
     email = await verify_clerk_session(authorization)
     
     # Create the catch
-    catch_id = catch_store.create(
+    catch_id, created = catch_store.create_or_get(
         email=email,
         date=request.date,
         species=request.species,
@@ -122,7 +124,10 @@ async def create_catch(
         sky_condition=request.sky_condition,
         weather_source=request.weather_source,
         utc_offset_min=request.utc_offset_min,
+        client_id=request.client_id,
     )
+    if not created:  # a retried save: no second weather fill, count or alert
+        return {"success": True, "catch_id": catch_id, "duplicate": True}
     schedule_fill(background_tasks, catch_id, email)  # historical weather + USGS water temp
 
     # If this is a custom lake, increment catch count
@@ -192,6 +197,7 @@ async def list_catches(
                 water_temp=c.water_temp,
                 water_temp_source=c.water_temp_source,
                 lake_key=c.lake_key,
+                client_id=c.client_id,
             ).model_dump()
             for c in catches
         ],
@@ -249,6 +255,7 @@ async def get_catch(
             water_temp=catch.water_temp,
             water_temp_source=catch.water_temp_source,
             lake_key=catch.lake_key,
+            client_id=catch.client_id,
         ).model_dump()
     }
 
@@ -419,6 +426,7 @@ async def list_catches_by_lake(
                 water_temp=c.water_temp,
                 water_temp_source=c.water_temp_source,
                 lake_key=c.lake_key,
+                client_id=c.client_id,
             ).model_dump()
             for c in catches
         ],

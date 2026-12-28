@@ -26,4 +26,8 @@ describe("listAllCatches", () => {
     expect(all).toHaveLength(2);
     expect(n).toBe(1);
   });
+
+  it("a server read error (200 + error) is a failure, not an empty history", async () => {
+    await expect(listAllCatches(async () => ({ catches: [], total: 0, error: "db down" }))).rejects.toThrow(/unavailable/);
+  });
 });

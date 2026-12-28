@@ -1,3 +1,4 @@
+import { readScoped, writeScoped } from "@/lib/account-scope";
 /**
  * Demo Catches for iOS App Store Screenshots
  *
@@ -107,8 +108,7 @@ export function injectDemoCatches(): void {
   console.log("[Demo] injectDemoCatches called, ENABLE_DEMO_CATCHES:", ENABLE_DEMO_CATCHES);
   if (!ENABLE_DEMO_CATCHES) return;
 
-  const CACHE_KEY = "bc_api_catches_cache";
-  const existing: unknown[] = JSON.parse(localStorage.getItem(CACHE_KEY) || "[]");
+  const existing: unknown[] = JSON.parse(readScoped("bc_api_catches_cache") || "[]");
   console.log("[Demo] Existing cache entries:", existing.length);
 
   // Always replace demo catches to ensure fresh coordinates
@@ -122,6 +122,6 @@ export function injectDemoCatches(): void {
   }));
 
   const merged = [...demoCatchesWithLakeCoords, ...nonDemoEntries];
-  localStorage.setItem(CACHE_KEY, JSON.stringify(merged));
+  writeScoped("bc_api_catches_cache", JSON.stringify(merged));
   console.log(`[Demo] Injected ${DEMO_CATCHES.length} demo catches for Lake Lanier (total: ${merged.length})`);
 }
