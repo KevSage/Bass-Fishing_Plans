@@ -20,10 +20,17 @@ class NidNameTests(unittest.TestCase):
         self.assertEqual(clean("LAKE TOWNSEND DAM"), "Lake Townsend")
         self.assertEqual(clean("Middleton Reservoir Dam No 2"), "Middleton Reservoir")
 
+    def test_leftover_dam_text_is_cleaned(self):
+        self.assertEqual(clean("Lake Dalecarlia Dam (East)"), "Lake Dalecarlia")
+        self.assertEqual(clean("Dark Brook Reservoir Dam &"), "Dark Brook Reservoir")
+        self.assertEqual(clean("Conway Rose Dam, Lake Wackena"), "Lake Wackena")
+        self.assertEqual(clean("Blue Lake Dam, Eagle Valley Lake"), "Blue Lake")
+        self.assertEqual(clean("Turtle Lake (Upper)"), "Turtle Lake (Upper)")   # may be a different lake
+
     def test_structures_and_industrial_water_are_not_lakes(self):
         for n in ("Juliette Power Dam", "Toledo Bend Saddle Dike 2", "Plant Scherer Main Storage Pond Dam",
                   "Nekoosa Packaging Wastewater Pond 6 Dam", "Upper Lake Fork Creek WS SCS Site 10a Dam",
-                  "Ash Pond Dam", "Kentucky River Lock and Dam 1"):
+                  "Ash Pond Dam", "Kentucky River Lock and Dam 1", "Boron Tails Pond 6 Dam"):
             self.assertIsNone(clean(n), n)
 
     def test_other_names_win_and_former_names_become_alternates(self):
@@ -85,6 +92,23 @@ class ApplyNidTests(unittest.TestCase):
         wi.apply_nid("MS", rows, set(), matches)
         self.assertEqual(rows[0]["name"], "Ross Barnett Reservoir")      # the first (largest) dam wins
         self.assertEqual(rows[0]["aliases"], ["White Lake", "Some Other Reservoir"])
+
+    def test_a_variant_of_the_same_name_never_replaces_it(self):
+        for old, new in [("De Queen Lake", "Dequeen Lake"), ("Par Pond", "D.O.E. Savannah River Par Pond Lower"),
+                         ("San Bernard Reservoir Number 3", "San Bernard Reservoir No 1"),
+                         ("Upper Lake Toxaway", "Lake Toxaway Lower"), ("Jesse McNeel Lake Number 5", "Jesse Mcneel Lake No 5")]:
+            rows = [_row("1", old, "P1", 1600, by_point=True)]
+            out = wi.apply_nid("AR", rows, set(), [(_nid("X", new, 1700), _poly("P1", 1600))])
+            self.assertEqual(rows[0]["name"], old, old)
+            self.assertIn(new, rows[0]["aliases"])
+            self.assertEqual(out["nid_renamed"], [])
+
+    def test_a_name_that_says_nothing_gives_way(self):
+        rows = [_row("1", "Lake 2", "P1", 900, by_point=True)]
+        wi.apply_nid("TX", rows, set(), [(_nid("X", "Kaufman City Lake", 950), _poly("P1", 900))])
+        self.assertEqual(rows[0]["name"], "Kaufman City Lake")
+        self.assertTrue(wi.same_base("Spring Pond", "Upper Spring Pond"))
+        self.assertFalse(wi.same_base("Hammond Lake", "Ray Roberts Lake"))
 
     def test_polygon_labelled_with_an_unindexed_gnis_id_is_still_added(self):
         rows = []

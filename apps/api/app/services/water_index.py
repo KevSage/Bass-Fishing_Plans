@@ -373,6 +373,24 @@ def pick_polygon(feats: List[Dict[str, Any]], nid_acres: float) -> Optional[Dict
     return best
 
 
+# Words that tell variants of one name apart without changing which lake it is
+VARIANT_WORDS = {"upper", "lower", "north", "south", "east", "west", "middle", "main", "no", "number",
+                 "city", "park", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"}
+
+
+def same_base(a: str, b: str) -> bool:
+    """True when two names are spellings or variants of one name ("De Queen Lake" /
+    "Dequeen Lake", "Par Pond" / "D.O.E. Savannah River Par Pond Lower", "San Bernard
+    Reservoir Number 3" / "... No 1"). Renaming then only trades a good name for a
+    worse or ambiguous one, so the dam's name stays a search alias."""
+    def base(s: str) -> str:
+        return "".join(w for w in core(s).split() if w not in VARIANT_WORDS and not w.isdigit())
+    x, y = base(a), base(b)
+    if not x:
+        return False          # "Lake 2", "Reservoir Number 5": the old name says nothing
+    return not y or x in y or y in x
+
+
 def apply_nid(st: str, rows: List[Dict[str, Any]], claimed: Set[str],
               matches: List[Tuple[Dict[str, Any], Optional[Dict[str, Any]]]]) -> Dict[str, Any]:
     """Fold dam-inventory names into this state's rows (in place). `matches` pairs each
@@ -400,7 +418,8 @@ def apply_nid(st: str, rows: List[Dict[str, Any]], claimed: Set[str],
             new = [n for n in names if core(n) not in mine]
             if not new:
                 continue
-            if row.get("_by_point") and not row.get("_renamed") and core(lake["name"]) in {core(n) for n in new}:
+            if (row.get("_by_point") and not row.get("_renamed") and core(lake["name"]) in {core(n) for n in new}
+                    and not same_base(row["name"], lake["name"])):
                 renamed.append(f"{row['name']} -> {lake['name']} ({row['gnis_id']})")
                 row["aliases"] = [row["name"], *row["aliases"]]
                 row["name"] = lake["name"]
