@@ -53,3 +53,32 @@ export function onRolloutChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
+
+// ---------------------------------------------------------------- Discovery (fishfinder upload + review passes)
+const DISCOVERY_KEY = "bc_flag_discovery";
+
+/** Fishfinder import and Review passes (also needs DISCOVERY_ENABLED on the server). ?discovery=on|off. */
+export function discoveryEnabled(): boolean {
+  const v = storage()?.getItem(DISCOVERY_KEY);
+  if (v === "1") return true;
+  if (v === "0") return false;
+  try {
+    return String((import.meta as any).env?.VITE_DISCOVERY ?? "") === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setDiscovery(on: boolean): void {
+  try {
+    storage()?.setItem(DISCOVERY_KEY, on ? "1" : "0");
+  } catch {
+    /* ignore */
+  }
+  listeners.forEach((fn) => fn());
+}
+
+export function applyDiscoveryParam(search: string): void {
+  const v = new URLSearchParams(search).get("discovery");
+  if (v === "on" || v === "off") setDiscovery(v === "on");
+}

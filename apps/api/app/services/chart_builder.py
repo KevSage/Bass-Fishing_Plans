@@ -121,10 +121,17 @@ class Scan:
 
 def parse_deeper_csv(text: str, *, source: str = "Deeper") -> Scan:
     """Deeper export: latitude,longtitude,depth,temperature,time. GPS rows (1 Hz)
-    and depth rows (~10 Hz) are separate; depths get a position by time."""
+    and depth rows (~10 Hz) are separate; depths get a position by time. Exact
+    duplicate rows are dropped; the depth echoed on GPS rows is not a reading."""
     gps: List[Tuple[int, float, float]] = []
     pings: List[Tuple[int, float]] = []
+    seen = set()
     for row in csv.DictReader(io.StringIO(text)):
+        # Deeper exports repeat some rows exactly (5.6% of the Dec 5, 2026 file): count each once
+        key = tuple(row.values())
+        if key in seen:
+            continue
+        seen.add(key)
         try:
             t = int(float(row["time"]))
         except (KeyError, TypeError, ValueError):
