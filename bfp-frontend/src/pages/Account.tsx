@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNewShell } from "@/hooks/useNewShell";
-import { newShellEnabled, setNewShell } from "@/lib/rollout";
+import { discoveryEnabled, newShellEnabled, setDiscovery, setNewShell } from "@/lib/rollout";
 import { confirmSignOut } from "@/lib/account-scope";
 import { Link, useNavigate } from "react-router-dom";
 import { PlanHistory } from "../components/PlanHistory";
@@ -184,6 +184,7 @@ export function Account() {
   const { signOut, getToken } = usePlatformAuth();
   const shell = useNewShell();
   const [shellPref, setShellPref] = useState(newShellEnabled);
+  const [discoveryPref, setDiscoveryPref] = useState(discoveryEnabled);
   const nativeAuth = useNativeAuth();
   const navigate = useNavigate();
   const [subscription, setSubscription] = useState<SubscriptionData | null>(
@@ -631,6 +632,18 @@ export function Account() {
               style={{ width: 22, height: 22, accentColor: "#328BDC" }}
             />
           </div>
+
+          {shell && (
+            <div className="preference-row">
+              <div className="preference-label">
+                <span className="preference-name">Fishfinder review (preview)</span>
+                <span className="preference-desc">Import Deeper scans and review passes worth revisiting</span>
+              </div>
+              <input type="checkbox" checked={discoveryPref}
+                onChange={(e) => { setDiscovery(e.target.checked); setDiscoveryPref(e.target.checked); }}
+                aria-label="Use fishfinder review" style={{ width: 22, height: 22, accentColor: "#328BDC" }} />
+            </div>
+          )}
 
           <div className="preference-row">
             <div className="preference-label">

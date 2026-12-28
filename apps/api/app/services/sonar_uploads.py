@@ -358,6 +358,12 @@ async def stage(email: str, lake_key: str, text: str, *, label: str = "", lake_n
     scan = f.parse(text)
     water = await water_outline(lake_key, email)
     summary = summarize(scan, water["rings"] if water else None)
+    if f.id == "deeper_csv":
+        # Survey checks for the review screen: lake-local clock, gaps, GPS coverage, unit doubts
+        from app.services import discovery as dv
+        sv = dv.series(text)
+        summary["zone"] = dv.lake_zone(sv["rows"])
+        summary["survey"] = {"counts": sv["counts"], "flags": sv["flags"], "duration_s": sv.get("duration_s", 0)}
     sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
     dup = next((r for r in store.list(email, lake_key, ("added", "processing")) if r["file_sha256"] == sha), None)
     summary["already_added"] = bool(dup)
@@ -409,7 +415,7 @@ async def rebuild(email: str, lake_key: str, *, store: Optional[SonarScanStore] 
         chart_id = charts.create(email, built["meta"], built["grid"], built["conf"], lake_key=lake_key)
         version = 1
     return {"chart_id": chart_id, "before": before, "after": _charted(built["meta"].get("coverage")),
-            "version": version}
+            "version": version, "outline": bool(water and water.get("rings"))}
 
 
 async def add(email: str, scan_id: str, store: Optional[SonarScanStore] = None) -> Dict[str, Any]:
@@ -436,7 +442,9 @@ async def add(email: str, scan_id: str, store: Optional[SonarScanStore] = None) 
         result = {"chart_id": out["chart_id"], "chart_version": out["version"],
                   "newly_charted_acres": gained, "charted_acres": out["after"],
                   "readings_added": 0 if summary.get("already_added") else summary.get("readings"),
-                  "depth_ft": summary.get("depth_ft")}
+                  "depth_ft": summary.get("depth_ft"),
+                  # area is measured inside the lake outline; without one it can't be (chart still built)
+                  "area_measurable": out.get("outline", True)}
         store.set(email, scan_id, status="added", result=result, error=None)
         _discover_quietly(email, store.get(email, scan_id), store)
         return result

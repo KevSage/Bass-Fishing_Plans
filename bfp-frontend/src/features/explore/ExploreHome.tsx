@@ -16,6 +16,7 @@ import {
   useMyWaters, type CarouselItem,
 } from "@/lib/my-waters";
 import { MAP_RETURN_KEY } from "@/lib/shell-nav";
+import { useDiscovery } from "@/hooks/useDiscovery";
 
 const INK = "#080F17";
 const SURFACE = "#101A24";
@@ -63,9 +64,9 @@ export function openMapAt(w: CarouselItem, navigate: ReturnType<typeof useNaviga
   }
 }
 
-function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, busy }: {
+function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, onDepth, busy }: {
   w: CarouselItem; onMap: () => void; onPlan: () => void; onSave: () => void; onClose: () => void;
-  onSetHome: () => void; busy: boolean;
+  onSetHome: () => void; onDepth?: () => void; busy: boolean;
 }) {
   const img = heroUrl(w);
   return (
@@ -114,6 +115,18 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, busy }: {
         </div>
       )}
 
+      {onDepth && w.kind !== "temporary" && (
+        <button onClick={onDepth} style={{ marginTop: 14, width: "100%", display: "flex", alignItems: "center",
+          justifyContent: "space-between", gap: 12, minHeight: 60, padding: "10px 14px", borderRadius: 14, cursor: "pointer",
+          background: SURFACE, border: "1px solid rgba(238,242,247,0.08)", color: "#eef2f7", textAlign: "left" }}>
+          <span>
+            <span style={{ display: "block", fontWeight: 800 }}>Map the bottom</span>
+            <span style={{ color: MUTED, fontSize: 13.5 }}>Add fishfinder data · review your scans</span>
+          </span>
+          <span aria-hidden style={{ color: MUTED, fontSize: 20 }}>›</span>
+        </button>
+      )}
+
       <div style={{ marginTop: 16, background: SURFACE, borderRadius: 14, padding: 16, color: MUTED, fontSize: 14,
         lineHeight: 1.5, border: "1px solid rgba(238,242,247,0.06)" }}>
         Conditions, Quick Picks and your history for this water are coming to this page next.
@@ -124,6 +137,7 @@ function LakePage({ w, onMap, onPlan, onSave, onClose, onSetHome, busy }: {
 
 export function ExploreHome() {
   const navigate = useNavigate();
+  const discovery = useDiscovery();
   const s = useMyWaters();
   const items = useMemo(() => carousel(s), [s]);
   const current = useMemo(() => currentItem(s), [s]);
@@ -219,6 +233,7 @@ export function ExploreHome() {
             onClose={() => dismissTemporary(w.key)}
             onSave={() => run(() => saveWater(w), "Couldn't save this water. Try again.")}
             onSetHome={() => run(() => setHome(w), "Couldn't change your home water. Try again.")}
+            onDepth={discovery ? () => navigate(`/depth/import?lake=${encodeURIComponent(w.key)}`) : undefined}
           />
         ))}
       </div>

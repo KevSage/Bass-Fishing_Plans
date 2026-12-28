@@ -23,7 +23,7 @@ export const TABS: { id: TabId; label: string; path: string }[] = [
 /** Which tab a route belongs to (null: no tab is selected, e.g. Account). */
 export function tabForPath(pathname: string): TabId | null {
   const p = pathname.replace(/\/+$/, "") || "/";
-  if (p === "/members" || p === "/explore" || p.startsWith("/lake-builder")) return "explore";
+  if (p === "/members" || p === "/explore" || p.startsWith("/lake-builder") || p.startsWith("/depth")) return "explore";
   if (p === "/plans" || p.startsWith("/plan")) return "plans";
   if (p === "/insights" || p === "/journey") return "insights";   // Journey lives inside Insights
   if (p === "/lure-library") return "library";

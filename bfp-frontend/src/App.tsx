@@ -13,11 +13,15 @@ import { showTabBar } from "./lib/shell-nav";
 import { sessionVisible, useSession } from "./lib/session/useSession";
 import { Plans } from "./pages/Plans";
 import { ExploreHome } from "./features/explore/ExploreHome";
-import { newShellEnabled } from "./lib/rollout";
+import { newShellEnabled, applyDiscoveryParam } from "./lib/rollout";
+import { useDiscovery } from "./hooks/useDiscovery";
+import { FishfinderImport } from "./features/depth/FishfinderImport";
+import { ScanReview } from "./features/depth/ScanReview";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
 const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
+const ReviewPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ReviewPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -129,7 +133,10 @@ function TopBar() {
 }
 
 // ?shell=new / ?shell=old switches the Clarity 2.0 layout on this device (lib/rollout.ts)
-if (typeof window !== "undefined") applyShellParam(window.location.search);
+if (typeof window !== "undefined") {
+  applyShellParam(window.location.search);
+  applyDiscoveryParam(window.location.search);
+}
 
 export default function App() {
   // Device storage follows the signed-in account (lib/account-scope.ts)
@@ -137,6 +144,7 @@ export default function App() {
 
   // Clarity 2.0 shell (behind a switch; off = today's app)
   const shell = useNewShell();
+  const discovery = useDiscovery();
   const { pathname } = useLocation();
   const session = useSession();
   const tabBar = shell && showTabBar(pathname, {
@@ -181,6 +189,13 @@ export default function App() {
         <Route path="/journey" element={<Journey />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
+        {/* Discovery: fishfinder import + review passes (shell + discovery switches; server: DISCOVERY_ENABLED) */}
+        <Route path="/depth/import" element={shell && discovery
+          ? <><SignedIn><FishfinderImport /></SignedIn><SignedOut><Navigate to="/sign-in" replace /></SignedOut></>
+          : <Navigate to="/members" replace />} />
+        <Route path="/depth/scans/:id/review" element={shell && discovery
+          ? <><SignedIn><ScanReview /></SignedIn><SignedOut><Navigate to="/sign-in" replace /></SignedOut></>
+          : <Navigate to="/members" replace />} />
         <Route
           path="/explore"
           element={
@@ -249,6 +264,9 @@ export default function App() {
             </>
           }
         />
+        {ReviewPreview && (
+          <Route path="/dev/review/:id" element={<React.Suspense fallback={null}><ReviewPreview /></React.Suspense>} />
+        )}
         {BuilderPreview && (
           <Route path="/dev/builder" element={<React.Suspense fallback={null}><BuilderPreview /></React.Suspense>} />
         )}
