@@ -11,6 +11,7 @@ import { MapOrb } from "@/components/MapOrb";
 import { fishAction, tabForPath, TABS, type TabId } from "@/lib/shell-nav";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { openCapture } from "@/lib/capture";
+import { getExploreChosen, openFishSheet } from "@/lib/session/start-flow";
 
 export const TAB_BAR_HEIGHT = 58;   // px, plus the safe-area inset
 
@@ -48,6 +49,10 @@ export default function TabBar() {
       return;
     }
     if (id === "fish") {
+      if (!running) {   // "Where are you fishing?": Explore's selected lake first, never silently
+        openFishSheet(pathname === "/explore" ? getExploreChosen() : null);
+        return;
+      }
       const a = fishAction(running);
       navigate(a.path, { state: a.state });
       return;

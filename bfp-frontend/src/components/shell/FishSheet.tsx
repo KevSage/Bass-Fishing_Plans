@@ -1,0 +1,95 @@
+// src/components/shell/FishSheet.tsx
+//
+// Fish with no session running (Clarity 2.0): "Where are you fishing?"
+//   on recognized water   → Fish [lake] (confirm) · Choose another lake · Start without a lake
+//   off recognized water  → Start here anyway (the chosen lake within 1 km, else no lake)
+//   no location           → why, and what still works (log a catch, choose a lake)
+// Nothing starts until the angler taps; a suggestion never becomes the lake on its own.
+// Sessions record a GPS track, so a session can't start without location.
+
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { begin, offWaterIdentity, onFishSheet, unassigned, whereAmI, type Chosen, type Here } from "@/lib/session/start-flow";
+import { openCapture } from "@/lib/capture";
+import { Close } from "@/design/icons";
+
+export default function FishSheet() {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [here, setHere] = useState<Here | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const locate = (c: Chosen | null) => {
+    setHere(null);
+    setMsg(null);
+    void whereAmI(c).then(setHere);
+  };
+
+  useEffect(() => onFishSheet((c) => { setChosen(c); setOpen(true); locate(c); }), []);
+
+  if (!open) return null;
+  const close = () => { setOpen(false); setHere(null); };
+  const start = async (identity: Parameters<typeof begin>[0], at: Parameters<typeof begin>[1]) => {
+    setBusy(true);
+    const err = await begin(identity, at);
+    setBusy(false);
+    if (err) { setMsg(err); return; }
+    close();
+    navigate("/members", { state: { resumeFish: true } });
+  };
+  const chooseLake = () => { close(); navigate("/explore", { state: { openSearch: Date.now() } }); };
+
+  return (
+    <div className="c2">
+      <div role="dialog" aria-label="Where are you fishing?" className="c2-sheet-backdrop" onClick={close}>
+        <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="c2-row-between" style={{ marginBottom: 8 }}>
+            <div className="c2-sheet__title" style={{ margin: 0 }}>Where are you fishing?</div>
+            <button className="c2-icon-btn" onClick={close} aria-label="Close"><Close /></button>
+          </div>
+          {!here && <p className="c2-muted" style={{ margin: "4px 0 12px" }}>Finding your location…</p>}
+
+          {here?.kind === "water" && (
+            <div className="c2-stack">
+              <p className="c2-muted" style={{ margin: 0 }}>You're on <strong style={{ color: "var(--text)" }}>{here.identity.lakeName}</strong>.</p>
+              <button className="c2-btn c2-btn--primary" disabled={busy} onClick={() => start(here.identity, here.at)}>
+                {busy ? "Starting…" : `Fish ${here.identity.lakeName}`}
+              </button>
+              <button className="c2-btn c2-btn--secondary" onClick={chooseLake}>Choose another lake</button>
+              <button className="c2-btn c2-btn--outline" disabled={busy} onClick={() => start(unassigned(), here.at)}>Start without a lake</button>
+            </div>
+          )}
+
+          {here?.kind === "off-water" && (
+            <div className="c2-stack">
+              <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
+                {chosen ? `You don't seem to be on ${chosen.name} or other mapped water.` : "You don't seem to be on mapped water."}
+                {" "}You can start here and set the lake later.
+              </p>
+              <button className="c2-btn c2-btn--primary" disabled={busy} onClick={() => start(offWaterIdentity(here.at, chosen), here.at)}>
+                {busy ? "Starting…" : "Start here anyway"}
+              </button>
+              <button className="c2-btn c2-btn--secondary" onClick={chooseLake}>Choose a lake</button>
+            </div>
+          )}
+
+          {here?.kind === "no-location" && (
+            <div className="c2-stack">
+              <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
+                {here.reason === "denied"
+                  ? "Location is off for Clarity. A fishing session records your track, so it needs location: turn it on in Settings."
+                  : "Couldn't get your location. A fishing session needs it to record your track."}
+              </p>
+              <button className="c2-btn c2-btn--primary" onClick={() => locate(chosen)}>Try again</button>
+              <button className="c2-btn c2-btn--secondary" onClick={() => { close(); openCapture(); }}>Log a catch instead</button>
+            </div>
+          )}
+
+          {msg && <p role="status" className="c2-caption" style={{ color: "var(--amber)", marginTop: 10 }}>{msg}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}

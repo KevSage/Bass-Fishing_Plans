@@ -9,7 +9,7 @@
 // for lake A can't land under lake B. Deselecting sticks while browsing.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
@@ -22,6 +22,7 @@ import { getLakesSync } from "@/hooks/useLakes";
 import { useMapboxSearch, type MapboxFeature } from "@/hooks/useMapboxSearch";
 import { useLakeHome } from "@/lib/lake-home-api";
 import { fishAction } from "@/lib/shell-nav";
+import { openFishSheet, setExploreChosen } from "@/lib/session/start-flow";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
@@ -284,10 +285,21 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   const item = water ? { ...(savedRec || water), key: waterKey(water), kind: savedRec ? (isHome ? "home" : "saved") : "temporary" } as const : null;
   const onPlan = () => item && openMapAt(item as any, navigate, { openLakePanel: Date.now() });
   const onFish = () => {
-    const a = fishAction(fishing);
-    if (fishing || !item) navigate(a.path, { state: a.state });
-    else openMapAt(item as any, navigate, a.state);
+    if (fishing) { const a = fishAction(true); navigate(a.path, { state: a.state }); return; }
+    openFishSheet(water && water.lat != null && water.lng != null ? { name: water.name, lat: water.lat, lng: water.lng } : null);
   };
+
+  // The Fish tab offers the selected lake first
+  useEffect(() => {
+    setExploreChosen(water && water.lat != null && water.lng != null ? { name: water.name, lat: water.lat, lng: water.lng } : null);
+    return () => setExploreChosen(null);
+  }, [water]);
+
+  // "Choose another lake" from the Fish sheet lands on Explore with search open
+  const location = useLocation();
+  useEffect(() => {
+    if ((location.state as any)?.openSearch) setPanel("search");
+  }, [location.state]);
 
   const addInBuilder = (lat: number, lng: number, label: string | null) =>
     navigate("/lake-builder", { state: { mode: "add", lat, lng, suggestedName: label || "", returnTo: "/explore" } });
