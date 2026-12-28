@@ -5,14 +5,29 @@ Catch storage for user fish catches.
 from __future__ import annotations
 
 import os
+import re
 import uuid
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional, List, Tuple
 
 import psycopg
 from psycopg.rows import dict_row
+
+
+# One row per (account, client_id): an app retry of the same save returns the
+# first row instead of creating a second catch. Partial: older clients send none.
+CLIENT_ID_INDEX = ("CREATE UNIQUE INDEX IF NOT EXISTS idx_catches_client_id "
+                   "ON catches(email, client_id) WHERE client_id IS NOT NULL")
+_CLIENT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
+
+
+def clean_client_id(value: Optional[str]) -> Optional[str]:
+    """A usable client_id or None (bad values are ignored, never fatal)."""
+    if isinstance(value, str) and _CLIENT_ID_RE.match(value.strip()):
+        return value.strip()
+    return None
 
 
 @dataclass(frozen=True)
@@ -59,6 +74,8 @@ class Catch:
     # Stable water key (services/lake_keys.py): cat:/custom:/gnis:/nhd:. Kept in
     # step by the server whenever the lake fields or position change.
     lake_key: Optional[str] = None
+    # Made by the app when the angler taps Save; a retried save returns the same row.
+    client_id: Optional[str] = None
 
 
 class CatchStore:
@@ -125,6 +142,8 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS session_id TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS utc_offset_min INTEGER",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS lake_key TEXT",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS client_id TEXT",
+                CLIENT_ID_INDEX,
             ):
                 conn.execute(ddl)
             conn.execute(
@@ -169,6 +188,7 @@ class CatchStore:
             session_id=row.get("session_id"),
             utc_offset_min=int(row["utc_offset_min"]) if row.get("utc_offset_min") is not None else None,
             lake_key=row.get("lake_key"),
+            client_id=row.get("client_id"),
         )
 
     # -------------------------
@@ -234,6 +254,8 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN session_id TEXT",
                 "ALTER TABLE catches ADD COLUMN utc_offset_min INTEGER",
                 "ALTER TABLE catches ADD COLUMN lake_key TEXT",
+                "ALTER TABLE catches ADD COLUMN client_id TEXT",
+                CLIENT_ID_INDEX,
             ):
                 try:
                     conn.execute(ddl)
@@ -358,12 +380,70 @@ class CatchStore:
         weather_source: Optional[str] = None,
         session_id: Optional[str] = None,
         utc_offset_min: Optional[int] = None,
+        client_id: Optional[str] = None,
     ) -> str:
-        """Create a new catch record. Returns the catch ID.
+        """Create a new catch record. Returns the catch ID (see create_or_get)."""
+        return self.create_or_get(
+            email, date, species, lat, lng, time=time, weight=weight, length=length, lure=lure,
+            color=color, notes=notes, photo_url=photo_url, lake_id=lake_id, lake_type=lake_type,
+            lake_name=lake_name, city=city, state=state, source=source, temp=temp,
+            wind_speed=wind_speed, wind_direction=wind_direction, pressure=pressure,
+            sky_condition=sky_condition, weather_source=weather_source, session_id=session_id,
+            utc_offset_min=utc_offset_min, client_id=client_id,
+        )[0]
 
-        If a duplicate catch exists (same user, date, time, location),
-        returns the existing catch ID instead of creating a new one.
+    def find_by_client_id(self, email: str, client_id: str) -> Optional[str]:
+        email_norm = email.lower().strip()
+        if self._use_pg:
+            with self._pg_conn() as conn:
+                row = conn.execute("SELECT id FROM catches WHERE email = %s AND client_id = %s LIMIT 1",
+                                   (email_norm, client_id)).fetchone()
+        else:
+            with self._sqlite_conn() as conn:
+                row = conn.execute("SELECT id FROM catches WHERE email = ? AND client_id = ? LIMIT 1",
+                                   (email_norm, client_id)).fetchone()
+        return row["id"] if row else None
+
+    def create_or_get(
+        self,
+        email: str,
+        date: str,
+        species: str,
+        lat: float,
+        lng: float,
+        *,
+        time: Optional[str] = None,
+        weight: Optional[float] = None,
+        length: Optional[float] = None,
+        lure: Optional[str] = None,
+        color: Optional[str] = None,
+        notes: Optional[str] = None,
+        photo_url: Optional[str] = None,
+        lake_id: Optional[str] = None,
+        lake_type: str = "unresolved",
+        lake_name: Optional[str] = None,
+        city: Optional[str] = None,
+        state: Optional[str] = None,
+        source: str = "manual",
+        temp: Optional[float] = None,
+        wind_speed: Optional[float] = None,
+        wind_direction: Optional[str] = None,
+        pressure: Optional[float] = None,
+        sky_condition: Optional[str] = None,
+        weather_source: Optional[str] = None,
+        session_id: Optional[str] = None,
+        utc_offset_min: Optional[int] = None,
+        client_id: Optional[str] = None,
+    ) -> Tuple[str, bool]:
+        """Create a catch, or return the one this save already created.
+
+        Returns (catch_id, created). With a client_id (one per catch, made by
+        the app when the angler taps Save) a retry returns the first row, even
+        when two requests race. Two different fish in the same minute and spot
+        are both kept. Without one (older builds) the old heuristic applies:
+        same user, date, time and position within ~10 m is a duplicate.
         """
+        client_id = clean_client_id(client_id)
         email_norm = email.lower().strip()
         # "Hard Labor Creek Reservoir " and "Hard Labor Creek Reservoir" must be one lake
         lake_name = lake_name.strip() if isinstance(lake_name, str) else lake_name
@@ -372,12 +452,35 @@ class CatchStore:
         photo_url = externalize_photo(photo_url)
 
         # Check for duplicate before creating
-        existing_id = self.find_duplicate(email_norm, date, lat, lng, time)
+        existing_id = (self.find_by_client_id(email_norm, client_id) if client_id
+                       else self.find_duplicate(email_norm, date, lat, lng, time))
         if existing_id:
             print(f"[CatchStore] Duplicate catch detected, returning existing: {existing_id}")
-            return existing_id
+            return existing_id, False
 
         catch_id = f"catch_{uuid.uuid4().hex[:12]}"
+        try:
+            self._insert(catch_id, email_norm, date, time, species, weight, length, lure, color, notes,
+                         photo_url, lat, lng, lake_id, lake_type, lake_name, city, state, source, temp,
+                         wind_speed, wind_direction, pressure, sky_condition, weather_source, client_id)
+        except Exception as e:
+            # Lost a race with the same save: the other request's row wins
+            winner = self.find_by_client_id(email_norm, client_id) if client_id else None
+            if winner:
+                print(f"[CatchStore] Concurrent duplicate save, returning existing: {winner}")
+                return winner, False
+            raise
+
+        if session_id:
+            self.update(catch_id, email_norm, session_id=session_id)
+        if utc_offset_min is not None:
+            self.update(catch_id, email_norm, utc_offset_min=utc_offset_min)
+        self.refresh_lake_key(catch_id, email_norm)
+        return catch_id, True
+
+    def _insert(self, catch_id, email_norm, date, time, species, weight, length, lure, color, notes,
+                photo_url, lat, lng, lake_id, lake_type, lake_name, city, state, source, temp,
+                wind_speed, wind_direction, pressure, sky_condition, weather_source, client_id) -> None:
 
         if self._use_pg:
             with self._pg_conn() as conn:
@@ -388,12 +491,12 @@ class CatchStore:
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
-                        weather_source
+                        weather_source, client_id
                     ) VALUES (
                         %s, %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s, %s, %s
                     )
                     """,
                     (
@@ -402,6 +505,7 @@ class CatchStore:
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
                         weather_source if weather_source in ("live", "history", "manual") else None,
+                        client_id,
                     ),
                 )
                 conn.commit()
@@ -414,8 +518,8 @@ class CatchStore:
                         lure, color, notes, photo_url, lat, lng,
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
-                        weather_source
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        weather_source, client_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         catch_id, email_norm, date, time, species, weight, length,
@@ -423,16 +527,10 @@ class CatchStore:
                         lake_id, lake_type, lake_name, city, state, source,
                         temp, wind_speed, wind_direction, pressure, sky_condition,
                         weather_source if weather_source in ("live", "history", "manual") else None,
+                        client_id,
                     ),
                 )
                 conn.commit()
-
-        if session_id:
-            self.update(catch_id, email_norm, session_id=session_id)
-        if utc_offset_min is not None:
-            self.update(catch_id, email_norm, utc_offset_min=utc_offset_min)
-        self.refresh_lake_key(catch_id, email_norm)
-        return catch_id
 
     def get(self, catch_id: str, email: str) -> Optional[Catch]:
         """Get a single catch by ID (must belong to user)."""
