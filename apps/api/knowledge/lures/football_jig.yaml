@@ -37,6 +37,9 @@ cover:
 - hard bottom
 notes: Requires rock/hard bottom. Summer ledges, humps, roadbeds 12–30 ft. Crawfish imitation on rock in winter.
   Not a shallow spawn/postspawn default.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow drag along the bottom
+  warm: Drag and hop along the bottom
 sources:
   bassmaster-football-season: https://bassmaster.com/how-to/news/its-always-football-season
   gameandfish-football-summer: https://www.gameandfishmag.com/editorial/football-jig-go-deep-for-summer-bass/379853

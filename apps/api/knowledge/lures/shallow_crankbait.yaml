@@ -37,6 +37,9 @@ wind:
 cover:
 - hard cover deflection
 notes: Best in 6–18 in visibility; deflect off wood, rock and docks.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow and steady, bump bottom
+  warm: Steady, deflect off cover
 sources:
   wired2fish-squarebills: https://www.wired2fish.com/news/where-and-when-to-throw-squarebills
   fieldandstream-winter-crank: https://www.fieldandstream.com/fishing/winter-bass-crankbait

@@ -34,6 +34,9 @@ cover:
 - duckweed
 notes: Built for mats — heat and sun drive bass under them. Best early morning and the last hours before sunset.
   Pause before the hookset.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow walk, long pauses
+  warm: Walk it with short pauses
 sources:
   gameandfish-sloppy-summer: https://www.gameandfishmag.com/editorial/get-sloppy-to-catch-midsummer-bass/462427
   bassresource-rojas-frog: https://www.bassresource.com/bass-fishing-videos/summer-frog-fishing-rojas.html

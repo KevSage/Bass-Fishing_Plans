@@ -37,6 +37,9 @@ notes: 'Choppy-water bait — loud commotion when subtle baits can''t be found. 
   hard to find; early-spring bite keys on fresh grass, shallow baitfish and warm afternoons more than water temp; biggest
   fish often sit below surface activity. Colors: bone, phantom shad.'
 gaps: Resolved with Tactical Bassin sources.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow and steady
+  warm: Steady, vary the speed
 sources:
   tacklewarehouse-plopper: https://www.tacklewarehouse.com/bass-fishing/gear-guides/topwater-plopper-gear-guide-for-bass-fishing.html
   tacklewarehouse-plopper-breakdown: https://www.tacklewarehouse.com/bass-fishing/best-of/topwater-plopper-breakdown-for-bass-fishing.html

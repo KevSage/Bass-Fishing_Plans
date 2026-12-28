@@ -28,6 +28,9 @@ targets:
 light:
   low_light: 2
   bright_sun: -1
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow, steady wake
+  warm: Steady wake
 sources:
   omnia-wake-technique: https://www.omniafishing.com/a/refine-your-wake-bait-technique
   gameandfish-topwater-strategy: https://www.gameandfishmag.com/editorial/topwater-bass-fishing-strategy/529844

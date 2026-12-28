@@ -3,16 +3,17 @@
 // Lake Home modules (Slice 3), shared by every preset:
 //   Conditions — air, sky, wind, water (gauge or estimate) with their age, and
 //                the activity outlook (a weather-based estimate, labelled so).
-//   Quick Picks — three rule-based lures; tapping opens the Library profile.
+//   Tie This On — one rule-based lure (of three ranked) with colour, depth, retrieve
+//                 and a conditions-only sentence; opens the Library profile.
 //                 No AI, no plan credit.
 //   Your history — catches logged on this water (free), the lure breakdown of
 //                 those catches (Pro: analysis), recent catches.
 // Counts describe what was logged, never catch rates or effectiveness.
 
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
-import type { LakeHomeData } from "@/lib/lake-home-api";
+import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
 import { Drop, SkyIcon, Wind } from "@/design/icons";
 
@@ -86,28 +87,48 @@ export function ActivitySheet({ data, onClose }: { data: LakeHomeData; onClose: 
   );
 }
 
-// ---------------------------------------------------------------- quick picks
-export function QuickPicksBlock({ data }: { data: LakeHomeData | null }) {
+// ---------------------------------------------------------------- tie this on
+const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "Chartreuse/black · 1–12 ft · Slow yo-yo retrieve" */
+export function pickLine(p: QuickPick): string {
+  const d = Array.isArray(p.depth_ft) && p.depth_ft.length === 2 ? `${p.depth_ft[0]}–${p.depth_ft[1]} ft` : null;
+  return [p.colors?.[0] && sentenceCase(p.colors[0]), d, p.retrieve].filter(Boolean).join(" · ");
+}
+
+/** One lure to tie on today. The engine ranks three; "Another option" steps through them
+ *  without another request. The sentence is about conditions only: the Lake Home knows
+ *  the weather and season, not what's under the water. */
+export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
   const navigate = useNavigate();
-  if (!data?.picks?.length) return null;
+  const picks = useMemo(() => data?.picks?.slice(0, 3) ?? [], [data]);
+  const ids = picks.map((p) => p.lure_id).join(",");
+  const [i, setI] = useState(0);
+  useEffect(() => setI(0), [ids]);
+  if (!picks.length) return null;
+  const p = picks[i % picks.length];
+  const lure = LURE_CATALOG[p.lure_id];
+  const name = lure?.display_name?.split(" (")[0] || sentenceCase(p.lure);
+  const open = () => navigate("/lure-library", { state: { selectedLureId: p.lure_id, from: "lake-home" } });
   return (
-    <div>
-      <div className="c2-section" style={{ marginBottom: 10 }}>Quick Picks</div>
-      <div className="c2-tiles">
-        {data.picks.slice(0, 3).map((p) => {
-          const lure = LURE_CATALOG[p.lure_id];
-          return (
-            <button key={p.lure_id} className="c2-tile" aria-label={`${p.lure}: open in the Lure Library`}
-              onClick={() => navigate("/lure-library", { state: { selectedLureId: p.lure_id, from: "lake-home" } })}>
-              <div className="c2-tile__img">
-                {lure?.image ? <img src={lure.image} alt="" /> : <span className="c2-caption">{p.kind}</span>}
-              </div>
-              <div className="c2-tile__label" style={{ textTransform: "capitalize" }}>{lure?.display_name?.split(" (")[0] || p.lure}</div>
-            </button>
-          );
-        })}
+    <section className="c2-tie" aria-label="Tie this on">
+      <div className="c2-micro">Tie this on</div>
+      <button className="c2-tie__img" onClick={open} aria-label={`${name}: lure details`}>
+        {lure?.image ? <img src={lure.image} alt="" /> : <span className="c2-caption">{p.kind}</span>}
+      </button>
+      <div aria-live="polite">
+        <div className="c2-tie__name">{name}</div>
+        <div className="c2-tie__meta">{pickLine(p)}</div>
+        <p className="c2-tie__why">{p.summary || p.why}</p>
       </div>
-    </div>
+      <div className="c2-row-between">
+        {picks.length > 1 ? (
+          <button className="c2-link" onClick={() => setI((i + 1) % picks.length)}
+            aria-label={`Another option (${(i + 1) % picks.length + 1} of ${picks.length})`}>Another option ›</button>
+        ) : <span />}
+        <button className="c2-link" onClick={open}>Lure details ›</button>
+      </div>
+    </section>
   );
 }
 

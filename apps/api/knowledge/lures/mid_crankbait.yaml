@@ -31,6 +31,9 @@ clarity:
   muddy: 1
 notes: Transition bait between deep and shallow fish. Wide-wobble round bodies in murky water; thin-sided faster
   in clearer water.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow and steady, ticking bottom
+  warm: Steady, deflect off cover
 sources:
   wired2fish-fall-cranks: https://www.wired2fish.com/fall-fishing/choosing-crankbaits-for-fall-bass
   mtb-crankbaits: https://mysterytacklebox.com/blogs/fish-tales/everything-ever-wanted-know-crankbaits

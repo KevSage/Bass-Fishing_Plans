@@ -5,7 +5,7 @@
 // between them (or use the lake picker / arrows). The Map button opens the
 // interactive map at that water; Back from the map returns here.
 //
-// Each page: hero, conditions + activity outlook, Quick Picks, Create a plan,
+// Each page: hero, conditions + activity outlook, Tie This On, Create a plan,
 // Map the bottom (fishfinder), and the angler's history on that water.
 // Conditions load for the visible page and its neighbours only. Browsing never
 // changes the home water, the map selection or a running session.
@@ -25,7 +25,7 @@ import { heroImageUrl } from "@/lib/static-map";
 import { fetchOfficialWaterById } from "@/lib/official-water";
 import { useHomePreset, type Preset } from "@/lib/home-preset";
 import { Chevron, ChevronDown, Close, MapIcon, Sonar, Wind } from "@/design/icons";
-import { ActivitySheet, catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
+import { ActivitySheet, catchesForWater, ConditionsBlock, HistoryBlock, TieThisOnBlock } from "@/features/explore/LakeModules";
 import { ActivityBadge } from "@/design/ActivityBadge";
 
 
@@ -153,7 +153,7 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
         {offline && <div className="c2-caption" style={{ color: "var(--amber)" }}>Offline · showing your saved list</div>}
         {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
         <ConditionsBlock data={home.data} loading={home.loading} error={home.error} />
-        <QuickPicksBlock data={home.data} />
+        <TieThisOnBlock data={home.data} />
         <div style={{ display: "flex", gap: 10 }}>
           <button className="c2-btn c2-btn--primary" onClick={onPlan}>Create a plan</button>
           {w.kind === "temporary" ? (

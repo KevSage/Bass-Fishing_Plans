@@ -36,6 +36,9 @@ light:
   bright_sun: 1
 notes: KVD's summer go-to; often the only reaction bait that reaches 20 ft. Postspawn = once fish group offshore.
   Fall = creek ledges under shad.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Slow and steady, ticking bottom
+  warm: Crank hard, deflect off cover
 sources:
   bassresource-summer-crank: https://www.bassresource.com/fishing/crankbait-summer-bass.html
   wired2fish-deep-cranking: https://www.wired2fish.com/summer-fishing/deep-cranking-for-late-summer-bass

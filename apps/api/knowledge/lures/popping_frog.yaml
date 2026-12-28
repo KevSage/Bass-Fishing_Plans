@@ -33,6 +33,9 @@ cover:
 - docks
 - laydowns
 notes: Doesn't come through heavy mats; use around open water, docks, laydowns and pocket edges.
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Single pop, long pause
+  warm: Pop and walk it
 sources:
   gameandfish-sloppy-summer: https://www.gameandfishmag.com/editorial/get-sloppy-to-catch-midsummer-bass/462427
   bassmaster-froggin-no-grass: https://bassmaster.com/news/froggin-without-grass

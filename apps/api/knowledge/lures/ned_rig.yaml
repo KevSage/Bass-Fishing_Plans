@@ -35,6 +35,9 @@ fronts:
 retrieve: Drag and deadstick; 1/10 oz head in clear water.
 notes: 'Staple for cold weather, clear water, pressured fish. Post-front: once skies clear and pressure rises, bass
   go deeper and tighter to cover.'
+retrieve_cue:            # one-line cue for Lake Home; cold = water under 55°F
+  cold: Dead-stick and slow drag
+  warm: Small hops and drags
 sources:
   tacklewarehouse-ned: https://www.tacklewarehouse.com/bass-fishing/gear-guides/ned-rig-patterns-techniques-for-bass-fishing.html
   fieldandstream-ned: https://fieldandstream.com/gear/ned-rig-fishing-for-bass

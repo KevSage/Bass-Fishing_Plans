@@ -23,7 +23,11 @@ export type Activity = {
 
 export type QuickPick = {
   lure: string; lure_id: string; family: string; kind: string; why: string; reasons: string[];
-  colors: string[]; depth_ft?: string | null; score: number;
+  colors: string[]; depth_ft?: [number, number] | null; score: number;
+  /** One plain sentence from today's conditions (no targets: the Lake Home has no structure data). */
+  summary?: string;
+  /** Short retrieve cue for today's water temperature. */
+  retrieve?: string | null;
 };
 
 export type LakeHomeData = {
