@@ -258,3 +258,9 @@
 .c2-capture-note { position: fixed; left: var(--gutter); right: var(--gutter); z-index: 3100;
   bottom: calc(var(--shell-tabbar, 0px) + 12px); padding: 12px 14px; border-radius: var(--r-md); text-align: left;
   font-size: 14px; color: var(--text); background: rgba(8, 15, 23, 0.94); border: 1px solid var(--line-strong); }
+
+/* Conditions: next 12 hours */
+.c2-hours { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.c2-hours::-webkit-scrollbar { display: none; }
+.c2-hours__cell { flex: 0 0 auto; min-width: 64px; display: grid; justify-items: center; gap: 2px; padding: 8px 6px;
+  border-radius: var(--r-sm); background: var(--surface-2); }

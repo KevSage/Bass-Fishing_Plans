@@ -68,7 +68,8 @@ class EndpointTests(unittest.TestCase):
         self._orig = weather.get_weather_snapshot
 
         async def fake(lat, lon):
-            return w(pressure_trend="Falling", water_temp_source={"type": "usgs", "site_name": "Gauge"})
+            return w(pressure_trend="Falling", water_temp_source={"type": "usgs", "site_name": "Gauge"},
+                     hourly_forecast=[{"time": "2:00 PM", "temp": 44, "description": "Clouds", "wind": 9, "pop": 10}])
         weather.get_weather_snapshot = fake
         self.client = TestClient(main.app)
 
@@ -93,11 +94,14 @@ class EndpointTests(unittest.TestCase):
         self.assertTrue(d["activity"]["factors_locked"])
         self.assertEqual(len(d["picks"]), 3)
         self.assertEqual(d["weather"]["water_temp_source"]["type"], "usgs")
+        self.assertNotIn("hourly", d)
+        self.assertTrue(d["hourly_locked"])
 
     def test_pro_gets_factors(self):
         os.environ["FREE_MODE"] = "true"
         d = self.get().json()
         self.assertTrue(d["activity"]["factors"])
+        self.assertEqual(d["hourly"][0]["temp"], 44)
 
 
 if __name__ == "__main__":

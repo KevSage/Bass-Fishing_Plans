@@ -47,7 +47,8 @@ async def get_quick_picks(
 
 WEATHER_FIELDS = ("temp_f", "feels_like_f", "sky_condition", "cloud_pct", "wind_mph", "wind_gust_mph", "wind_deg",
                   "wind_direction", "pressure_mb", "pressure_trend", "temp_trend", "water_temp_f",
-                  "estimated_water_temp_f", "water_temp_source", "sunrise", "sunset", "timezone_offset")
+                  "estimated_water_temp_f", "water_temp_source", "sunrise", "sunset", "timezone_offset",
+                  "humidity", "sunriseTime", "sunsetTime")
 
 
 @router.get("/mobile-auth/lake-home")
@@ -85,7 +86,10 @@ async def lake_home(
         act = {k: v for k, v in act.items() if k != "factors"}
         act["factors_locked"] = True
     picks = quick_picks(weather, lat, lon, access=access, lake_name=lake_name)
+    # Conditions screen: the hour-by-hour forecast is Pro (omitted for free, never blurred)
+    hourly = {"hourly": weather.get("hourly_forecast") or []} if pro else {"hourly_locked": True}
     return {
+        **hourly,
         "lake_key": lake_key,
         "access": access,
         "as_of": datetime.now(timezone.utc).isoformat(),   # snapshot is at most 10 minutes old (cached per area)
