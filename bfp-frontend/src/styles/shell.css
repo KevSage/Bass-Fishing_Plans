@@ -1,0 +1,21 @@
+/* Clarity 2.0 shell: room for the bottom tab bar (components/shell/TabBar.tsx).
+   body.has-tabbar is set by App only while the tab bar is showing. */
+:root { --shell-tabbar: 0px; }
+body.has-tabbar { --shell-tabbar: calc(58px + env(safe-area-inset-bottom, 0px)); }
+
+/* Map screen: lake deck sits above the tab bar */
+body.has-tabbar .members-navigation-container,
+body.has-tabbar .members-navigation-container.expanded,
+body.has-tabbar .members-navigation-container.native-ios,
+body.has-tabbar .members-navigation-container.native-ios.expanded {
+  bottom: calc(var(--shell-tabbar) + 8px);
+}
+body.has-tabbar .mapboxgl-ctrl-bottom-left,
+body.has-tabbar .mapboxgl-ctrl-bottom-right {
+  margin-bottom: var(--shell-tabbar);
+}
+
+/* Insights add-catch button */
+body.has-tabbar .insights-fab {
+  bottom: calc(var(--shell-tabbar) + 16px);
+}

@@ -6,6 +6,13 @@ import { isNativePlatform, configureStatusBar } from "./lib/platform";
 import { usePlatformAuth } from "./hooks/usePlatformAuth";
 import { useMemberStatus } from "./hooks/useMemberStatus";
 import { useAccountScopeSync } from "./hooks/useAccountScopeSync";
+import { useNewShell } from "./hooks/useNewShell";
+import TabBar, { TAB_BAR_HEIGHT } from "./components/shell/TabBar";
+import { applyShellParam } from "./lib/rollout";
+import { showTabBar } from "./lib/shell-nav";
+import { sessionVisible, useSession } from "./lib/session/useSession";
+import { Plans } from "./pages/Plans";
+const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -25,6 +32,7 @@ import { Account } from "./pages/Account";
 import { NotFound } from "./pages/NotFound";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import "./complete-styles.css";
+import "./styles/shell.css";
 import { LakeBuilder } from "./pages/LakeBuilder";
 import { LureLibrary } from "./pages/LureLibrary";
 import { Upgrade } from "./pages/Upgrade";
@@ -114,9 +122,24 @@ function TopBar() {
   );
 }
 
+// ?shell=new / ?shell=old switches the Clarity 2.0 layout on this device (lib/rollout.ts)
+if (typeof window !== "undefined") applyShellParam(window.location.search);
+
 export default function App() {
   // Device storage follows the signed-in account (lib/account-scope.ts)
   useAccountScopeSync();
+
+  // Clarity 2.0 shell (behind a switch; off = today's app)
+  const shell = useNewShell();
+  const { pathname } = useLocation();
+  const session = useSession();
+  const tabBar = shell && showTabBar(pathname, {
+    signedIn: true,
+    finderVisible: pathname === "/members" && sessionVisible(session),
+  });
+  React.useEffect(() => {
+    document.body.classList.toggle("has-tabbar", !!tabBar);
+  }, [tabBar]);
 
   // Refresh entitlement status on app launch (ensures Pro stays correct across reinstalls/renewals)
   const { refetch } = useMemberStatus();
@@ -135,7 +158,10 @@ export default function App() {
       <ScrollToTop />
       <BackToSession />
       {/* Main content area - padding for fixed nav. Members ignores this (position:fixed) */}
-      <main style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 56px)" }}>
+      <main style={{
+        paddingTop: "calc(env(safe-area-inset-top, 0px) + 56px)",
+        ...(tabBar ? { paddingBottom: `calc(${TAB_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))` } : {}),
+      }}>
       <Routes>
         <Route path="/" element={<RootRoute />} />
         <Route path="/about" element={<About />} />
@@ -149,6 +175,20 @@ export default function App() {
         <Route path="/journey" element={<Journey />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
+        <Route path="/explore" element={<Navigate to="/members" replace />} />
+        <Route
+          path="/plans"
+          element={
+            <>
+              <SignedIn>
+                <Plans />
+              </SignedIn>
+              <SignedOut>
+                <Navigate to="/sign-in" replace />
+              </SignedOut>
+            </>
+          }
+        />
         <Route path="/lure-library" element={<LureLibrary />} />
         <Route path="/upgrade" element={<Upgrade />} />
         <Route
@@ -164,10 +204,8 @@ export default function App() {
             </>
           }
         />
-        <Route
-          path="/what-your-plan-includes"
-          // element={<WhatYourPlanIncludes />}
-        />
+        {/* Old page was removed and rendered blank: send people to the product overview */}
+        <Route path="/what-your-plan-includes" element={<Navigate to="/about" replace />} />
         {/* <Route path="/how-to-use" element={<HowToUse />} /> */}
         <Route path="/faq" element={<FAQ />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
@@ -189,10 +227,14 @@ export default function App() {
             </>
           }
         />
+        {ShellPreview && (
+          <Route path="/dev/shell" element={<React.Suspense fallback={null}><ShellPreview /></React.Suspense>} />
+        )}
         {/* 404 Catch-all */}
         <Route path="*" element={<NotFound />} />
       </Routes>
       </main>
+      {tabBar && <TabBar />}
     </>
   );
 }

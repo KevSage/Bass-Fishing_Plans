@@ -1027,6 +1027,17 @@ export function Members() {
     customLakesRef.current = customLakes;
   }, [customLakes]);
 
+  // Clarity 2.0 tabs: Fish (no session running) and Plans → "Plan a trip" open the
+  // lake panel, where a session starts or a plan is made. Never starts anything itself.
+  const processedShellOpenRef = useRef<number | null>(null);
+  useEffect(() => {
+    const stamp = location.state?.startFish || location.state?.openLakePanel;
+    if (!stamp || stamp === processedShellOpenRef.current) return;
+    processedShellOpenRef.current = stamp;
+    setShowWeather(true);
+    window.history.replaceState({}, document.title);
+  }, [location.state]);
+
   // Handle Return from LakeBuilder
   const processedRefreshRef = useRef<number | null>(null);
   useEffect(() => {
