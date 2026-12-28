@@ -16,7 +16,9 @@ reuses its depth engine, map layers and Finder unchanged, with two differences:
 Grid: uint16 LE, row 0 = north, value = (elevation_m - elev_offset_m) * elev_scale,
 65535 = no data. Confidence: one uint8 per cell, same order. Both stored gzipped.
 
-Created by import (admin today; in-app CSV upload is the next step).
+Created by the in-app fishfinder upload (services/sonar_uploads.py: one chart
+per lake, rebuilt from all of the angler's scans, version bumped on each
+rebuild) or by the admin import.
 """
 
 from __future__ import annotations
@@ -35,6 +37,7 @@ META_FIELDS = ("lake_gnis_id", "lake_name", "width", "height", "cell_m", "elev_o
 
 
 class PersonalChartStore:
+    SQLITE_PATH: Optional[str] = None     # tests point local storage elsewhere
     DDL = """CREATE TABLE IF NOT EXISTS personal_charts (
         id TEXT PRIMARY KEY,
         email TEXT NOT NULL,
@@ -56,14 +59,19 @@ class PersonalChartStore:
             with self._connect() as conn:
                 conn.execute(self.DDL.format(blob="BYTEA"))
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_personal_charts_email ON personal_charts(email)")
+                conn.execute("ALTER TABLE personal_charts ADD COLUMN IF NOT EXISTS lake_key TEXT")
                 conn.commit()
             self._ph = "%s"
         else:
             base = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
             os.makedirs(base, exist_ok=True)
-            self._path = os.path.join(base, "personal_charts.sqlite3")
+            self._path = self.SQLITE_PATH or os.path.join(base, "personal_charts.sqlite3")
             with sqlite3.connect(self._path) as conn:
                 conn.execute(self.DDL.format(blob="BLOB"))
+                try:
+                    conn.execute("ALTER TABLE personal_charts ADD COLUMN lake_key TEXT")
+                except sqlite3.OperationalError:
+                    pass  # already there
             self._ph = "?"
 
     def _q(self, sql: str, args: tuple = ()) -> List[Dict[str, Any]]:
@@ -79,18 +87,46 @@ class PersonalChartStore:
             cur = conn.execute(sql, args)
             return [dict(r) for r in cur.fetchall()] if cur.description else []
 
-    def create(self, email: str, meta: Dict[str, Any], grid: bytes, conf: bytes) -> str:
+    @staticmethod
+    def _check(meta: Dict[str, Any], grid: bytes, conf: bytes) -> None:
         w, h = int(meta["width"]), int(meta["height"])
         if len(grid) != w * h * 2 or len(conf) != w * h:
             raise ValueError("grid/confidence size doesn't match width x height")
+
+    def create(self, email: str, meta: Dict[str, Any], grid: bytes, conf: bytes,
+               lake_key: Optional[str] = None) -> str:
+        self._check(meta, grid, conf)
         cid = "pc_" + uuid.uuid4().hex[:12]
         now = time.time()
         clean = {k: meta.get(k) for k in META_FIELDS}
-        self._q("INSERT INTO personal_charts (id, email, meta, grid, conf, version, created_at, updated_at) "
-                "VALUES (?,?,?,?,?,?,?,?)",
+        self._q("INSERT INTO personal_charts (id, email, meta, grid, conf, version, created_at, updated_at, lake_key) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
                 (cid, email.lower().strip(), json.dumps(clean), gzip.compress(grid, 9, mtime=0),
-                 gzip.compress(conf, 9, mtime=0), 1, now, now))
+                 gzip.compress(conf, 9, mtime=0), 1, now, now, lake_key))
         return cid
+
+    def replace(self, email: str, chart_id: str, meta: Dict[str, Any], grid: bytes, conf: bytes) -> int:
+        """Swap in a rebuilt chart (same id, version + 1, so the app refetches). Returns the new version."""
+        self._check(meta, grid, conf)
+        clean = {k: meta.get(k) for k in META_FIELDS}
+        self._q("UPDATE personal_charts SET meta = ?, grid = ?, conf = ?, version = version + 1, updated_at = ? "
+                "WHERE id = ? AND email = ?",
+                (json.dumps(clean), gzip.compress(grid, 9, mtime=0), gzip.compress(conf, 9, mtime=0), time.time(),
+                 chart_id, email.lower().strip()))
+        rows = self._q("SELECT version FROM personal_charts WHERE id = ? AND email = ?", (chart_id, email.lower().strip()))
+        return int(rows[0]["version"]) if rows else 0
+
+    def find_by_lake(self, email: str, lake_key: str) -> Optional[Dict[str, Any]]:
+        """This lake's upload-built chart: {id, version, coverage, scan_hashes}. Charts made by
+        the admin import (no lake_key) are never returned, so a rebuild can't overwrite scans
+        that only exist inside them."""
+        rows = self._q("SELECT id, meta, version FROM personal_charts WHERE email = ? AND lake_key = ? "
+                       "ORDER BY created_at DESC", (email.lower().strip(), lake_key))
+        if not rows:
+            return None
+        m = json.loads(rows[0]["meta"]) if isinstance(rows[0]["meta"], str) else rows[0]["meta"]
+        return {"id": rows[0]["id"], "version": int(rows[0]["version"] or 1), "coverage": m.get("coverage"),
+                "scan_hashes": [s.get("file_sha256") for s in m.get("scans") or []]}
 
     def list(self, email: str) -> List[Dict[str, Any]]:
         rows = self._q("SELECT id, meta, version, created_at FROM personal_charts WHERE email = ? ORDER BY created_at DESC",
