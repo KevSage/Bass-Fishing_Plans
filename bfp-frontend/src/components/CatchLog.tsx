@@ -2208,7 +2208,8 @@ export function CatchFormView({
 
   type LocationStatus = "idle" | "loading" | "success" | "error" | "exif";
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(
-    initialCoords ? "exif" : entry ? "success" : "idle",
+    // A draft with no position (camera tab, GPS off) is not "located": the form asks where
+    initialCoords ? "exif" : entry ? (entry.id || entry.catchLat != null ? "success" : "idle") : "idle",
   );
   const [photoUrl, setPhotoUrl] = useState(entry?.photoUrl || "");
   const [photoPreview, setPhotoPreview] = useState(

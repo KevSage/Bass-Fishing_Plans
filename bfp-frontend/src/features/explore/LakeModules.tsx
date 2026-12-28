@@ -17,7 +17,7 @@ import { LURE_CATALOG } from "@/data/lures";
 import { darkLurePhoto } from "@/data/lure-photos";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
-import { Chevron, Clock, Drop, Gauge, SkyIcon, Swap, Wind } from "@/design/icons";
+import { Chevron, Clock, Close, Drop, Gauge, SkyIcon, Swap, Wind } from "@/design/icons";
 
 function age(iso?: string): string {
   if (!iso) return "";
@@ -94,8 +94,20 @@ export function ConditionsStrip({ data, loading, error, onMore }: {
 
 /** Today: the activity outlook and (Pro) what's driving it, then where each reading comes from.
  *  Opened from the hero badge and from the conditions strip. */
+/** What each reading means for bass: short, general, no claims about this lake. */
+const EXPLAIN: Record<string, string> = {
+  Air: "Air temperature warms or cools the water over days. Today's air alone doesn't set the bite.",
+  Water: "Bass feed by water temperature: below about 55°F they move and feed less, and slower baits work better. The 60s and 70s are their most active range.",
+  Wind: "Wind breaks up the surface light and pushes baitfish. Wind-blown banks and points often fish better; strong wind makes boat control harder.",
+  Pressure: "Falling pressure ahead of a front often turns fish on. High, steady pressure after a front often slows them down.",
+  Sun: "Low light around sunrise and sunset is often the best window, especially in clear water.",
+};
+
+/** Conditions (the weather strip and the activity badge open it): today's outlook, every
+ *  reading with its source and what it means, and the hour-by-hour forecast for Pro. */
 export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () => void }) {
   const navigate = useNavigate();
+  const [open, setOpen] = useState<string | null>(null);
   const a = data.activity;
   const w = data.weather;
   const src = w.water_temp_source;
@@ -106,13 +118,18 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
     water != null && ["Water", measured
       ? `${Math.round(water)}°F · measured${src?.site_name ? ` at ${src.site_name}` : " by a USGS gauge"}`
       : `~${Math.round(water)}°F · estimated from recent air temperatures`],
-    w.wind_mph != null && ["Wind", `${Math.round(w.wind_mph)} mph${w.wind_deg != null ? ` from the ${dirOf(w.wind_deg)}` : ""}`],
+    w.wind_mph != null && ["Wind", `${Math.round(w.wind_mph)} mph${w.wind_deg != null ? ` from the ${dirOf(w.wind_deg)}` : ""}${w.wind_gust_mph ? ` · gusts ${Math.round(w.wind_gust_mph)}` : ""}`],
     w.pressure_mb != null && ["Pressure", `${inHg(w.pressure_mb)} inHg · ${String(w.pressure_trend || "steady").split(" (")[0].toLowerCase()}`],
+    w.humidity != null && ["Humidity", `${Math.round(w.humidity)}%`],
+    (w.sunriseTime || w.sunsetTime) && ["Sun", [w.sunriseTime && `Rise ${w.sunriseTime}`, w.sunsetTime && `set ${w.sunsetTime}`].filter(Boolean).join(" · ")],
   ].filter(Boolean) as [string, string][];
   return (
-    <div role="dialog" aria-label="Today on this water" className="c2-sheet-backdrop" onClick={onClose}>
-      <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="c2-sheet__title">{a.label} <span className="c2-muted" style={{ fontWeight: 600, fontSize: 15 }}>{a.score}/10</span></div>
+    <div role="dialog" aria-label="Conditions" className="c2-sheet-backdrop" onClick={onClose}>
+      <div className="c2-sheet c2-sheet--tall" onClick={(e) => e.stopPropagation()}>
+        <div className="c2-row-between" style={{ marginBottom: 4 }}>
+          <div className="c2-sheet__title" style={{ margin: 0 }}>{a.label} <span className="c2-muted" style={{ fontWeight: 600, fontSize: 15 }}>{a.score}/10</span></div>
+          <button className="c2-icon-btn" onClick={onClose} aria-label="Close conditions"><Close /></button>
+        </div>
         <p className="c2-muted" style={{ marginBottom: 8 }}>{a.summary.split(" · ").slice(1).join(" · ")}</p>
         <p style={{ lineHeight: 1.5, marginBottom: 10 }}>{a.meaning}</p>
         {a.factors ? (
@@ -123,13 +140,36 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
           <button className="c2-link" onClick={() => navigate("/upgrade")}>See what's driving it · Clarity Pro</button>
         )}
         <p className="c2-caption" style={{ marginBottom: 14 }}>{a.basis}</p>
-        <div className="c2-micro" style={{ marginBottom: 4 }}>Conditions</div>
+
+        <div className="c2-micro" style={{ marginBottom: 6 }}>Next 12 hours</div>
+        {data.hourly && data.hourly.length ? (
+          <div className="c2-hours" data-swipe>
+            {data.hourly.map((h) => (
+              <div key={h.time} className="c2-hours__cell">
+                <span className="c2-caption">{h.time.replace(":00 ", " ")}</span>
+                <span style={{ fontWeight: 700, fontSize: 17 }}>{h.temp}°</span>
+                <span className="c2-caption">{h.wind} mph</span>
+                <span className="c2-caption" style={{ color: h.pop >= 40 ? "var(--cyan)" : undefined }}>{h.pop ? `${h.pop}% rain` : "dry"}</span>
+              </div>
+            ))}
+          </div>
+        ) : data.hourly_locked ? (
+          <button className="c2-link" style={{ marginBottom: 12 }} onClick={() => navigate("/upgrade")}>Hour by hour, wind and rain · Clarity Pro</button>
+        ) : (
+          <p className="c2-caption" style={{ marginBottom: 12 }}>No hourly forecast for this spot right now.</p>
+        )}
+
+        <div className="c2-micro" style={{ margin: "12px 0 4px" }}>Right now</div>
         {rows.map(([k, v]) => (
-          <div key={k} className="c2-row-between" style={{ padding: "9px 0", borderBottom: "1px solid var(--line)" }}>
-            <span className="c2-muted">{k}</span><span style={{ fontWeight: 600, textAlign: "right" }}>{v}</span>
+          <div key={k} style={{ borderBottom: "1px solid var(--line)" }}>
+            <button className="c2-row-between" style={{ width: "100%", padding: "10px 0", textAlign: "left" }}
+              onClick={() => EXPLAIN[k] && setOpen(open === k ? null : k)} aria-expanded={EXPLAIN[k] ? open === k : undefined}>
+              <span className="c2-muted">{k}</span><span style={{ fontWeight: 600, textAlign: "right" }}>{v}</span>
+            </button>
+            {open === k && <p className="c2-caption" style={{ margin: "-2px 0 10px", lineHeight: 1.5 }}>{EXPLAIN[k]}</p>}
           </div>
         ))}
-        <p className="c2-caption" style={{ marginTop: 10 }}>Updated {age(data.as_of)}.</p>
+        <p className="c2-caption" style={{ marginTop: 10 }}>Updated {age(data.as_of)}. Tap a reading for what it means. Weather: OpenWeather; measured water: USGS.</p>
       </div>
     </div>
   );
@@ -161,9 +201,9 @@ export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
     <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
       <div className="c2-tie">
         <button className="c2-tie__open" onClick={open} aria-label={`Tie this on: ${name}. ${pickLine(p)}. ${p.retrieve || ""}. Lure details`}>
-          {photo && <img key={p.lure_id} className="c2-tie__img" src={photo} alt="" />}
+          {photo && <img key={`${p.lure_id}-img`} className="c2-tie__img" src={photo} alt="" />}
           <span className="c2-tie__fade" />
-          <span key={p.lure_id} className="c2-tie__body">
+          <span key={`${p.lure_id}-body`} className="c2-tie__body">
             <span className="c2-tie__eyebrow">Tie this on</span>
             <span className="c2-tie__name">{name}</span>
             {pickLine(p) && <span className="c2-tie__line">{pickLine(p)}</span>}

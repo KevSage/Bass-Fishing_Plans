@@ -68,3 +68,18 @@ export const Plus = ({ size = 16, color = "currentColor", style }: P) => (
 export const Arrow = ({ size = 20, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M4 12h15M13 6l6 6-6 6" /></svg>
 );
+export const Search = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>
+);
+export const Pin = ({ size = 18, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0113 0c0 4.9-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+);
+export const Layers = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" /><path d="M3.5 12.5L12 17l8.5-4.5" /><path d="M3.5 16.5L12 21l8.5-4.5" /></svg>
+);
+export const Locate = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)} fill={color}><path d="M20 4L4 11l7 2 2 7z" /></svg>
+);
+export const Camera = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4 8h3.2l1.6-2.5h6.4L16.8 8H20a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.6" /></svg>
+);

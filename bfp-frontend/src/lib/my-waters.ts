@@ -287,6 +287,23 @@ export function scout(w: Water): string {
   return key;
 }
 
+/** The Explore map selected a water: recent + current, no temporary page (map-first Explore). */
+export function remember(w: Water): string {
+  const key = waterKey(w);
+  const recent = [w, ...state.recent.filter((r) => waterKey(r) !== key)].slice(0, MAX_RECENT);
+  writeScoped(RECENT_KEY, JSON.stringify(recent));
+  set({ recent, currentKey: key });
+  return key;
+}
+
+/** A water by key from saved, temporary or recent waters (saved wins: it's the fresher record). */
+export function findWater(key: string | null, s: State = state): Water | null {
+  if (!key) return null;
+  return s.saved.find((w) => waterKey(w) === key)
+    || s.temporary.find((t) => waterKey(t.water) === key)?.water
+    || s.recent.find((w) => waterKey(w) === key) || null;
+}
+
 /** Close a temporary page: back to the page it was opened from. Nothing is deleted. */
 export function dismissTemporary(key: string): void {
   const t = state.temporary.find((x) => waterKey(x.water) === key);

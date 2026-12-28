@@ -8,11 +8,13 @@ import { useMemberStatus } from "./hooks/useMemberStatus";
 import { useAccountScopeSync } from "./hooks/useAccountScopeSync";
 import { useNewShell } from "./hooks/useNewShell";
 import TabBar, { TAB_BAR_HEIGHT } from "./components/shell/TabBar";
+import CaptureHost from "./components/shell/CaptureHost";
+import FishSheet from "./components/shell/FishSheet";
 import { applyShellParam } from "./lib/rollout";
 import { showTabBar } from "./lib/shell-nav";
 import { sessionVisible, useSession } from "./lib/session/useSession";
 import { Plans } from "./pages/Plans";
-import { ExploreHome } from "./features/explore/ExploreHome";
+import { ExploreMap } from "./features/explore/ExploreMap";
 import { newShellEnabled, applyDiscoveryParam } from "./lib/rollout";
 import { useDiscovery } from "./hooks/useDiscovery";
 import { FishfinderImport } from "./features/depth/FishfinderImport";
@@ -204,7 +206,7 @@ export default function App() {
             shell ? (
               <>
                 <SignedIn>
-                  <ExploreHome />
+                  <ExploreMap />
                 </SignedIn>
                 <SignedOut>
                   <Navigate to="/sign-in" replace />
@@ -286,6 +288,8 @@ export default function App() {
       </Routes>
       </main>
       {tabBar && <TabBar />}
+      {tabBar && <CaptureHost />}
+      {tabBar && <FishSheet />}
     </>
   );
 }

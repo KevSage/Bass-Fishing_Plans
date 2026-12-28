@@ -606,6 +606,20 @@ export function Account() {
             </div>
           </Link>
 
+          {/* Clarity 2.0: the camera took Library's tab; lures also open from any lure photo */}
+          <Link to="/lure-library" className="glass-card nav-item">
+            <div className="nav-icon-box">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z" /><path d="M4 20.5A2.5 2.5 0 016.5 18H20v3H6.5" />
+              </svg>
+            </div>
+            <div className="nav-text">
+              <span className="nav-title">Lure Library</span>
+              <ArrowRightIcon size={14} className="nav-arrow" />
+            </div>
+          </Link>
+
           <Link to="/faq" className="glass-card nav-item">
             <div className="nav-icon-box">
               <HelpCircleIcon size={18} />

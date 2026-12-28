@@ -631,6 +631,37 @@ def search(q: str, lat: Optional[float] = None, lng: Optional[float] = None,
     } for _, d, r in out[:limit]]
 
 
+MI_PER_KM = 0.621371
+
+
+def nearby(lat: float, lng: float, radius_mi: float = 10, limit: int = 60, min_acres: float = 10) -> List[Dict[str, Any]]:
+    """Named lakes within radius_mi of a point, nearest first (straight-line distance to
+    the lake's center; not driving distance, access or ramps). Tiny ponds are left out."""
+    radius_km = max(0.5, min(float(radius_mi), 150.0)) / MI_PER_KM
+    dlat = radius_km / 111.0
+    dlng = radius_km / max(0.1, 111.0 * math.cos(math.radians(lat)))
+    found = []
+    for r in _rows():
+        if abs(r.lat - lat) > dlat or abs(r.lng - lng) > dlng or (r.acres or 0) < min_acres:
+            continue
+        d = _km(lat, lng, r.lat, r.lng)
+        if d <= radius_km:
+            found.append((d, r))
+    found.sort(key=lambda x: x[0])
+    seen, out = set(), []
+    for d, r in found:
+        first = (r.nhd_ids or [r.gnis_id])[0]
+        if first in seen:
+            continue
+        seen.add(first)
+        out.append({"gnis_id": r.gnis_id, "name": (ALIASES.get(r.gnis_id) or [r.name])[0], "state": r.state,
+                    "county": r.county, "lat": r.lat, "lng": r.lng, "acres": r.acres,
+                    "bbox": list(r.bbox) if r.bbox else None, "miles": round(d * MI_PER_KM, 1)})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def is_index_id(lake_id: Optional[str]) -> bool:
     """A water index id: a GNIS id (up to 8 digits) or a dam-named lake ("nid-GA01234")."""
     s = str(lake_id or "")

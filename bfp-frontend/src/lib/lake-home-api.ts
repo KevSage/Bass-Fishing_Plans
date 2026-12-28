@@ -38,6 +38,9 @@ export type LakeHomeData = {
   activity: Activity;
   picks: QuickPick[];
   conditions: Record<string, any>;
+  /** Next 12 hours (Pro). Free accounts get hourly_locked instead; the server omits the data. */
+  hourly?: { time: string; temp: number; description: string; wind: number; pop: number }[];
+  hourly_locked?: boolean;
 };
 
 const TTL_MS = 10 * 60 * 1000;

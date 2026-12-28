@@ -3,7 +3,7 @@ import { fishAction, showTabBar, tabForPath, TABS } from "./shell-nav";
 
 describe("tabs", () => {
   it("are the five agreed destinations, in order", () => {
-    expect(TABS.map((t) => t.label)).toEqual(["Explore", "Plans", "Fish", "Insights", "Library"]);
+    expect(TABS.map((t) => t.label)).toEqual(["Explore", "Plans", "Fish", "Insights", "Camera"]);
   });
 
   it("existing routes land on their tab; Journey belongs to Insights; Account selects none", () => {
@@ -13,7 +13,7 @@ describe("tabs", () => {
     expect(tabForPath("/plan")).toBe("plans");
     expect(tabForPath("/insights")).toBe("insights");
     expect(tabForPath("/journey")).toBe("insights");
-    expect(tabForPath("/lure-library/")).toBe("library");
+    expect(tabForPath("/lure-library/")).toBeNull();       // Library is reached from Account and lure photos
     expect(tabForPath("/account")).toBeNull();
   });
 });
