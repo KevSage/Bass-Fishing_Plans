@@ -87,7 +87,9 @@ export function useLakeHome(lakeKey: string | null, name: string, lat?: number |
     return () => { live = false; };
   }, [lakeKey, name, lat, lng, enabled]);
   const mine = state.key === lakeKey;
-  return { data: mine ? state.data : null, error: mine && state.error, loading: !!lakeKey && !mine };
+  // A water with no coordinates can't be looked up: report it as unavailable, never "loading" forever.
+  const located = !!lakeKey && lat != null && lng != null;
+  return { data: mine ? state.data : null, error: (mine && state.error) || (!!lakeKey && !located), loading: located && !mine };
 }
 
 export function __clearLakeHomeCache() {

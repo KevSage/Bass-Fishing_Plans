@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
+import { darkLurePhoto } from "@/data/lure-photos";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
 import { Chevron, Clock, Drop, Gauge, SkyIcon, Swap, Wind } from "@/design/icons";
@@ -154,12 +155,13 @@ export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
   const p = picks[i % picks.length];
   const lure = LURE_CATALOG[p.lure_id];
   const name = lure?.display_name?.split(" (")[0] || sentenceCase(p.lure);
+  const photo = darkLurePhoto(p.lure_id) || lure?.image;
   const open = () => navigate("/lure-library", { state: { selectedLureId: p.lure_id, from: "lake-home" } });
   return (
     <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
       <div className="c2-tie">
         <button className="c2-tie__open" onClick={open} aria-label={`Tie this on: ${name}. ${pickLine(p)}. ${p.retrieve || ""}. Lure details`}>
-          {lure?.image && <img key={p.lure_id} className="c2-tie__img" src={lure.image} alt="" />}
+          {photo && <img key={p.lure_id} className="c2-tie__img" src={photo} alt="" />}
           <span className="c2-tie__fade" />
           <span key={p.lure_id} className="c2-tie__body">
             <span className="c2-tie__eyebrow">Tie this on</span>
