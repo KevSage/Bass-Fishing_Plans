@@ -1,3 +1,4 @@
+import { onAccountChange } from "@/lib/account-scope";
 /**
  * The signed-in user's custom lakes, shared across screens.
  *
@@ -49,3 +50,9 @@ export function clearUserLakes(): void {
     // ignore
   }
 }
+
+// Custom lakes are personal: forget them whenever the signed-in account changes
+// (web sign-out included; native sign-out also clears them in NativeAuthContext).
+onAccountChange((next, previous) => {
+  if (previous && next !== previous) clearUserLakes();
+});

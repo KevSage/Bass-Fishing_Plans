@@ -5,6 +5,7 @@ import { SignedIn, SignedOut } from "./components/PlatformAuth";
 import { isNativePlatform, configureStatusBar } from "./lib/platform";
 import { usePlatformAuth } from "./hooks/usePlatformAuth";
 import { useMemberStatus } from "./hooks/useMemberStatus";
+import { useAccountScopeSync } from "./hooks/useAccountScopeSync";
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -114,6 +115,9 @@ function TopBar() {
 }
 
 export default function App() {
+  // Device storage follows the signed-in account (lib/account-scope.ts)
+  useAccountScopeSync();
+
   // Refresh entitlement status on app launch (ensures Pro stays correct across reinstalls/renewals)
   const { refetch } = useMemberStatus();
   React.useEffect(() => {

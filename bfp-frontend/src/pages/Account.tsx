@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { confirmSignOut } from "@/lib/account-scope";
 import { Link, useNavigate } from "react-router-dom";
 import { PlanHistory } from "../components/PlanHistory";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
@@ -332,6 +333,7 @@ export function Account() {
   };
 
   const handleSignOut = async () => {
+    if (!confirmSignOut()) return;   // unsent catches stay on the phone; this only tells the angler
     await signOut();
     navigate("/");
   };

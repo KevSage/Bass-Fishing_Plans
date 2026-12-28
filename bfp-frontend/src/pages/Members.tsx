@@ -1,5 +1,6 @@
 // src/pages/Members.tsx
 
+import { onAccountChange, readScoped, writeScoped } from "@/lib/account-scope";
 import React, {
   useEffect,
   useRef,
@@ -816,10 +817,10 @@ export function Members() {
     y: number;
   } | null>(null);
 
-  // Home Lake ID (stored in localStorage, first position in switcher)
+  // Home Lake ID (stored on the device per account, first position in switcher)
   const HOME_LAKE_KEY = "bc_home_lake_id";
   const [homeLakeId, setHomeLakeId] = useState<string | null>(() => {
-    return localStorage.getItem(HOME_LAKE_KEY);
+    return readScoped(HOME_LAKE_KEY);
   });
 
   // Sort favorites to put home lake first
@@ -831,7 +832,7 @@ export function Members() {
   }, [favorites, homeLakeId]);
 
   const setAsHomeLake = useCallback((lakeId: string) => {
-    localStorage.setItem(HOME_LAKE_KEY, lakeId);
+    writeScoped(HOME_LAKE_KEY, lakeId);
     setHomeLakeId(lakeId);
     setLakeContextMenu(null);
   }, []);
@@ -924,11 +925,18 @@ export function Members() {
 
   // Plan State
   const [lastPlanUrl, setLastPlanUrl] = useState<string | null>(() =>
-    localStorage.getItem("aiq_last_plan_url"),
+    readScoped("aiq_last_plan_url"),
   );
   const [lastPlanLake, setLastPlanLake] = useState<string | null>(() =>
-    localStorage.getItem("aiq_last_plan_lake"),
+    readScoped("aiq_last_plan_lake"),
   );
+
+  // Another account signed in: its own home lake and last plan, never the previous one's
+  useEffect(() => onAccountChange(() => {
+    setHomeLakeId(readScoped(HOME_LAKE_KEY));
+    setLastPlanUrl(readScoped("aiq_last_plan_url"));
+    setLastPlanLake(readScoped("aiq_last_plan_lake"));
+  }), []);
 
   // Strategy/Generate Modals
   const [showReplaceConfirm, setShowReplaceConfirm] = useState(false);
@@ -1245,7 +1253,7 @@ export function Members() {
     }
 
     // No session - find home lake: either stored homeLakeId or first favorite
-    const homeId = localStorage.getItem(HOME_LAKE_KEY);
+    const homeId = readScoped(HOME_LAKE_KEY);
     const homeLake = homeId
       ? favorites.find((f) => f.id === homeId) || favorites[0]
       : favorites[0];
@@ -2289,8 +2297,8 @@ export function Members() {
           : {}),
       });
       const tokenUrl = `/plan?token=${response.token}&owner=1`;
-      localStorage.setItem("aiq_last_plan_url", tokenUrl);
-      localStorage.setItem("aiq_last_plan_lake", targetName || "");
+      writeScoped("aiq_last_plan_url", tokenUrl);
+      writeScoped("aiq_last_plan_lake", targetName || "");
       setLastPlanUrl(tokenUrl);
       setLastPlanLake(targetName || "");
       setShowGenerateConfirm(false);
