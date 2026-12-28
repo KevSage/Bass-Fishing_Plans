@@ -8,6 +8,7 @@ import { useMemberStatus } from "./hooks/useMemberStatus";
 import { useAccountScopeSync } from "./hooks/useAccountScopeSync";
 import { useNewShell } from "./hooks/useNewShell";
 import TabBar, { TAB_BAR_HEIGHT } from "./components/shell/TabBar";
+import CaptureHost from "./components/shell/CaptureHost";
 import { applyShellParam } from "./lib/rollout";
 import { showTabBar } from "./lib/shell-nav";
 import { sessionVisible, useSession } from "./lib/session/useSession";
@@ -286,6 +287,7 @@ export default function App() {
       </Routes>
       </main>
       {tabBar && <TabBar />}
+      {tabBar && <CaptureHost />}
     </>
   );
 }

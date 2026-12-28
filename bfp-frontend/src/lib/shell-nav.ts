@@ -7,7 +7,7 @@
  * (Explore → Lake Home, Plans → plan shell, ...) without changing these rules.
  */
 
-export type TabId = "explore" | "plans" | "fish" | "insights" | "library";
+export type TabId = "explore" | "plans" | "fish" | "insights" | "camera";
 
 /** sessionStorage: where the map's header Back goes (set when Lake Home opens the map). */
 export const MAP_RETURN_KEY = "bc_map_return";
@@ -17,7 +17,9 @@ export const TABS: { id: TabId; label: string; path: string }[] = [
   { id: "plans", label: "Plans", path: "/plans" },
   { id: "fish", label: "Fish", path: "/members" },
   { id: "insights", label: "Insights", path: "/insights" },
-  { id: "library", label: "Library", path: "/lure-library" },
+  // An action, not a page (Kevin, Dec 28): opens capture over the current screen.
+  // The Lure Library moved to Account and opens from any lure photo.
+  { id: "camera", label: "Camera", path: "" },
 ];
 
 /** Which tab a route belongs to (null: no tab is selected, e.g. Account). */
@@ -26,7 +28,6 @@ export function tabForPath(pathname: string): TabId | null {
   if (p === "/members" || p === "/explore" || p.startsWith("/lake-builder") || p.startsWith("/depth")) return "explore";
   if (p === "/plans" || p.startsWith("/plan")) return "plans";
   if (p === "/insights" || p === "/journey") return "insights";   // Journey lives inside Insights
-  if (p === "/lure-library") return "library";
   return null;
 }
 

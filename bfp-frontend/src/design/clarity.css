@@ -253,3 +253,8 @@
 .c2-seg { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--surface-2); }
 .c2-seg button { flex: 1; min-height: 36px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--muted); }
 .c2-seg button.is-on { background: var(--blue); color: #fff; }
+
+/* Camera tab: a short status over the current screen */
+.c2-capture-note { position: fixed; left: var(--gutter); right: var(--gutter); z-index: 3100;
+  bottom: calc(var(--shell-tabbar, 0px) + 12px); padding: 12px 14px; border-radius: var(--r-md); text-align: left;
+  font-size: 14px; color: var(--text); background: rgba(8, 15, 23, 0.94); border: 1px solid var(--line-strong); }
