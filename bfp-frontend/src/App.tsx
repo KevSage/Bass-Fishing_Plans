@@ -12,7 +12,12 @@ import { applyShellParam } from "./lib/rollout";
 import { showTabBar } from "./lib/shell-nav";
 import { sessionVisible, useSession } from "./lib/session/useSession";
 import { Plans } from "./pages/Plans";
+import { ExploreHome } from "./features/explore/ExploreHome";
+import { newShellEnabled } from "./lib/rollout";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
+const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
+const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
+const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -64,7 +69,8 @@ function RootRoute() {
     // If Clerk loaded successfully, check auth status
     if (isLoaded) {
       if (isSignedIn) {
-        return <Navigate to="/members" replace />;
+        // Clarity 2.0 opens on the home water (Explore); today's app opens the map
+        return <Navigate to={newShellEnabled() ? "/explore" : "/members"} replace />;
       }
       return <Navigate to="/sign-in" replace />;
     }
@@ -175,7 +181,23 @@ export default function App() {
         <Route path="/journey" element={<Journey />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
-        <Route path="/explore" element={<Navigate to="/members" replace />} />
+        <Route
+          path="/explore"
+          element={
+            shell ? (
+              <>
+                <SignedIn>
+                  <ExploreHome />
+                </SignedIn>
+                <SignedOut>
+                  <Navigate to="/sign-in" replace />
+                </SignedOut>
+              </>
+            ) : (
+              <Navigate to="/members" replace />
+            )
+          }
+        />
         <Route
           path="/plans"
           element={
@@ -227,6 +249,15 @@ export default function App() {
             </>
           }
         />
+        {BuilderPreview && (
+          <Route path="/dev/builder" element={<React.Suspense fallback={null}><BuilderPreview /></React.Suspense>} />
+        )}
+        {MapCardPreview && (
+          <Route path="/dev/map-card" element={<React.Suspense fallback={null}><MapCardPreview /></React.Suspense>} />
+        )}
+        {ExplorePreview && (
+          <Route path="/dev/explore" element={<React.Suspense fallback={null}><ExplorePreview /></React.Suspense>} />
+        )}
         {ShellPreview && (
           <Route path="/dev/shell" element={<React.Suspense fallback={null}><ShellPreview /></React.Suspense>} />
         )}
