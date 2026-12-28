@@ -20,5 +20,7 @@ body.has-tabbar .insights-fab {
   bottom: calc(var(--shell-tabbar) + 16px);
 }
 
-/* New layout: the page colour behind everything (no off-black edges on overscroll) */
-body.has-tabbar { background: #080F17; }
+/* New layout: the page colour behind everything. html is #0a0a0a (index.html) and body is
+   only one screen tall, so html must change too or a near-black band shows wherever a page
+   runs longer than the screen, including the space reserved above the tab bar. */
+html.has-tabbar, body.has-tabbar { background: #080F17 !important; }

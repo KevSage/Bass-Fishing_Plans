@@ -1,26 +1,22 @@
 // src/features/explore/LakeModules.tsx
 //
 // Lake Home modules (Slice 3), shared by every preset:
-//   Conditions — air, sky, wind, water (gauge or estimate) with their age, and
-//                the activity outlook (a weather-based estimate, labelled so).
-//   Tie This On — one rule-based lure (of three ranked) with colour, depth, retrieve
-//                 and a conditions-only sentence; opens the Library profile.
+//   Conditions — sky + air, water (gauge or estimate), wind, pressure. Opens the
+//                Today sheet: the activity outlook (an estimate, labelled so) and
+//                where each reading comes from.
+//   Tie This On — one rule-based lure (of three ranked) with colour, depth and
+//                 retrieve, and a conditions-only sentence; opens the Library profile.
 //                 No AI, no plan credit.
-//   Your history — catches logged on this water (free), the lure breakdown of
-//                 those catches (Pro: analysis), recent catches.
+//   From your history — catches logged on this water (free), which lures the last
+//                 few came on (Pro: analysis), recent catch photos.
 // Counts describe what was logged, never catch rates or effectiveness.
 
-import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
-import { Drop, SkyIcon, Wind } from "@/design/icons";
-
-const SURFACE = "#101A24";
-const BLUE = "#328BDC";
-const MUTED = "rgba(238,242,247,0.62)";
-const AMBER = "#fbbf24";
+import { Chevron, Clock, Drop, Gauge, SkyIcon, Swap, Wind } from "@/design/icons";
 
 function age(iso?: string): string {
   if (!iso) return "";
@@ -29,47 +25,91 @@ function age(iso?: string): string {
 }
 
 const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-const dirOf = (deg?: number) => (deg == null ? "" : DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8]);
+export const dirOf = (deg?: number) => (deg == null ? "" : DIRS[Math.round(((deg % 360) + 360) % 360 / 45) % 8]);
+const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const article = (s: string) => (/^[aeiou]/i.test(s) ? "an" : "a");
 
-export function Card({ children, style }: { children: ReactNode; style?: CSSProperties }) {
-  return <div style={{ background: SURFACE, borderRadius: 14, padding: 14, border: "1px solid rgba(238,242,247,0.08)", ...style }}>{children}</div>;
+/** Short sky word for the conditions strip (OpenWeather "main" + cloud cover). */
+export function skyWord(sky?: string, cloud?: number): string {
+  const s = (sky || "").toLowerCase();
+  if (/thunder|storm/.test(s)) return "Storms";
+  if (/drizzle/.test(s)) return "Drizzle";
+  if (/rain|shower/.test(s)) return "Rain";
+  if (/snow/.test(s)) return "Snow";
+  if (/fog|mist/.test(s)) return "Fog";
+  if (/haze|smoke/.test(s)) return "Haze";
+  if (/clear/.test(s)) return "Clear";
+  if (cloud != null) return cloud >= 85 ? "Overcast" : cloud >= 40 ? "Cloudy" : "Few clouds";
+  return s ? sentenceCase(s) : "Air";
 }
 
-// ---------------------------------------------------------------- conditions + activity
-export function ConditionsBlock({ data, loading, error }: { data: LakeHomeData | null; loading: boolean; error: boolean }) {
+const inHg = (mb: number) => (mb * 0.02953).toFixed(2);
+const trendArrow = (t?: string) => {
+  const s = String(t || "").toLowerCase();
+  return s.includes("falling") ? "↓" : s.includes("rising") ? "↑" : "";
+};
+
+// ---------------------------------------------------------------- conditions
+export function ConditionsStrip({ data, loading, error, onMore }: {
+  data: LakeHomeData | null; loading: boolean; error: boolean; onMore: () => void;
+}) {
   if (!data) {
-    return <div className="c2-pill" style={{ justifyContent: "center" }}>
-      <span className="c2-muted" style={{ fontWeight: 500 }}>{loading ? "Today's conditions…" : error ? "Conditions unavailable right now" : ""}</span>
+    return <div className="c2-cond c2-cond--empty">
+      <span className="c2-muted">{loading ? "Today's conditions…" : error ? "Conditions unavailable right now" : ""}</span>
     </div>;
   }
   const w = data.weather;
   const water = w.water_temp_f ?? w.estimated_water_temp_f;
   const measured = w.water_temp_source?.type === "usgs";
+  const cells = [
+    w.temp_f != null && { key: "air", icon: <SkyIcon sky={w.sky_condition} cloud={w.cloud_pct} size={17} />,
+      label: skyWord(w.sky_condition, w.cloud_pct), value: <>{Math.round(w.temp_f)}°F</> },
+    water != null && { key: "water", icon: <Drop size={16} />, label: "Water",
+      value: <>{measured ? "" : "~"}{Math.round(water)}°F{!measured && <small> est</small>}</> },
+    w.wind_mph != null && { key: "wind", icon: <Wind size={17} color="#7DD3FC" />, label: "Wind",
+      value: <>{Math.round(w.wind_mph)}<small> mph</small></> },
+    w.pressure_mb != null && { key: "pressure", icon: <Gauge size={16} color="#7DD3FC" />,
+      label: `Pressure${trendArrow(w.pressure_trend) ? ` ${trendArrow(w.pressure_trend)}` : ""}`,
+      value: <>{inHg(w.pressure_mb)}<small> inHg</small></> },
+  ].filter(Boolean) as { key: string; icon: JSX.Element; label: string; value: JSX.Element }[];
+  const spoken = [
+    w.temp_f != null && `${skyWord(w.sky_condition, w.cloud_pct)}, ${Math.round(w.temp_f)} degrees`,
+    water != null && `water ${Math.round(water)} degrees, ${measured ? "measured by a gauge" : "estimated"}`,
+    w.wind_mph != null && `wind ${Math.round(w.wind_mph)} miles per hour`,
+    w.pressure_mb != null && `pressure ${inHg(w.pressure_mb)} inches, ${String(w.pressure_trend || "steady").split(" (")[0]}`,
+  ].filter(Boolean).join("; ");
   return (
-    <>
-      <div className="c2-pill" role="group" aria-label="Today's conditions">
-        {w.temp_f != null && (
-          <span aria-label={`${Math.round(w.temp_f)} degrees, ${w.sky_condition || ""}`}>
-            <SkyIcon sky={w.sky_condition} cloud={w.cloud_pct} /> {Math.round(w.temp_f)}°F
-          </span>
-        )}
-        {w.wind_mph != null && <span><Wind size={19} color="var(--muted)" /> {Math.round(w.wind_mph)} mph{w.wind_deg != null ? ` ${dirOf(w.wind_deg)}` : ""}</span>}
-        {water != null && (
-          <span aria-label={`Water ${Math.round(water)} degrees, ${measured ? "measured by a gauge" : "estimated"}`}>
-            <Drop /> {measured ? "" : "~"}{Math.round(water)}°<span className="c2-muted" style={{ fontWeight: 500, fontSize: 13 }}>{measured ? "gauge" : "est."}</span>
-          </span>
-        )}
-      </div>
-    </>
+    <button className="c2-cond" onClick={onMore} aria-label={`Today's conditions: ${spoken}. Details`}>
+      {cells.map((c) => (
+        <span key={c.key} className="c2-cond__cell">
+          <span className="c2-cond__label">{c.icon}<span>{c.label}</span></span>
+          <span className="c2-cond__value">{c.value}</span>
+        </span>
+      ))}
+      <Chevron size={18} color="var(--muted)" />
+    </button>
   );
 }
 
-/** What the activity level means and (Pro) what's driving it. Opened from the hero badge. */
-export function ActivitySheet({ data, onClose }: { data: LakeHomeData; onClose: () => void }) {
+/** Today: the activity outlook and (Pro) what's driving it, then where each reading comes from.
+ *  Opened from the hero badge and from the conditions strip. */
+export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () => void }) {
   const navigate = useNavigate();
   const a = data.activity;
+  const w = data.weather;
+  const src = w.water_temp_source;
+  const measured = src?.type === "usgs";
+  const water = w.water_temp_f ?? w.estimated_water_temp_f;
+  const rows = [
+    w.temp_f != null && ["Air", `${Math.round(w.temp_f)}°F · ${skyWord(w.sky_condition, w.cloud_pct)}`],
+    water != null && ["Water", measured
+      ? `${Math.round(water)}°F · measured${src?.site_name ? ` at ${src.site_name}` : " by a USGS gauge"}`
+      : `~${Math.round(water)}°F · estimated from recent air temperatures`],
+    w.wind_mph != null && ["Wind", `${Math.round(w.wind_mph)} mph${w.wind_deg != null ? ` from the ${dirOf(w.wind_deg)}` : ""}`],
+    w.pressure_mb != null && ["Pressure", `${inHg(w.pressure_mb)} inHg · ${String(w.pressure_trend || "steady").split(" (")[0].toLowerCase()}`],
+  ].filter(Boolean) as [string, string][];
   return (
-    <div role="dialog" aria-label="Activity outlook" className="c2-sheet-backdrop" onClick={onClose}>
+    <div role="dialog" aria-label="Today on this water" className="c2-sheet-backdrop" onClick={onClose}>
       <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="c2-sheet__title">{a.label} <span className="c2-muted" style={{ fontWeight: 600, fontSize: 15 }}>{a.score}/10</span></div>
         <p className="c2-muted" style={{ marginBottom: 8 }}>{a.summary.split(" · ").slice(1).join(" · ")}</p>
@@ -81,22 +121,27 @@ export function ActivitySheet({ data, onClose }: { data: LakeHomeData; onClose: 
         ) : (
           <button className="c2-link" onClick={() => navigate("/upgrade")}>See what's driving it · Clarity Pro</button>
         )}
-        <p className="c2-caption">{a.basis} Updated {age(data.as_of)}.</p>
+        <p className="c2-caption" style={{ marginBottom: 14 }}>{a.basis}</p>
+        <div className="c2-micro" style={{ marginBottom: 4 }}>Conditions</div>
+        {rows.map(([k, v]) => (
+          <div key={k} className="c2-row-between" style={{ padding: "9px 0", borderBottom: "1px solid var(--line)" }}>
+            <span className="c2-muted">{k}</span><span style={{ fontWeight: 600, textAlign: "right" }}>{v}</span>
+          </div>
+        ))}
+        <p className="c2-caption" style={{ marginTop: 10 }}>Updated {age(data.as_of)}.</p>
       </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------- tie this on
-const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** "Chartreuse/black · 1–12 ft · Slow yo-yo retrieve" */
+/** "Chartreuse/black · 1–12 ft" */
 export function pickLine(p: QuickPick): string {
   const d = Array.isArray(p.depth_ft) && p.depth_ft.length === 2 ? `${p.depth_ft[0]}–${p.depth_ft[1]} ft` : null;
-  return [p.colors?.[0] && sentenceCase(p.colors[0]), d, p.retrieve].filter(Boolean).join(" · ");
+  return [p.colors?.[0] && sentenceCase(p.colors[0]), d].filter(Boolean).join(" · ");
 }
 
-/** One lure to tie on today. The engine ranks three; "Another option" steps through them
+/** One lure to tie on today. The engine ranks three; the swap button steps through them
  *  without another request. The sentence is about conditions only: the Lake Home knows
  *  the weather and season, not what's under the water. */
 export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
@@ -111,23 +156,26 @@ export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
   const name = lure?.display_name?.split(" (")[0] || sentenceCase(p.lure);
   const open = () => navigate("/lure-library", { state: { selectedLureId: p.lure_id, from: "lake-home" } });
   return (
-    <section className="c2-tie" aria-label="Tie this on">
-      <div className="c2-micro">Tie this on</div>
-      <button className="c2-tie__img" onClick={open} aria-label={`${name}: lure details`}>
-        {lure?.image ? <img src={lure.image} alt="" /> : <span className="c2-caption">{p.kind}</span>}
-      </button>
-      <div aria-live="polite">
-        <div className="c2-tie__name">{name}</div>
-        <div className="c2-tie__meta">{pickLine(p)}</div>
-        <p className="c2-tie__why">{p.summary || p.why}</p>
+    <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
+      <div className="c2-tie">
+        <button className="c2-tie__open" onClick={open} aria-label={`Tie this on: ${name}. ${pickLine(p)}. ${p.retrieve || ""}. Lure details`}>
+          {lure?.image && <img key={p.lure_id} className="c2-tie__img" src={lure.image} alt="" />}
+          <span className="c2-tie__fade" />
+          <span key={p.lure_id} className="c2-tie__body">
+            <span className="c2-tie__eyebrow">Tie this on</span>
+            <span className="c2-tie__name">{name}</span>
+            {pickLine(p) && <span className="c2-tie__line">{pickLine(p)}</span>}
+            {p.retrieve && <span className="c2-tie__line">{p.retrieve}</span>}
+          </span>
+        </button>
+        {picks.length > 1 && (
+          <button className="c2-tie__swap" onClick={() => setI((i + 1) % picks.length)}
+            aria-label={`Another option (${(i + 1) % picks.length + 1} of ${picks.length})`}>
+            <Swap size={24} />
+          </button>
+        )}
       </div>
-      <div className="c2-row-between">
-        {picks.length > 1 ? (
-          <button className="c2-link" onClick={() => setI((i + 1) % picks.length)}
-            aria-label={`Another option (${(i + 1) % picks.length + 1} of ${picks.length})`}>Another option ›</button>
-        ) : <span />}
-        <button className="c2-link" onClick={open}>Lure details ›</button>
-      </div>
+      {(p.summary || p.why) && <p className="c2-caption" aria-live="polite" style={{ lineHeight: 1.45 }}>{p.summary || p.why}</p>}
     </section>
   );
 }
@@ -139,61 +187,65 @@ export function catchesForWater(entries: CatchEntry[], lakeKey: string | null, n
     ((lakeKey && e.lakeKey === lakeKey) || (!e.lakeKey && (e.lakeName || "").trim().toLowerCase() === n)));
 }
 
-/** The most-logged lure among catches that have one, with its share (composition, not effectiveness). */
-export function topLure(catches: CatchEntry[]): { lure: string; count: number; known: number; total: number } | null {
+const newestFirst = (list: CatchEntry[]) => [...list].sort((a, b) => (b.caughtAt || "").localeCompare(a.caughtAt || ""));
+
+/** The history line. Free: how many were logged. Pro (analysis): which lure the last few
+ *  came on, counted over those last few catches, so it describes what was logged, not odds. */
+export function historyLine(catches: CatchEntry[], pro: boolean, last = 5): string | null {
+  const n = catches.length;
+  if (!n) return null;
+  const logged = `${n} ${n === 1 ? "catch" : "catches"} logged here.`;
+  if (!pro) return logged;
+  const recent = newestFirst(catches).slice(0, last);
   const counts = new Map<string, number>();
-  let known = 0;
-  for (const c of catches) {
+  for (const c of recent) {
     const l = (c.lure || "").trim().toLowerCase();
-    if (!l) continue;
-    known++;
-    counts.set(l, (counts.get(l) || 0) + 1);
+    if (l) counts.set(l, (counts.get(l) || 0) + 1);
   }
-  if (!known) return null;
-  const [lure, count] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-  return { lure, count, known, total: catches.length };
+  if (!counts.size) return logged;
+  const [lure, k] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  const m = recent.length;
+  if (m === 1) return `Your last catch here came on ${article(lure)} ${lure}.`;
+  if (k === 1) return counts.size === m ? `Your last ${m} catches here came on ${m} different lures.` : logged;
+  return `${k} of your last ${m} catches here came on ${article(lure)} ${lure}.`;
 }
 
 export function HistoryBlock({ catches, pro, onViewAll }: { catches: CatchEntry[]; pro: boolean; onViewAll: () => void }) {
   const navigate = useNavigate();
-  const top = useMemo(() => topLure(catches), [catches]);
-  const recent = useMemo(() => [...catches].sort((a, b) => (b.caughtAt || "").localeCompare(a.caughtAt || "")).slice(0, 3), [catches]);
+  const line = useMemo(() => historyLine(catches, pro), [catches, pro]);
+  const photos = useMemo(() => newestFirst(catches.filter((c) => c.photoUrl)).slice(0, 3), [catches]);
+  const body = (
+    <>
+      <Clock size={30} color="var(--blue)" />
+      <span className="c2-list-row__body">
+        <span className="c2-micro" style={{ color: "var(--blue)", display: "block" }}>From your history</span>
+        <span className="c2-hist__text">{line || "No catches logged on this water yet."}</span>
+      </span>
+    </>
+  );
   return (
-    <div>
-      <div className="c2-row-between" style={{ marginBottom: 8 }}>
-        <span className="c2-section">Your history here</span>
-        {catches.length > 0 && <button className="c2-link" onClick={onViewAll}>View all</button>}
-      </div>
-      {!catches.length ? (
-        <p className="c2-muted">No catches logged on this water yet. They'll show up here.</p>
-      ) : (
-        <div className="c2-stack" style={{ gap: 10 }}>
-          <div><span style={{ fontSize: 30, fontWeight: 800 }}>{catches.length}</span> <span className="c2-muted">catches logged</span></div>
-          {top && (pro ? (
-            <p style={{ fontSize: 15, lineHeight: 1.5 }}>
-              <b>{top.count} of {top.known}</b> {top.known === top.total ? "logged catches" : "catches with a lure recorded"} here were on a{" "}
-              <b style={{ textTransform: "capitalize" }}>{top.lure}</b> ({Math.round((top.count / top.known) * 1000) / 10}%).
-              <span className="c2-muted"> What you logged, not odds.</span>
-            </p>
-          ) : (
-            <button className="c2-link" style={{ textAlign: "left" }} onClick={() => navigate("/upgrade")}>
-              See which lures produced your {catches.length} catches here · Clarity Pro</button>
+    <div className="c2-stack" style={{ gap: 10 }}>
+      {line ? (
+        <button className="c2-list-row" onClick={onViewAll} aria-label={`From your history: ${line} View all`}>
+          {body}<Chevron color="var(--muted)" />
+        </button>
+      ) : <div className="c2-list-row">{body}</div>}
+      {!pro && catches.length > 0 && (
+        <button className="c2-link" style={{ textAlign: "left", minHeight: 32, marginTop: -4 }} onClick={() => navigate("/upgrade")}>
+          See which lures produced them · Clarity Pro</button>
+      )}
+      {photos.length > 0 && (
+        <div className="c2-tiles">
+          {photos.map((c) => (
+            <div key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1.05", position: "relative" }}>
+              <img src={c.photoUrl!} alt="" />
+              <span className="c2-tile__tag">
+                {c.weight ? `${c.weight} lb · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
+              </span>
+            </div>
           ))}
-          <div className="c2-tiles">
-            {recent.map((c) => (
-              <div key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1", position: "relative" }}>
-                {c.photoUrl && <img src={c.photoUrl} alt="" />}
-                <span style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "4px 6px", fontSize: 11.5,
-                  background: "linear-gradient(transparent, rgba(0,0,0,0.75))" }}>
-                  {c.weight ? `${c.weight} lb · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
-                </span>
-              </div>
-            ))}
-          </div>
         </div>
       )}
     </div>
   );
 }
-
-export const COLORS = { SURFACE, BLUE, MUTED, AMBER };

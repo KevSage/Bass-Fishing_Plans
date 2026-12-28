@@ -50,3 +50,21 @@ export function SkyIcon({ sky, cloud, size = 22 }: { sky?: string; cloud?: numbe
   if (/overcast/.test(s) || (cloud != null && cloud > 80)) return <Cloud size={size} />;
   return <SunCloud size={size} />;
 }
+export const Swap = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" /></svg>
+);
+export const Clock = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3.5 12a8.5 8.5 0 108.5-8.5A8.4 8.4 0 005.5 6.6" /><path d="M5 3v4h4M12 7.5V12l3 2" /></svg>
+);
+export const Gauge = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4.2 17.5a9 9 0 1115.6 0" /><path d="M12 13l4-4" /><circle cx="12" cy="13" r="1.2" fill={color} /></svg>
+);
+export const Star = ({ size = 16, color = "currentColor", filled = false, style }: P & { filled?: boolean }) => (
+  <svg {...base(size, color, style)} fill={filled ? color : "none"}><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" /></svg>
+);
+export const Plus = ({ size = 16, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M12 5v14M5 12h14" /></svg>
+);
+export const Arrow = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4 12h15M13 6l6 6-6 6" /></svg>
+);

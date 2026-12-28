@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catchesForWater, pickLine, topLure } from "./LakeModules";
+import { catchesForWater, historyLine, pickLine, skyWord } from "./LakeModules";
 
 const c = (id: string, lure: string, extra: any = {}): any => ({ id, lure, lakeName: "Hard Labor Creek Reservoir",
   lakeKey: "cat:hl", caughtAt: "2026-06-20T12:00:00Z", source: "manual", ...extra });
@@ -11,23 +11,40 @@ describe("history on a water", () => {
     expect(catchesForWater(all, "cat:hl", "Hard Labor Creek Reservoir").map((x) => x.id)).toEqual(["a", "c"]);
   });
 
-  it("top lure share uses catches with a lure as the denominator", () => {
-    const list = [...Array(33)].map((_, i) => c(`p${i}`, "Paddle Tail")).concat(
-      [...Array(25)].map((_, i) => c(`o${i}`, "jig")), [...Array(4)].map((_, i) => c(`u${i}`, "")));
-    expect(topLure(list)).toEqual({ lure: "paddle tail", count: 33, known: 58, total: 62 });
-    expect(topLure([c("x", "")])).toBeNull();
+  it("history line: free counts what was logged; Pro names the lure the last few came on", () => {
+    const at = (d: number) => ({ caughtAt: `2026-06-${String(d).padStart(2, "0")}T12:00:00Z` });
+    const list = [c("a", "Jig", at(1)), c("b", "jig", at(2)), c("c", "jig", at(3)), c("d", "spinnerbait", at(4)),
+      c("e", "", at(5)), c("f", "jig", at(6)), c("g", "ned rig", at(7))];
+    expect(historyLine([], true)).toBeNull();
+    expect(historyLine(list, false)).toBe("7 catches logged here.");
+    // newest five: g ned rig, f jig, e (none), d spinnerbait, c jig
+    expect(historyLine(list, true)).toBe("2 of your last 5 catches here came on a jig.");
+    expect(historyLine([c("x", "underspin")], true)).toBe("Your last catch here came on an underspin.");
+    expect(historyLine([c("x", "jig", at(1)), c("y", "ned rig", at(2))], true)).toBe("Your last 2 catches here came on 2 different lures.");
+    expect(historyLine([c("x", ""), c("y", "")], true)).toBe("2 catches logged here.");
   });
 });
 
 describe("pickLine (Tie This On meta line)", () => {
   const base = { lure: "lipless crankbait", lure_id: "lipless_crankbait", family: "horizontal_reaction", kind: "moving bait",
     why: "", reasons: [], score: 1 };
-  it("joins colour, depth and retrieve", () => {
+  it("joins colour and depth (the retrieve gets its own line)", () => {
     expect(pickLine({ ...base, colors: ["chartreuse/black", "citrus shad"], depth_ft: [1, 12], retrieve: "Slow yo-yo retrieve" }))
-      .toBe("Chartreuse/black · 1–12 ft · Slow yo-yo retrieve");
+      .toBe("Chartreuse/black · 1–12 ft");
   });
-  it("skips what's missing (older cached responses have no retrieve)", () => {
+  it("skips what's missing", () => {
     expect(pickLine({ ...base, colors: [], depth_ft: null })).toBe("");
     expect(pickLine({ ...base, colors: ["green pumpkin"] })).toBe("Green pumpkin");
+  });
+});
+
+describe("skyWord", () => {
+  it("names the sky in a word", () => {
+    expect(skyWord("Clouds", 100)).toBe("Overcast");
+    expect(skyWord("Clouds", 55)).toBe("Cloudy");
+    expect(skyWord("Clouds", 20)).toBe("Few clouds");
+    expect(skyWord("Clear", 0)).toBe("Clear");
+    expect(skyWord("Thunderstorm")).toBe("Storms");
+    expect(skyWord(undefined)).toBe("Air");
   });
 });

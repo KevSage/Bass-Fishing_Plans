@@ -19,6 +19,8 @@ const SAMPLE = [
 export default function ExplorePreview() {
   useState(() => {
     setAccount("preview@example.com");
+    document.documentElement.classList.add("has-tabbar");   // as App does when the tab bar shows
+    document.body.classList.add("has-tabbar");
     const look = new URLSearchParams(window.location.search).get("look");
     if (look === "technical" || look === "personal" || look === "immersive") setPreset(look);
     __resetMyWatersForTests({ saved: SAMPLE, loaded: true });
@@ -29,7 +31,7 @@ export default function ExplorePreview() {
     return true;
   });
   return (
-    <div style={{ background: "#080F17", paddingBottom: 70 }}>
+    <div style={{ paddingBottom: 70 }}>
       <ExploreHome />
       <TabBar />
     </div>
