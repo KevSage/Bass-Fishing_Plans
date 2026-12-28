@@ -1,5 +1,7 @@
 // src/pages/Members.tsx
 
+import MapLakeCard from "@/features/explore/MapLakeCard";
+import { useNewShell } from "@/hooks/useNewShell";
 import { onAccountChange, readScoped, writeScoped } from "@/lib/account-scope";
 import React, {
   useEffect,
@@ -1026,6 +1028,11 @@ export function Members() {
   useEffect(() => {
     customLakesRef.current = customLakes;
   }, [customLakes]);
+
+  // Clarity 2.0 shell: the Explore map shows a glass card for the selected water;
+  // opened from "Find your home water", its action is "Set as home water".
+  const shell = useNewShell();
+  const [setupHome, setSetupHome] = useState<boolean>(() => !!location.state?.setupHome);
 
   // Clarity 2.0 tabs: Fish (no session running) and Plans → "Plan a trip" open the
   // lake panel, where a session starts or a plan is made. Never starts anything itself.
@@ -2883,6 +2890,22 @@ export function Members() {
 
       {/* FINDER SESSION (instruments / hybrid / map) */}
       <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} />
+
+      {/* Clarity 2.0 Explore map: glass card for the selected water (replaces nothing in today's app) */}
+      {shell && selectedCoords && (waterName || viewingFavoriteId) && !finderVisible && !showWeather &&
+        !showModal && !catchLog.isOpen && (
+        <MapLakeCard
+          name={waterName || null}
+          lat={selectedCoords.lat}
+          lng={selectedCoords.lng}
+          city={locationDetails.city}
+          state={locationDetails.state}
+          favoriteId={viewingFavoriteId}
+          setupMode={setupHome}
+          onClose={clearActiveLake}
+          onSetupDone={() => setSetupHome(false)}
+        />
+      )}
 
       {/* TACTICAL TARGET CARD - Hidden if weather closed or data missing */}
       {showWeather && weatherData && !finderVisible && (

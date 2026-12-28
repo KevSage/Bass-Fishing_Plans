@@ -16,6 +16,7 @@ import { ExploreHome } from "./features/explore/ExploreHome";
 import { newShellEnabled } from "./lib/rollout";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
 const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
+const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -247,6 +248,9 @@ export default function App() {
             </>
           }
         />
+        {MapCardPreview && (
+          <Route path="/dev/map-card" element={<React.Suspense fallback={null}><MapCardPreview /></React.Suspense>} />
+        )}
         {ExplorePreview && (
           <Route path="/dev/explore" element={<React.Suspense fallback={null}><ExplorePreview /></React.Suspense>} />
         )}
