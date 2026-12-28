@@ -42,6 +42,7 @@ import { NotFound } from "./pages/NotFound";
 import { VerifyEmail } from "./pages/VerifyEmail";
 import "./complete-styles.css";
 import "./styles/shell.css";
+import "./design/clarity.css";
 import { LakeBuilder } from "./pages/LakeBuilder";
 import { LureLibrary } from "./pages/LureLibrary";
 import { Upgrade } from "./pages/Upgrade";

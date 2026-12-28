@@ -32,6 +32,7 @@ export type HeroOpts = {
   outline?: number[][] | null;     // [[lng, lat], ...]
   style?: string;
   size?: string;                   // e.g. "640x400@2x"
+  padding?: string;                // Mapbox padding: "all" or "top,right,bottom,left"
 };
 
 export function heroImageUrl(o: HeroOpts): string | null {
@@ -40,13 +41,15 @@ export function heroImageUrl(o: HeroOpts): string | null {
   const size = o.size || "640x400@2x";
   let overlay = "";
   if (o.outline && o.outline.length >= 3) {
-    const ring = [...o.outline, o.outline[0]];
-    overlay = `path-3+38bdf8-0.95(${encodeURIComponent(encodePolyline(ring))})/`;
+    const line = encodeURIComponent(encodePolyline([...o.outline, o.outline[0]]));
+    // soft glow underneath, crisp line on top
+    overlay = `path-10+38bdf8-0.22(${line}),path-2.5+7dd3fc-1(${line})/`;
   }
   let where: string;
   if (overlay) where = "auto";
   else if (o.bbox && o.bbox.length === 4) where = `[${o.bbox.map((n) => Number(n).toFixed(5)).join(",")}]`;
   else if (o.lat != null && o.lng != null) where = `${o.lng},${o.lat},13,0`;
   else return null;
-  return `https://api.mapbox.com/styles/v1/${style}/static/${overlay}${where}/${size}?padding=28&attribution=false&logo=false&access_token=${TOKEN}`;
+  const padding = o.padding || "28";
+  return `https://api.mapbox.com/styles/v1/${style}/static/${overlay}${where}/${size}?padding=${padding}&attribution=false&logo=false&access_token=${TOKEN}`;
 }

@@ -18,6 +18,7 @@ export function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [overHero, setOverHero] = useState(true);   // Explore: header floats over the lake hero until scrolled past it
   const [isPro, setIsPro] = useState(false);
 
   const location = useLocation();
@@ -30,6 +31,7 @@ export function Navigation() {
   // Clarity 2.0 header look: same ink as the pages, no gradient or rule. (Also on the
   // development-only /dev previews, which run signed out.)
   const shellLook = shell || (import.meta.env.DEV && location.pathname.startsWith("/dev/"));
+  const isExplore = location.pathname === "/explore" || (import.meta.env.DEV && location.pathname === "/dev/explore");
   // On the map, opened from a Lake Home page: Back returns to Explore at that water
   let mapBack: string | null = null;
   try {
@@ -53,7 +55,10 @@ export function Navigation() {
 
   // Scroll Listener for Glass Effect
   useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 10);
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+      setOverHero(window.scrollY < 240);
+    };
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -360,10 +365,12 @@ export function Navigation() {
           left: 0,
           right: 0,
           zIndex: 9999,
-          background: shellLook ? "rgba(8, 15, 23, 0.97)"
+          background: shellLook && isExplore && overHero
+            ? "linear-gradient(to bottom, rgba(8, 15, 23, 0.55), rgba(8, 15, 23, 0))"
+            : shellLook ? "rgba(8, 15, 23, 0.97)"
             : "linear-gradient(to bottom, rgba(20, 20, 25, 0.95) 0%, rgba(15, 15, 18, 0.9) 100%)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
+          backdropFilter: shellLook && isExplore && overHero ? "none" : "blur(16px)",
+          WebkitBackdropFilter: shellLook && isExplore && overHero ? "none" : "blur(16px)",
           borderBottom: shellLook ? "none" : "1px solid rgba(255, 255, 255, 0.06)",
           transition: "all 0.3s ease",
           // iOS safe area for notch

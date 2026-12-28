@@ -19,3 +19,6 @@ body.has-tabbar .mapboxgl-ctrl-bottom-right {
 body.has-tabbar .insights-fab {
   bottom: calc(var(--shell-tabbar) + 16px);
 }
+
+/* New layout: the page colour behind everything (no off-black edges on overscroll) */
+body.has-tabbar { background: #080F17; }

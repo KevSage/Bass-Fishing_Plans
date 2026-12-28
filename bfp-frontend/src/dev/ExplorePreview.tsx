@@ -29,8 +29,7 @@ export default function ExplorePreview() {
     return true;
   });
   return (
-    <div style={{ position: "fixed", inset: 0, overflowY: "auto", background: "#080F17", paddingTop: 56,
-      paddingBottom: 70 }}>
+    <div style={{ background: "#080F17", paddingBottom: 70 }}>
       <ExploreHome />
       <TabBar />
     </div>

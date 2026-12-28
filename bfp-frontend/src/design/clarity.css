@@ -1,0 +1,131 @@
+/* src/design/clarity.css — Clarity 2.0 stylesheet.
+   Every 2.0 screen renders inside an element with class "c2". Everything here is
+   scoped to .c2 so the legacy global CSS (complete-styles.css, members.css, inline
+   <style> blocks) can't leak in, and nothing here can change a legacy screen.
+   Legacy CSS is deleted screen by screen as each slice replaces its screen. */
+
+.c2 {
+  --ink: #080F17;
+  --surface: #101A24;
+  --surface-2: #16222E;
+  --line: rgba(238, 242, 247, 0.08);
+  --line-strong: rgba(238, 242, 247, 0.16);
+  --text: #EEF2F7;
+  --muted: rgba(238, 242, 247, 0.62);
+  --faint: rgba(238, 242, 247, 0.40);
+  --blue: #328BDC;
+  --blue-soft: rgba(50, 139, 220, 0.16);
+  --cyan: #38BDF8;
+  --amber: #FBBF24;
+  --green: #4ADE80;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --gutter: 16px;
+
+  background: var(--ink);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100%;
+}
+
+/* Reset legacy globals inside 2.0 screens. :where() keeps these at the specificity of
+   ".c2" alone, so they beat legacy element rules but every .c2-* component class
+   below still wins. */
+.c2 :where(*, *::before, *::after) { box-sizing: border-box; }
+.c2 :where(h1, h2, h3, p) { margin: 0; font-weight: inherit; font-size: inherit; line-height: inherit; letter-spacing: normal; color: inherit; }
+.c2 :where(button) { font: inherit; color: inherit; background: none; border: none; padding: 0; margin: 0; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
+.c2 :where(button:disabled) { cursor: default; }
+.c2 :where(a) { color: inherit; text-decoration: none; }
+.c2 :where(img) { display: block; max-width: 100%; }
+.c2 :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- type */
+.c2-display { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.08; }
+.c2-title { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; }
+.c2-section { font-size: 19px; font-weight: 800; letter-spacing: -0.01em; }
+.c2-label { font-size: 14.5px; font-weight: 600; }
+.c2-caption { font-size: 13px; color: var(--muted); }
+.c2-micro { font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.c2-muted { color: var(--muted); }
+
+/* ---------- layout */
+.c2-page { padding: 0 var(--gutter) 32px; }
+.c2-stack { display: grid; gap: 14px; }
+.c2-row-between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* ---------- surfaces */
+.c2-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; }
+.c2-pill { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: var(--r-md); min-height: 48px; padding: 0 6px; }
+.c2-pill > * { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 8px 6px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.c2-pill > * + * { border-left: 1px solid var(--line-strong); }
+.c2-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: rgba(8, 15, 23, 0.65); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  font-size: 12.5px; font-weight: 600; }
+.c2-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-weight: 800;
+  font-size: 13px; color: #08131C; }
+
+/* ---------- buttons */
+.c2-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 52px;
+  border-radius: var(--r-md); font-size: 16.5px; font-weight: 700; }
+.c2-btn--primary { background: var(--blue); color: #fff; }
+.c2-btn--secondary { border: 1px solid var(--blue); color: var(--blue); }
+.c2-btn--soft { background: var(--blue-soft); color: #9CC9F5; }
+.c2-btn--quiet { border: 1px solid var(--line-strong); color: var(--text); font-weight: 600; }
+.c2-btn:disabled { background: rgba(238, 242, 247, 0.12); color: var(--faint); border-color: transparent; }
+.c2-link { color: var(--blue); font-weight: 700; min-height: 44px; display: inline-flex; align-items: center; }
+.c2-icon-btn { width: 40px; height: 40px; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(8, 15, 23, 0.55); border: 1px solid rgba(238, 242, 247, 0.22); color: var(--text);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* ---------- list row (icon · title/subtitle · chevron) */
+.c2-list-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; }
+.c2-list-row__body { flex: 1; min-width: 0; }
+.c2-list-row__title { font-weight: 700; font-size: 16.5px; }
+.c2-list-row__sub { color: var(--muted); font-size: 14px; }
+
+/* ---------- hero (full-bleed, under the floating header) */
+.c2-hero { position: relative; height: calc(env(safe-area-inset-top, 0px) + 360px); overflow: hidden; background: var(--surface); }
+.c2-hero__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.c2-hero__shade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(8,15,23,0.55) 0%, rgba(8,15,23,0) 22%, rgba(8,15,23,0) 50%, rgba(8,15,23,0.92) 88%, var(--ink) 100%); }
+.c2-hero__body { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 16px; }
+.c2-hero__name { display: block; flex: 1 1 auto; min-width: 0; font-size: 32px; font-weight: 800;
+  letter-spacing: -0.02em; line-height: 1.1; text-align: left; overflow-wrap: anywhere; text-shadow: 0 2px 12px rgba(0,0,0,0.45); }
+.c2-hero__name svg { display: inline-block; vertical-align: middle; margin-left: 4px; position: relative; top: -2px; }
+.c2-hero__place { color: rgba(238, 242, 247, 0.78); font-size: 15.5px; margin-top: 4px; }
+.c2-hero__top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 64px); left: var(--gutter); right: var(--gutter);
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+
+/* ---------- Explore: pager of lake pages, pulled up under the floating header */
+.c2-explore { margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 56px)); }
+.c2-pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.c2-pager::-webkit-scrollbar { display: none; }
+.c2-lake-page { flex: 0 0 100%; width: 100%; scroll-snap-align: start; }
+
+/* ---------- pager dots */
+.c2-dots { display: flex; justify-content: center; gap: 6px; padding: 10px 0 4px; }
+.c2-dots button { width: 7px; height: 7px; border-radius: 4px; background: var(--line-strong); padding: 0; }
+.c2-dots button[aria-current="true"] { width: 18px; background: var(--text); }
+
+/* ---------- tiles (Quick Picks) */
+.c2-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.c2-tile { text-align: center; }
+.c2-tile__img { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--r-sm); overflow: hidden; background: #0B1520;
+  border: 1px solid var(--line); }
+.c2-tile__img img { width: 100%; height: 100%; object-fit: cover; }
+.c2-tile__label { margin-top: 8px; font-size: 14.5px; font-weight: 700; }
+
+/* ---------- sheet */
+.c2-sheet-backdrop { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; }
+.c2-sheet { width: 100%; max-height: 75%; overflow-y: auto; background: var(--surface); color: var(--text);
+  border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 16px var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 18px); }
+.c2-sheet__title { font-size: 18px; font-weight: 800; margin-bottom: 8px; }
+.c2-sheet__row { display: block; width: 100%; min-height: 54px; padding: 8px 0; text-align: left; border-bottom: 1px solid var(--line); }
