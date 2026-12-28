@@ -25,7 +25,8 @@ import { heroImageUrl } from "@/lib/static-map";
 import { fetchOfficialWaterById } from "@/lib/official-water";
 import { useHomePreset, type Preset } from "@/lib/home-preset";
 import { Chevron, ChevronDown, Close, MapIcon, Sonar, Wind } from "@/design/icons";
-import { catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
+import { ActivitySheet, catchesForWater, ConditionsBlock, HistoryBlock, QuickPicksBlock } from "@/features/explore/LakeModules";
+import { ActivityBadge } from "@/design/ActivityBadge";
 
 
 function place(w: CarouselItem): string {
@@ -95,6 +96,7 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
   const mine = useMemo(() => catchesForWater(catches, w.lake_key, w.name), [catches, w.lake_key, w.name]);
   const hero = useHero(w, preset, mine);
   const hw = home.data?.weather;
+  const [activityOpen, setActivityOpen] = useState(false);
   const subtitle = [w.kind === "home" ? "Home water" : w.kind === "temporary" ? "Exploring" : null, place(w)].filter(Boolean).join(" · ");
   return (
     <section aria-label={w.name} className="c2-lake-page">
@@ -102,10 +104,13 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
         {hero.src && <img className="c2-hero__img" src={hero.src} alt={hero.kind === "photo" ? "Your catch on this water" : ""} />}
         <div className="c2-hero__shade" />
         <div className="c2-hero__top">
-          <span>
-            {w.kind === "temporary" && (
-              <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${w.name}`}><Close /></button>
-            )}
+          <span style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+            <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {w.kind === "temporary" && (
+                <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${w.name}`}><Close /></button>
+              )}
+              {home.data && <ActivityBadge label={home.data.activity.label} onClick={() => setActivityOpen(true)} />}
+            </span>
             {hero.kind === "map" && hero.noOutline && <span className="c2-chip c2-muted">No shoreline outline yet</span>}
           </span>
           {preset === "technical" && hw && (
@@ -169,6 +174,7 @@ function LakePage({ w, index, total, onSelect, onPicker, onMap, onPlan, onSave, 
         )}
         <HistoryBlock catches={mine} pro={pro} onViewAll={onHistory} />
       </div>
+      {activityOpen && home.data && <ActivitySheet data={home.data} onClose={() => setActivityOpen(false)} />}
     </section>
   );
 }
