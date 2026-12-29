@@ -129,6 +129,65 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(self.calls, [(ME, False)])
         self.assertTrue(r.json()["apple_subscription_active"])
+        self.assertIsNone(r.json()["apple_signin_revoked"])
+
+    def test_apple_sign_in_is_revoked_before_the_account_is_deleted(self):
+        from app.services import apple_signin, session_tokens
+        order = []
+        orig = apple_signin.revoke_with_code
+
+        async def fake_revoke(code):
+            order.append(("revoke", code, list(self.calls)))
+            return {"revoked": True}
+        apple_signin.revoke_with_code = fake_revoke
+        try:
+            tok = session_tokens.issue("user_1", ME)
+            r = self.client.post("/mobile-auth/delete-account", json={"confirm": "DELETE", "apple_authorization_code": "c1"},
+                                 headers={"Authorization": f"Bearer {tok}"})
+        finally:
+            apple_signin.revoke_with_code = orig
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(order, [("revoke", "c1", [])])           # nothing deleted yet when revoking
+        self.assertEqual(self.calls, [(ME, False)])
+        self.assertTrue(r.json()["apple_signin_revoked"])
+
+
+class AppleSigninTests(unittest.TestCase):
+    def test_skips_cleanly_without_the_key(self):
+        import asyncio
+        from app.services import apple_signin
+        saved = {k: os.environ.pop(k, None) for k in ("APPLE_SIWA_KEY_ID", "APPLE_SIWA_TEAM_ID", "APPLE_SIWA_CLIENT_ID", "APPLE_SIWA_KEY_CONTENT")}
+        try:
+            self.assertFalse(apple_signin.configured())
+            self.assertFalse(asyncio.run(apple_signin.revoke_with_code("x"))["revoked"])
+        finally:
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+
+    def test_client_secret_is_an_es256_token_for_apple(self):
+        import jwt
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from app.services import apple_signin
+        key = ec.generate_private_key(ec.SECP256R1())
+        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        env = {"APPLE_SIWA_KEY_ID": "KID123", "APPLE_SIWA_TEAM_ID": "TEAM", "APPLE_SIWA_CLIENT_ID": "com.bassclarity.app",
+               "APPLE_SIWA_KEY_CONTENT": pem.replace("\n", "\\n")}
+        saved = {k: os.environ.get(k) for k in env}
+        os.environ.update(env)
+        try:
+            tok = apple_signin.client_secret(now=1_700_000_000)
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+        self.assertEqual(jwt.get_unverified_header(tok)["kid"], "KID123")
+        claims = jwt.decode(tok, key.public_key(), algorithms=["ES256"], audience="https://appleid.apple.com",
+                            options={"verify_exp": False})
+        self.assertEqual((claims["iss"], claims["sub"], claims["exp"] - claims["iat"]), ("TEAM", "com.bassclarity.app", 300))
 
 
 if __name__ == "__main__":

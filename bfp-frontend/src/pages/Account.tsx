@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { getPreset, PRESETS, setPreset, type Preset } from "@/lib/home-preset";
 import { useNewShell } from "@/hooks/useNewShell";
 import { discoveryEnabled, newShellEnabled, setDiscovery, setNewShell } from "@/lib/rollout";
-import { confirmSignOut } from "@/lib/account-scope";
+import { YourData } from "@/features/account/YourData";
+import { confirmSignOut, forgetAccountOnDevice, getAccount } from "@/lib/account-scope";
 import { Link, useNavigate } from "react-router-dom";
 import { PlanHistory } from "../components/PlanHistory";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
@@ -692,6 +693,14 @@ export function Account() {
             </select>
           </div>
         </section>
+
+        {/* YOUR DATA: download, delete account (App Store 5.1.1(v)) */}
+        <YourData getToken={getToken} onDeleted={async () => {
+          const acct = getAccount();
+          await signOut();
+          forgetAccountOnDevice(acct);
+          navigate("/");
+        }} />
 
         {/* FOOTER ACTIONS */}
         <footer className="account-footer">

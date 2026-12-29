@@ -91,12 +91,12 @@ def activity(weather: Dict[str, Any], c: Conditions) -> Dict[str, Any]:
 
     raw = BASE + sum(p for p, _ in factors)
 
-    # Seasonal ceiling (same rule as the plan prompt): cold water caps activity,
-    # a warming trend lifts the cap, and a cold front in winter is never "Active".
+    # Seasonal ceiling: cold water (winter, or under 50°F) tops out at Opportunistic, and a
+    # cold front in cold water drops it to Selective at most.
     cold = c.phase == "winter" or (c.water_temp_f is not None and c.water_temp_f < 50)
     cap = 10.0
     if cold:
-        cap = 8.0 if warming else 6.0
+        cap = 6.0          # Kevin (Dec 28 2026): cold water tops out at Opportunistic, even on a warming day
         if c.front == "post_front" or "cooling rapidly" in temp_trend:
             cap = 4.0
         if raw > cap:

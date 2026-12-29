@@ -181,3 +181,21 @@ export function confirmSignOut(): boolean {
     return true;
   }
 }
+
+/** After the account is deleted: remove everything this phone kept for it (cached catches,
+ *  waters, drafts, queues). Keys are scoped as "<base>:<account>". */
+export function forgetAccountOnDevice(account: string | null = current): number {
+  if (!account) return 0;
+  let n = 0;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.endsWith(`:${account}`)) keys.push(k);
+    }
+    for (const k of keys) { localStorage.removeItem(k); n++; }
+  } catch {
+    /* storage blocked */
+  }
+  return n;
+}
