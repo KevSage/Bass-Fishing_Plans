@@ -1056,6 +1056,9 @@ async def mobile_plan_history(request: MobilePlanHistoryRequest, authorization: 
                 "plan_type": plan["plan_type"],
                 "conditions": plan["conditions"],
                 "plan_url": f"{WEB_BASE_URL}/plan?token={plan['plan_link_id']}",
+                "planned_start": plan.get("planned_start"),   # the fishing window, when the plan has one
+                "planned_end": plan.get("planned_end"),
+                "inputs": plan.get("inputs") or {},
             }
             for plan in plans
         ]

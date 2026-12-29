@@ -83,9 +83,15 @@ export type GeneratePlanRequest = {
   latitude: number;
   longitude: number;
   location_name: string;
-  access_type?: "boat" | "bank";
+  access_type?: "boat" | "bank" | "kayak";
   user_primary_lure?: string;    // User-selected primary lure (bypasses AI selection)
   user_secondary_lure?: string;  // User-selected secondary lure (bypasses AI selection)
+  lake_key?: string;
+  // Clarity 2.0 plan builder
+  planned_start?: string;        // ISO with the lake's offset
+  planned_end?: string;
+  clarity?: "clear" | "stained" | "muddy" | "unknown";
+  mode?: "recommended" | "lures";
 };
 
 export async function generatePlan(

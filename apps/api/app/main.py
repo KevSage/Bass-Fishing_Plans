@@ -256,6 +256,11 @@ class PlanGenerateRequest(BaseModel):
     user_primary_lure: Optional[str] = None    # User-selected primary lure (bypasses AI selection)
     user_secondary_lure: Optional[str] = None  # User-selected secondary lure (bypasses AI selection)
     lake_key: Optional[str] = None             # stable water key when the app knows it (lake_keys.py)
+    # Clarity 2.0 plan builder (all optional; older apps send none of these)
+    planned_start: Optional[str] = None        # fishing window, ISO with offset (lake-local)
+    planned_end: Optional[str] = None
+    clarity: Optional[str] = None              # clear | stained | muddy | unknown
+    mode: Optional[str] = None                 # recommended | lures
 
 class SubscribeRequest(BaseModel):
     email: EmailStr
@@ -379,11 +384,16 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     email = await authenticated_email(body.email, authorization, "plan/generate")
     
     access_type = body.access_type.lower().strip()
-    if access_type not in ["boat", "bank"]:
+    if access_type not in ["boat", "bank", "kayak"]:
         raise HTTPException(
             status_code=400,
-            detail=f"Invalid access_type: '{access_type}'. Must be 'boat' or 'bank'."
+            detail=f"Invalid access_type: '{access_type}'. Must be 'boat', 'bank' or 'kayak'."
         )
+    clarity = (body.clarity or "unknown").lower().strip()
+    if clarity not in ("clear", "stained", "muddy", "unknown"):
+        raise HTTPException(status_code=400, detail="clarity must be clear, stained, muddy or unknown")
+    # Kayak fishes by boat rules with limited travel (the strategy keeps targets close)
+    engine_access = "boat" if access_type == "kayak" else access_type
     
     # FREE_MODE: All authenticated users are treated as members
     is_member = True if FREE_MODE else subs.is_active(email)
@@ -416,6 +426,24 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         weather = await get_weather_snapshot(latitude, longitude)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Weather service error: {e}")
+
+    # A fishing window: plan on that window's forecast, not the weather right now
+    window = None
+    if body.planned_start or body.planned_end:
+        from app.engine.strategy import Window
+        from app.services.forecast_window import OutsideForecast, weather_for_window
+        try:
+            _start = datetime.fromisoformat(body.planned_start or "")
+            _end = datetime.fromisoformat(body.planned_end or "")
+            if _start.tzinfo is None or _end.tzinfo is None:
+                raise ValueError("times need an offset")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="planned_start and planned_end must be ISO times with an offset")
+        try:
+            weather = weather_for_window(weather, _start, _end)
+        except OutsideForecast as e:
+            raise HTTPException(status_code=400, detail=f"Can't plan that window: {e}.")
+        window = Window(_start, _end)
     
     # Phase selection (V1): date + region baseline via season_selector.
     # Non-breaking: we keep determine_phase available for legacy debugging,
@@ -424,7 +452,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     from app.utils.season_selector import get_season as _get_season
 
     # ✅ NEW: Pass 'weather' so the overrides can trigger
-    raw_season = _get_season(_date.today(), latitude, longitude, weather=weather)
+    raw_season = _get_season(window.start.date() if window else _date.today(), latitude, longitude, weather=weather)
     
     # Optional: Debug Print to confirm it worked in the logs
     print(f"DEBUG: Calendar Date=Winter, but Detected Phase={raw_season} (Temp: {weather.get('temp_f')})")    # Normalize to canonical module keys used by seasonal policies
@@ -436,7 +464,15 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         phase = raw_season
     
     recent_data = get_recent_lures(email, current_lake_name=body.location_name, limit=3)
-    trip_date = datetime.now().strftime("%B %d, %Y")
+    trip_date = (window.start if window else datetime.now()).strftime("%B %d, %Y")
+
+    from app.services.lake_keys import plan_lake_key
+    lake_key = plan_lake_key(email, body.lake_key, body.location_name, latitude, longitude)
+    strategy_inputs = None
+    if window:
+        from app.engine.strategy import evidence_for_lake
+        strategy_inputs = {"window": window, "evidence": evidence_for_lake(email, lake_key),
+                           "clarity": clarity, "limited_travel": access_type == "kayak"}
     
     try:
         plan = await generate_llm_plan_with_retries(
@@ -445,7 +481,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
             location=location,
             latitude=latitude,
             longitude=longitude,
-            access_type=access_type,
+            access_type=engine_access,
             is_member=is_member,
             current_lake_name=body.location_name,
             recent_primary_lures=recent_data["primary"],
@@ -453,6 +489,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
             regen_context=recent_data["context"],
             user_primary_lure=body.user_primary_lure,
             user_secondary_lure=body.user_secondary_lure,
+            strategy_inputs=strategy_inputs,
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Plan generation error: {e}")
@@ -515,9 +552,11 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     if "forecast_rating" in plan:
         plan["conditions"]["forecast_rating"] = plan["forecast_rating"]
 
-    from app.services.lake_keys import plan_lake_key
-    lake_key = plan_lake_key(email, body.lake_key, body.location_name, latitude, longitude)
     plan["conditions"]["lake_key"] = lake_key
+    if window:
+        plan["conditions"]["fishing_window"] = weather.get("forecast_window")
+        plan["conditions"]["water_temp_is_today"] = True
+        plan["conditions"]["clarity_input"] = clarity
 
     token = plan_links.save_plan(
         email=email,
@@ -538,6 +577,10 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         plan_type="member" if is_member else "preview",
         conditions=plan["conditions"],
         lake_key=lake_key,
+        planned_start=window.start.isoformat() if window else None,
+        planned_end=window.end.isoformat() if window else None,
+        inputs={"access": access_type, "clarity": clarity, "mode": body.mode or ("lures" if body.user_primary_lure else "recommended"),
+                "primary": body.user_primary_lure, "pivot": body.user_secondary_lure} if window else None,
     )
     
     if is_member:

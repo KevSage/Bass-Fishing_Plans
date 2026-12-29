@@ -9,7 +9,6 @@
 // for lake A can't land under lake B. Deselecting sticks while browsing.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -34,11 +33,13 @@ import { ActivityBadge } from "@/design/ActivityBadge";
 import { Arrow, Chevron, Close, Layers, Locate, Pin, Plus, Search, Sonar, Star } from "@/design/icons";
 import { catchesForWater, CatchesBlock, ConditionsStrip, InsightRow, TieThisOnBlock, TodaySheet, WaypointsRow } from "@/features/explore/LakeModules";
 import { LureSheet } from "@/features/lures/LureSheet";
+import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
 import { useWaypoints } from "@/lib/waypoints";
 import { openWaypointList } from "@/lib/map-tools";
 import { openCapture } from "@/lib/capture";
 import { unsaveWater } from "@/lib/my-waters";
 import { LakeSheet } from "@/features/explore/LakeSheet";
+import { Overlay } from "@/design/Overlay";
 import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 
@@ -101,12 +102,6 @@ function frame(map: mapboxgl.Map, w: Water, bottom: number, animate = true) {
   if (w.lat != null && w.lng != null) {
     map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, Math.round((pad.top - pad.bottom) / 2)], duration: animate ? 700 : 0 });
   }
-}
-
-/** Sheets render at the top of the page: the map screen is its own layer, so a sheet inside it
- *  would slide under the tab bar. */
-function Overlay({ children }: { children: React.ReactNode }) {
-  return createPortal(<div className="c2">{children}</div>, document.body);
 }
 
 /** A waypoint belongs to this water when it's inside the outline, else inside its box, else near its center. */
@@ -318,7 +313,8 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   };
 
   const item = water ? { ...(savedRec || water), key: waterKey(water), kind: savedRec ? (isHome ? "home" : "saved") : "temporary" } as const : null;
-  const onPlan = () => item && openMapAt(item as any, navigate, { openLakePanel: Date.now() });
+  const [building, setBuilding] = useState(false);
+  const onPlan = () => { if (water) setBuilding(true); };
   const onFish = () => {
     if (fishing) { const a = fishAction(true); navigate(a.path, { state: a.state }); return; }
     openFishSheet(water && water.lat != null && water.lng != null ? { name: water.name, lat: water.lat, lng: water.lng } : null);
@@ -434,6 +430,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         </LakeSheet>
       )}
 
+      {building && water && <BuildPlanSheet water={water} home={home.data} onClose={() => setBuilding(false)} />}
       {today && home.data && <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>}
       {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
         onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}

@@ -14,6 +14,10 @@ try:
 except ImportError:
     psycopg = None
 
+NEW_COLUMNS = ("planned_start", "planned_end", "inputs")
+KEEP_UNTIL = "9999-12-31T00:00:00+00:00"     # plans are kept until the angler deletes them
+
+
 class PlanHistoryStore:
     def __init__(self, db_path: str = "data/plan_history.sqlite3"):
         self._pg_url = os.getenv("DATABASE_URL")
@@ -54,6 +58,8 @@ class PlanHistoryStore:
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_user_email ON plan_history(user_email);")
             conn.execute("ALTER TABLE plan_history ADD COLUMN IF NOT EXISTS lake_key TEXT")
+            for col in NEW_COLUMNS:
+                conn.execute(f"ALTER TABLE plan_history ADD COLUMN IF NOT EXISTS {col} TEXT")
             conn.commit()
 
     def _init_db(self) -> None:
@@ -72,22 +78,25 @@ class PlanHistoryStore:
                     expires_at TEXT NOT NULL
                 );
             """)
-            try:
-                conn.execute("ALTER TABLE plan_history ADD COLUMN lake_key TEXT")
-            except sqlite3.OperationalError:
-                pass  # already exists
+            for col in ("lake_key", *NEW_COLUMNS):
+                try:
+                    conn.execute(f"ALTER TABLE plan_history ADD COLUMN {col} TEXT")
+                except sqlite3.OperationalError:
+                    pass  # already exists
             conn.commit()
 
     def add_plan(self, user_email: str, plan_link_id: str, lake_name: str, plan_type: str, conditions: dict,
-                 lake_key: Optional[str] = None) -> str:
+                 lake_key: Optional[str] = None, planned_start: Optional[str] = None, planned_end: Optional[str] = None,
+                 inputs: Optional[dict] = None) -> str:
+        """Save one generated plan. Every generation is its own entry (no overwrite) and plans
+        are kept until the angler deletes them (Dec 28 2026: no 10-plan cap, no 30-day purge).
+        planned_start/end: the fishing window (ISO with offset); inputs: the trip choices."""
         email = user_email.lower().strip()
         now = datetime.now(timezone.utc)
         plan_id = f"plan_hist_{int(now.timestamp() * 1000)}"
         p = self._get_p()
         
-        self._cleanup_expired_plans()
-        self._enforce_user_limit(email, limit=10)
-        
+
         cond_json = json.dumps({
             "temp_low": conditions.get("temp_low"),
             "temp_high": conditions.get("temp_high"),
@@ -99,10 +108,13 @@ class PlanHistoryStore:
             conn.execute(
                 f"""INSERT INTO plan_history (id, user_email, plan_link_id, lake_name, generation_date, plan_type, conditions, is_deleted, created_at, expires_at)
                 VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
-                (plan_id, email, plan_link_id, lake_name, now.isoformat(), plan_type, cond_json, 0, now.isoformat(), (now + timedelta(days=30)).isoformat())
+                (plan_id, email, plan_link_id, lake_name, now.isoformat(), plan_type, cond_json, 0, now.isoformat(), KEEP_UNTIL)
             )
             if lake_key:
                 conn.execute(f"UPDATE plan_history SET lake_key = {p} WHERE id = {p}", (lake_key, plan_id))
+            if planned_start or planned_end or inputs:
+                conn.execute(f"UPDATE plan_history SET planned_start = {p}, planned_end = {p}, inputs = {p} WHERE id = {p}",
+                             (planned_start, planned_end, json.dumps(inputs or {}), plan_id))
             conn.commit()
         return plan_id
 
@@ -124,14 +136,19 @@ class PlanHistoryStore:
             conn.execute(f"DELETE FROM plan_history WHERE generation_date < {p}", (cutoff,))
             conn.commit()
 
-    def get_user_plans(self, email: str, since: Optional[datetime] = None, limit: int = 10, offset: int = 0, include_deleted: bool = False) -> List[dict]:
+    def get_user_plans(self, email: str, since: Optional[datetime] = None, limit: int = 50, offset: int = 0, include_deleted: bool = False) -> List[dict]:
+        """Newest first. `since` limits by generation time when given (recent-lure lookups);
+        otherwise every kept plan."""
         email = email.lower().strip()
-        limit = min(limit, 10)
-        if since is None: since = datetime.now(timezone.utc) - timedelta(days=30)
+        limit = max(1, min(int(limit), 200))
         p = self._get_p()
-        
-        query = f"SELECT id, user_email, plan_link_id, lake_name, generation_date, plan_type, conditions, is_deleted, created_at, expires_at, lake_key FROM plan_history WHERE user_email = {p} AND generation_date >= {p}"
-        params = [email, since.isoformat()]
+
+        query = (f"SELECT id, user_email, plan_link_id, lake_name, generation_date, plan_type, conditions, is_deleted, "
+                 f"created_at, expires_at, lake_key, planned_start, planned_end, inputs FROM plan_history WHERE user_email = {p}")
+        params: list = [email]
+        if since is not None:
+            query += f" AND generation_date >= {p}"
+            params.append(since.isoformat())
         if not include_deleted: query += " AND is_deleted = 0"
         query += f" ORDER BY generation_date DESC LIMIT {p} OFFSET {p}"
         params.extend([limit, offset])
@@ -143,14 +160,19 @@ class PlanHistoryStore:
         for row in rows:
             try: cond = json.loads(row["conditions"])
             except: cond = {}
-            plans.append({"id": row["id"], "user_email": row["user_email"], "plan_link_id": row["plan_link_id"], "lake_name": row["lake_name"], "generation_date": row["generation_date"], "plan_type": row["plan_type"], "conditions": cond, "is_deleted": bool(row["is_deleted"]), "lake_key": row["lake_key"]})
+            try: inputs = json.loads(row["inputs"]) if row["inputs"] else {}
+            except: inputs = {}
+            plans.append({"id": row["id"], "user_email": row["user_email"], "plan_link_id": row["plan_link_id"], "lake_name": row["lake_name"], "generation_date": row["generation_date"], "plan_type": row["plan_type"], "conditions": cond, "is_deleted": bool(row["is_deleted"]), "lake_key": row["lake_key"],
+                          "planned_start": row["planned_start"], "planned_end": row["planned_end"], "inputs": inputs})
         return plans
 
     def count_user_plans(self, email: str, since: Optional[datetime] = None, include_deleted: bool = False) -> int:
-        if since is None: since = datetime.now(timezone.utc) - timedelta(days=30)
         p = self._get_p()
-        query = f"SELECT COUNT(*) as count FROM plan_history WHERE user_email = {p} AND generation_date >= {p}"
-        params = [email.lower().strip(), since.isoformat()]
+        query = f"SELECT COUNT(*) as count FROM plan_history WHERE user_email = {p}"
+        params: list = [email.lower().strip()]
+        if since is not None:
+            query += f" AND generation_date >= {p}"
+            params.append(since.isoformat())
         if not include_deleted: query += " AND is_deleted = 0"
         with self._conn() as conn:
             result = conn.execute(query, params).fetchone()

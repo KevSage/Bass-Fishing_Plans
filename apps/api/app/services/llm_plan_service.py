@@ -1816,6 +1816,9 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
     engine_note = ""
     if engine_pick:
         engine_note = _engine_selection_note(engine_pick)
+        if engine_pick.get("timeline"):          # target-first strategy (ENGINE_TARGETS=1)
+            from app.engine.strategy import strategy_note
+            engine_note += strategy_note(engine_pick)
         # The weather service labels "season" from AIR temperature alone (e.g. "spawn window"
         # on a mild November day). Give the LLM the engine's real phase instead.
         _phase = engine_pick["conditions"].get("phase")
@@ -1960,6 +1963,7 @@ def validate_llm_plan(
     is_member: bool = False,
     user_primary_lure: Optional[str] = None,
     user_secondary_lure: Optional[str] = None,
+    window_labels: Optional[List[str]] = None,
 ) -> Tuple[bool, List[str]]:
     """
     Validate LLM output against canonical rules.
@@ -2026,7 +2030,11 @@ def validate_llm_plan(
         errors.append("day_progression must have exactly 3 lines, got " + length_str)
     else:
         for i, line in enumerate(day_prog):
-            if i == 0 and not str(line).startswith("Morning:"):
+            if window_labels:
+                # A fishing window: the three lines are its checkpoints, not Morning/Midday/Evening
+                if not str(line).startswith(f"{window_labels[i]}:"):
+                    errors.append(f"day_progression line {i} must start with '{window_labels[i]}:'")
+            elif i == 0 and not str(line).startswith("Morning:"):
                 errors.append("day_progression line 0 must start with 'Morning:'")
             elif i == 1 and not str(line).startswith("Midday:"):
                 errors.append("day_progression line 1 must start with 'Midday:'")
@@ -2352,6 +2360,7 @@ async def generate_llm_plan_with_retries(
     max_attempts: int = 5,
     user_primary_lure: Optional[str] = None,
     user_secondary_lure: Optional[str] = None,
+    strategy_inputs: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """
     Generate LLM plan with validation and retries.
@@ -2372,7 +2381,30 @@ async def generate_llm_plan_with_retries(
     # Decision Engine 2.0: code picks lures/targets/colors from the knowledge base;
     # the LLM only explains. User-selected lures still take precedence.
     engine_pick = None
-    if os.getenv("ENGINE_V2") == "1" and not (user_primary_lure or user_secondary_lure):
+    # Target-first strategy (Dec 2026): targets, the angler's waypoints and the fishing window
+    # decide; it keeps the angler's own lures. Off unless ENGINE_TARGETS=1.
+    if os.getenv("ENGINE_TARGETS") == "1" and strategy_inputs and strategy_inputs.get("window"):
+        try:
+            from dataclasses import replace as _replace
+            from app.engine.conditions import derive as _derive_conditions
+            from app.engine.strategy import select_strategy as _select_strategy
+            _cond = _derive_conditions(weather, phase, "boat" if access_type == "kayak" else access_type)
+            if strategy_inputs.get("clarity") in ("clear", "stained", "muddy"):
+                _cond = _replace(_cond, clarity=strategy_inputs["clarity"])
+            engine_pick = _select_strategy(
+                _cond, window=strategy_inputs["window"], evidence=strategy_inputs.get("evidence"),
+                allowed_targets=accessible_targets if access_type == "bank" else None,
+                user_primary=user_primary_lure, user_pivot=user_secondary_lure,
+                lake_name=current_lake_name or location, limited_travel=bool(strategy_inputs.get("limited_travel")),
+            )
+            primary_targets = engine_pick["primary"]["targets"]
+            secondary_targets = engine_pick["secondary"]["targets"]
+            print(f"ENGINE_TARGETS: {[t['target'] for t in engine_pick['targets']]} -> "
+                  f"{engine_pick['primary']['lure']} / {engine_pick['secondary']['lure']} ({engine_pick['window']['minutes']} min)")
+        except Exception as e:
+            print(f"ENGINE_TARGETS failed, falling back: {type(e).__name__}: {e}")
+            engine_pick = None
+    if engine_pick is None and os.getenv("ENGINE_V2") == "1" and not (user_primary_lure or user_secondary_lure):
         try:
             from app.engine.conditions import derive as _derive_conditions
             from app.engine.score import select as _engine_select
@@ -2450,9 +2482,14 @@ async def generate_llm_plan_with_retries(
                     p["trailer"] = None
                     if "trailer_why" in p:
                         p["trailer_why"] = None
+        window_labels = None
+        if engine_pick and engine_pick.get("timeline"):
+            from app.engine.strategy import progression_labels
+            window_labels = progression_labels(engine_pick)
         is_valid, errors = validate_llm_plan(
             plan, is_member=is_member,
-            user_primary_lure=v_user_p, user_secondary_lure=v_user_s
+            user_primary_lure=v_user_p, user_secondary_lure=v_user_s,
+            window_labels=window_labels,
         )
         
         # ✅ FIX: Now this line works because primary_targets is defined (as None)
@@ -2480,6 +2517,17 @@ async def generate_llm_plan_with_retries(
                     "primary_reasons": engine_pick["primary"]["reasons"],
                     "secondary_reasons": engine_pick["secondary"]["reasons"],
                 }
+                if engine_pick.get("timeline"):
+                    # The strategy itself, for the plan screens: evidence and window are facts, not prose
+                    plan["strategy"] = {
+                        "version": engine_pick["version"],
+                        "targets": [{"target": t["target"], "evidence": t["evidence"],
+                                     "waypoints": [w.get("name") for w in t["waypoints"]], "depth_ft": t.get("depth_ft")}
+                                    for t in engine_pick["targets"]],
+                        "has_mapped_targets": engine_pick["has_mapped_targets"],
+                        "window": engine_pick["window"], "timeline": engine_pick["timeline"],
+                        "limited_travel": engine_pick["limited_travel"], "notes": engine_pick["notes"],
+                    }
             try:
                 plan = expand_plan_color_zones(plan, is_member=is_member)
             except Exception as e:
