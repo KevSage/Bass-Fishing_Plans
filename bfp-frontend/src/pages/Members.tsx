@@ -1,6 +1,7 @@
 // src/pages/Members.tsx
 
 import MapLakeCard from "@/features/explore/MapLakeCard";
+import { LURE_CATEGORIES } from "@/data/lure-categories";
 import { useNewShell } from "@/hooks/useNewShell";
 import { onAccountChange, readScoped, writeScoped } from "@/lib/account-scope";
 import React, {
@@ -90,54 +91,7 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const capitalize = (str: string) =>
   str.replace(/\b\w/g, (c) => c.toUpperCase());
 
-const LURE_CATEGORIES = [
-  {
-    name: "Horizontal Reaction",
-    lures: [
-      "shallow crankbait",
-      "mid crankbait",
-      "deep crankbait",
-      "lipless crankbait",
-      "flat-sided crankbait",
-      "chatterbait",
-      "swim jig",
-      "spinnerbait",
-      "underspin",
-      "paddle tail swimbait",
-    ],
-  },
-  {
-    name: "Vertical Reaction",
-    lures: ["jerkbait", "blade bait", "jighead minnow"],
-  },
-  {
-    name: "Bottom Contact",
-    lures: [
-      "texas rig",
-      "carolina rig",
-      "football jig",
-      "casting jig",
-      "shaky head",
-      "ned rig",
-    ],
-  },
-  {
-    name: "Finesse",
-    lures: ["neko rig", "wacky rig", "soft jerkbait", "dropshot"],
-  },
-  {
-    name: "Topwater",
-    lures: [
-      "walking bait",
-      "buzzbait",
-      "whopper plopper",
-      "wake bait",
-      "hollow body frog",
-      "popping frog",
-      "popper",
-    ],
-  },
-];
+
 
 // =============================================================================
 // ICONS & UI COMPONENTS

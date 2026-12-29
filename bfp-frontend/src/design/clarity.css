@@ -279,3 +279,32 @@
 /* Account → Your data */
 .c2.c2-yourdata { background: transparent; min-height: 0; margin: 24px 0 8px; padding: 0 2px; }
 .c2-btn--danger { background: #DC2626; color: #fff; }
+
+/* Plan builder (features/plans) */
+.c2-list-row.is-on .c2-list-row__title { color: var(--text); }
+.c2-radio { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--line-strong); }
+.c2-radio.is-on { border-color: var(--blue); background: radial-gradient(circle, var(--blue) 0 5px, transparent 6px); }
+.c2-swatch { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 8px; }
+.c2-time { min-height: 44px; margin-top: 8px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--surface-2); color: var(--text); font-size: 17px; color-scheme: dark; }
+.c2-chips-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.c2-chips-grid button, .c2-seg button { min-height: 40px; }
+.c2-chips-grid button { border-radius: 10px; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 14px; }
+.c2-chips-grid button.is-on { background: var(--blue); color: #fff; }
+.c2-window-sum { display: grid; gap: 2px; padding: 12px 0; margin-top: 6px; border-top: 1px solid var(--line); font-size: 20px; }
+.c2-window-sum .c2-muted { font-size: 14px; }
+.c2-slot { flex: 1; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 12px; background: var(--surface-2);
+  border: 1px solid var(--line); }
+.c2-slot.is-on { border-color: var(--blue); }
+.c2-slot__name { font-weight: 700; }
+.c2-lurepick { max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; }
+.c2-lurepick__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.c2-lurecard { position: relative; border-radius: 12px; overflow: hidden; background: #0b0b0b; border: 1px solid var(--line); }
+.c2-lurecard.is-picked { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue); }
+.c2-lurecard__pick { display: grid; width: 100%; text-align: left; }
+.c2-lurecard__pick img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; }
+.c2-lurecard__name { padding: 6px 8px 8px; font-weight: 700; font-size: 14px; }
+.c2-lurecard__tag { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700;
+  background: var(--blue); color: #fff; }
+.c2-lurecard__info { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 14px; font-weight: 800; font-style: italic;
+  font-family: Georgia, serif; color: var(--text); background: rgba(8, 15, 23, 0.75); border: 1px solid var(--line-strong); }

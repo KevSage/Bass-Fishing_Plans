@@ -45,6 +45,7 @@ export type LakeHomeData = {
     clouds?: number | null; icon?: string }[];
   /** 7-day outlook (Pro). Day 0 has no activity: today's comes from the live outlook. */
   daily?: { date: string; low: number; high: number; pop: number; description: string; icon: string; wind: number;
+    sunrise?: string | null; sunset?: string | null;
     activity?: { label: string; score: number; summary: string; basis: string } }[];
   /** Recent readings from the measured gauge, oldest first (Pro, measured water only). */
   water_trend?: { at: string; water_temp_f: number }[];

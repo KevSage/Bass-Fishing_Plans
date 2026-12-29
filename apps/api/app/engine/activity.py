@@ -158,7 +158,8 @@ def daily_outlook(daily: List[Dict[str, Any]], lat: float, lng: float, tz_offset
             continue
         day = datetime.fromtimestamp(int(d["t"]), tz).date()
         entry = {"date": day.isoformat(), "low": d.get("low"), "high": d.get("high"), "pop": d.get("pop"),
-                 "description": d.get("description"), "icon": d.get("icon"), "wind": d.get("wind")}
+                 "description": d.get("description"), "icon": d.get("icon"), "wind": d.get("wind"),
+                 "sunrise": d.get("sunrise"), "sunset": d.get("sunset")}
         if i > 0:
             prev = daily[i - 1]
             w = {
