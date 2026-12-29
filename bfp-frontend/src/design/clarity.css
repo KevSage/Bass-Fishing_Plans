@@ -308,3 +308,28 @@
   background: var(--blue); color: #fff; }
 .c2-lurecard__info { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border-radius: 14px; font-weight: 800; font-style: italic;
   font-family: Georgia, serif; color: var(--text); background: rgba(8, 15, 23, 0.75); border: 1px solid var(--line-strong); }
+
+/* Plan result (features/plans/PlanResult.tsx) */
+.c2-plan { min-height: 100%; padding-bottom: calc(var(--shell-tabbar, 0px) + 88px); }
+.c2-plan__head { position: sticky; top: 0; z-index: 4; padding: 10px var(--gutter) 0; background: var(--ink); }
+.c2-tabs { display: flex; margin-top: 8px; border-bottom: 1px solid var(--line); }
+.c2-tabs button { flex: 1; min-height: 44px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; }
+.c2-tabs button.is-on { color: var(--text); border-bottom-color: var(--blue); }
+.c2-plan__body { padding: 16px var(--gutter) 0; }
+.c2-plan__title { font-size: clamp(30px, 9vw, 40px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; margin: 2px 0 0; }
+.c2-plan__trigger { font-size: 22px; font-weight: 700; line-height: 1.3; margin: 4px 0 0; }
+.c2-plan__lure { display: grid; width: 100%; text-align: left; border-radius: var(--r-lg); overflow: hidden; background: #0b0b0b; }
+.c2-plan__lure img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; display: block; }
+.c2-plan__lurename { display: inline-flex; align-items: center; gap: 4px; padding: 10px 12px 2px; font-size: 22px; font-weight: 800; }
+.c2-plan__color { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--muted); }
+.c2-dot { width: 20px; height: 20px; border-radius: 6px; flex: 0 0 auto; border: 1px solid var(--line-strong); }
+.c2-plan__row { border-bottom: 1px solid var(--line); }
+.c2-plan__rowbody { padding: 0 0 14px; }
+.c2-plan__card { padding: 10px 12px; margin-bottom: 8px; border-radius: var(--r-md); background: var(--surface-2); }
+.c2-plan__foot { position: fixed; left: 0; right: 0; bottom: var(--shell-tabbar, 0px); z-index: 5; padding: 10px var(--gutter) 12px;
+  background: linear-gradient(to bottom, rgba(8, 15, 23, 0), var(--ink) 30%); }
+.c2-timeline { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid var(--blue-soft); }
+.c2-timeline li { position: relative; padding: 0 0 18px 8px; }
+.c2-timeline__dot { position: absolute; left: -31px; top: 3px; width: 14px; height: 14px; border-radius: 7px; background: var(--blue); }
+.c2-timeline__when { font-weight: 800; font-size: 17px; }
+.c2-timeline__lure { width: 150px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; margin-top: 8px; display: block; }
