@@ -36,6 +36,7 @@ export default function CaptureHost() {
   const upload = useMemo<ActiveLake>(() => ({ id: "upload-session", name: "Photo Upload", lat: 0, lng: 0 }), []);
   const catchLog = useCatchLog(upload, { disableListView: true });
   const file = useRef<HTMLInputElement>(null);
+  const [library, setLibrary] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const showForm = catchLog.showForm;
@@ -56,9 +57,12 @@ export default function CaptureHost() {
     }
   };
 
-  useEffect(() => onCaptureRequest(async () => {
+  useEffect(() => onCaptureRequest(async (mode) => {
     if (busy) return;
     setNotice(null);
+    // Import: the form's own photo picker reads each photo's time and place (EXIF), as in Insights
+    if (mode === "library") { setLibrary(true); showForm(); return; }
+    setLibrary(false);
     if (!isNativePlatform()) { file.current?.click(); return; }
     try {
       const shot = await capturePhoto("camera");
@@ -79,7 +83,7 @@ export default function CaptureHost() {
       {notice && (
         <div className="c2"><button className="c2-capture-note" onClick={() => setNotice(null)}>{notice}</button></div>
       )}
-      <CatchLogModal {...catchLog} disableListView onDraftDone={() => catchLog.close()} />
+      <CatchLogModal {...catchLog} disableListView galleryOnly={library} onDraftDone={() => catchLog.close()} />
     </>
   );
 }

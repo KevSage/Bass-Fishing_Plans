@@ -820,6 +820,16 @@ export function Insights() {
 
   const stats = useMemo(() => calculateStats(entries), [entries]);
   const weatherFilter = useWeatherFilter(entries);
+
+  // From Lake Home's "View all": open this lake's catches (the Lakes view is Pro; free sees all)
+  const lakeFromHome = (routeLocation.state as any)?.lake as string | undefined;
+  useEffect(() => {
+    if (!lakeFromHome || !isActive || !stats.lakes.length) return;
+    const want = lakeFromHome.trim().toLowerCase();
+    const hit = stats.lakes.find((l: any) => (l.name || "").trim().toLowerCase() === want);
+    setActiveView("lakes");
+    setSelectedLake(hit ? hit.name : lakeFromHome);
+  }, [lakeFromHome, isActive, stats.lakes]);
   const animatedTotal = useCountUp(stats.totalCount, 2000, 400);
 
   // Additional summary stats with animations
