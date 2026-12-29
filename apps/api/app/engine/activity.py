@@ -124,3 +124,54 @@ def activity_for(weather: Dict[str, Any], lat: float, lng: float, access: str = 
     raw = get_season(today or date.today(), lat, lng, weather=weather)
     phase = PHASE_ALIASES.get(str(raw).lower(), str(raw).lower())
     return activity(weather, derive(weather, phase, access))
+
+
+def _trend(prev: Optional[float], now: Optional[float], step: float, fast: float, up: str, down: str) -> str:
+    if prev is None or now is None:
+        return "Stable"
+    d = now - prev
+    if d <= -fast:
+        return f"{down} fast" if down == "Falling" else "Cooling rapidly"
+    if d <= -step:
+        return down
+    if d >= fast:
+        return f"{up} fast" if up == "Rising" else "Warming rapidly"
+    if d >= step:
+        return up
+    return "Stable"
+
+
+def daily_outlook(daily: List[Dict[str, Any]], lat: float, lng: float, tz_offset_s: int = 0,
+                  access: str = "boat") -> List[Dict[str, Any]]:
+    """An activity ESTIMATE for each forecast day, from that day's forecast and its change
+    from the day before (pressure and high temperature). Water temperature is never
+    forecast: future days use the season alone for the cold-water cap. Day 0 (today)
+    is left to the live outlook, so it isn't scored twice from different data."""
+    from datetime import datetime, timedelta, timezone
+    from app.engine.quick_picks import PHASE_ALIASES
+    from app.utils.season_selector import get_season
+
+    tz = timezone(timedelta(seconds=int(tz_offset_s or 0)))
+    out = []
+    for i, d in enumerate(daily):
+        if not d.get("t"):
+            continue
+        day = datetime.fromtimestamp(int(d["t"]), tz).date()
+        entry = {"date": day.isoformat(), "low": d.get("low"), "high": d.get("high"), "pop": d.get("pop"),
+                 "description": d.get("description"), "icon": d.get("icon"), "wind": d.get("wind")}
+        if i > 0:
+            prev = daily[i - 1]
+            w = {
+                "pressure_mb": d.get("pressure_mb"),
+                "pressure_trend": _trend(_num(prev.get("pressure_mb")), _num(d.get("pressure_mb")), 3, 6, "Rising", "Falling"),
+                "temp_trend": _trend(_num(prev.get("high")), _num(d.get("high")), 3, 8, "Warming", "Cooling"),
+                "wind_mph": d.get("wind"), "cloud_pct": d.get("clouds"),
+                "sky_condition": d.get("description") or "",
+            }
+            raw = get_season(day, lat, lng, weather=None)
+            phase = PHASE_ALIASES.get(str(raw).lower(), str(raw).lower())
+            a = activity(w, derive(w, phase, access))
+            entry["activity"] = {"label": a["label"], "score": a["score"], "summary": a["summary"],
+                                 "basis": "Estimated from the forecast and season. Not measured fish activity."}
+        out.append(entry)
+    return out

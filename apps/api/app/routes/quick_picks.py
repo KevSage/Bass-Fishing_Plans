@@ -86,8 +86,20 @@ async def lake_home(
         act = {k: v for k, v in act.items() if k != "factors"}
         act["factors_locked"] = True
     picks = quick_picks(weather, lat, lon, access=access, lake_name=lake_name)
-    # Conditions screen: the hour-by-hour forecast is Pro (omitted for free, never blurred)
-    hourly = {"hourly": weather.get("hourly_forecast") or []} if pro else {"hourly_locked": True}
+    # Conditions Pro: hour by hour (48 h), the 7-day outlook and the gauge's recent readings.
+    # Omitted for free accounts (never blurred).
+    if pro:
+        from app.engine.activity import daily_outlook
+        from app.services.usgs_water import get_water_temp_series
+        src = weather.get("water_temp_source") or {}
+        hourly = {
+            "hourly": weather.get("hourly_series") or weather.get("hourly_forecast") or [],
+            "daily": daily_outlook(weather.get("daily_forecast") or [], lat, lon,
+                                   int(weather.get("timezone_offset") or 0), access)[:7],
+            "water_trend": await get_water_temp_series(src.get("site_id")) if src.get("type") == "usgs" else [],
+        }
+    else:
+        hourly = {"hourly_locked": True}
     return {
         **hourly,
         "lake_key": lake_key,

@@ -144,7 +144,7 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
         <div className="c2-micro" style={{ marginBottom: 6 }}>Next 12 hours</div>
         {data.hourly && data.hourly.length ? (
           <div className="c2-hours" data-swipe>
-            {data.hourly.map((h) => (
+            {data.hourly.slice(0, 12).map((h) => (
               <div key={h.time} className="c2-hours__cell">
                 <span className="c2-caption">{h.time.replace(":00 ", " ")}</span>
                 <span style={{ fontWeight: 700, fontSize: 17 }}>{h.temp}°</span>

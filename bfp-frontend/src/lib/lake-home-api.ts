@@ -38,8 +38,16 @@ export type LakeHomeData = {
   activity: Activity;
   picks: QuickPick[];
   conditions: Record<string, any>;
-  /** Next 12 hours (Pro). Free accounts get hourly_locked instead; the server omits the data. */
-  hourly?: { time: string; temp: number; description: string; wind: number; pop: number }[];
+  /** Next 48 hours (Pro). Free accounts get hourly_locked instead; the server omits the data.
+   *  rain_mm/snow_mm are amounts over the hour; pop is only a chance. */
+  hourly?: { time: string; temp: number; description: string; wind: number; pop: number; t?: number; feels?: number;
+    gust?: number | null; deg?: number | null; rain_mm?: number | null; snow_mm?: number | null; pressure_mb?: number | null;
+    clouds?: number | null; icon?: string }[];
+  /** 7-day outlook (Pro). Day 0 has no activity: today's comes from the live outlook. */
+  daily?: { date: string; low: number; high: number; pop: number; description: string; icon: string; wind: number;
+    activity?: { label: string; score: number; summary: string; basis: string } }[];
+  /** Recent readings from the measured gauge, oldest first (Pro, measured water only). */
+  water_trend?: { at: string; water_temp_f: number }[];
   hourly_locked?: boolean;
 };
 
