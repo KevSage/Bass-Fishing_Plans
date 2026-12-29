@@ -275,3 +275,7 @@
 .c2-xmap__save .c2-chip { min-height: 36px; padding: 0 12px; font-weight: 700; }
 .c2-live { color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
 .c2-tie__note { color: var(--cyan); margin-top: -4px; }
+
+/* Account → Your data */
+.c2.c2-yourdata { background: transparent; min-height: 0; margin: 24px 0 8px; padding: 0 2px; }
+.c2-btn--danger { background: #DC2626; color: #fff; }

@@ -146,6 +146,20 @@ class EndpointTests(unittest.TestCase):
         self.assertIn("attachment", r.headers["content-disposition"])
         self.assertEqual(self.calls, [ME])
 
+    def test_single_use_download_link(self):
+        from app.services import session_tokens
+        tok = session_tokens.issue("user_1", ME)
+        self.assertEqual(self.client.post("/mobile-auth/export-link").status_code, 401)
+        link = self.client.post("/mobile-auth/export-link", headers={"Authorization": f"Bearer {tok}"}).json()
+        self.assertTrue(link["path"].startswith("/export/"))
+        self.assertEqual(link["expires_in"], 600)
+        r = self.client.get(link["path"])                       # no session header: the link is the credential
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(r.headers["content-type"], "application/zip")
+        self.assertEqual(self.client.get(link["path"]).status_code, 410)       # used once
+        self.assertEqual(self.client.get("/export/not-a-token").status_code, 410)
+        self.assertEqual(self.calls, [ME])
+
 
 if __name__ == "__main__":
     unittest.main()

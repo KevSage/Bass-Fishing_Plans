@@ -126,3 +126,18 @@ describe("matching unsent catches to the server", () => {
     expect(isOnServer({ ...base }, [{ ...base, weight: 2 }])).toBe(false);
   });
 });
+
+describe("after deleting the account", () => {
+  it("forgets only that account's data on this phone", async () => {
+    const { forgetAccountOnDevice } = await import("./account-scope");
+    localStorage.setItem("bc_catches:gone@example.com", "x");
+    localStorage.setItem("bc_my_waters:gone@example.com", "x");
+    localStorage.setItem("bc_catches:other@example.com", "keep");
+    localStorage.setItem("bc_mapbox_style", "keep");
+    expect(forgetAccountOnDevice("gone@example.com")).toBe(2);
+    expect(localStorage.getItem("bc_catches:gone@example.com")).toBeNull();
+    expect(localStorage.getItem("bc_catches:other@example.com")).toBe("keep");
+    expect(localStorage.getItem("bc_mapbox_style")).toBe("keep");
+    expect(forgetAccountOnDevice(null)).toBe(0);
+  });
+});

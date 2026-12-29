@@ -998,8 +998,7 @@ FORECAST SCORING RULES (Mental Model):
 Assign a score (1-10) and rating based on these strict tier definitions:
 🚨 SEASONAL CEILING RULE:
 - If Season is WINTER or COLD WATER:
-  - MAX SCORE is 6 (OPPORTUNISTIC).
-  - EXCEPTION: If 'warm_trend' is present, you may score up to 8.
+  - MAX SCORE is 6 (OPPORTUNISTIC), even with a warming trend (cold water, under 50°F, never rates ACTIVE).
   - DO NOT rate a snowstorm or freezing front as "ACTIVE" (7+). It is "DEFENSIVE" or "SELECTIVE" (1-4) despite falling pressure.
 
   1-2: DEFENSIVE

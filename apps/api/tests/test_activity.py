@@ -43,12 +43,14 @@ class ActivityTests(unittest.TestCase):
                     wind_mph=2, temp_trend="Cooling Rapidly"))
         self.assertIn(a["label"], ("Defensive", "Selective"))
 
-    def test_winter_ceiling_and_warming_exception(self):
+    def test_cold_water_tops_out_at_opportunistic_even_when_warming(self):
         hot = dict(pressure_trend="Falling Fast (Front Approaching)", cloud_pct=90, sky_condition="overcast clouds",
                    wind_mph=12, water_temp_f=45)
-        self.assertLessEqual(score(w(**hot), "winter")["score"], 6)
-        self.assertGreaterEqual(score(w(**hot, temp_trend="Warming Rapidly"), "winter")["score"], 7)
+        self.assertEqual(score(w(**hot), "winter")["label"], "Opportunistic")
+        self.assertEqual(score(w(**hot, temp_trend="Warming Rapidly"), "winter")["label"], "Opportunistic")   # Kevin, Dec 28
         self.assertLessEqual(score(w(**hot, temp_trend="Cooling Rapidly"), "winter")["score"], 4)
+        self.assertEqual(score(w(**hot, temp_trend="Warming Rapidly"), "prespawn")["label"], "Opportunistic")  # 45°F in spring too
+        self.assertIn(score(w(**{**hot, "water_temp_f": 62}, temp_trend="Warming Rapidly"), "prespawn")["label"], ("Active", "Aggressive"))
 
     def test_same_conditions_same_answer(self):
         self.assertEqual(score(w(wind_mph=9)), score(w(wind_mph=9)))
