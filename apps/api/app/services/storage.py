@@ -57,7 +57,10 @@ class StorageService:
             
             final_url = f"{public_domain}/{object_key}"
 
-            return {"upload_url": url, "public_url": final_url, "key": object_key}
+            # public_url is what the app saves with the catch (the photo's stable name);
+            # view_url is a private, expiring link to show it (the bucket isn't public).
+            return {"upload_url": url, "public_url": final_url, "key": object_key,
+                    "view_url": signed_media_url(final_url)}
 
         except Exception as e:
             print(f"Error generating presigned URL: {e}")
@@ -100,3 +103,108 @@ def externalize_photo(photo_url):
     except Exception as e:
         print(f"[storage] inline photo upload failed, keeping inline: {e}")
         return photo_url
+
+
+# ---------------------------------------------------------------------------
+# Private media (Dec 28 2026): the bucket is private. A catch photo is stored by its
+# stable name (PUBLIC_DOMAIN/<key>, unchanged so old rows and old app builds keep
+# working); every API response hands out a signed, expiring link instead. The link is
+# signed at the start of the UTC day and valid for 7 days, so it stays the same all day
+# (the phone's image cache keeps working) and always has at least 6 days left.
+# ---------------------------------------------------------------------------
+import hashlib
+import hmac
+import re
+from datetime import datetime, timezone
+from typing import Any, Dict, Optional
+from urllib.parse import quote, urlsplit
+
+SIGNED_TTL_S = 7 * 24 * 3600          # SigV4 maximum
+_KEY_RE = re.compile(r"^catches/[A-Za-z0-9._-]+$")
+
+
+def photo_key(url: Any) -> Optional[str]:
+    """Our object key ("catches/<id>.<ext>") from a stored, public or signed photo URL; else None."""
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
+    if url.startswith(PUBLIC_DOMAIN + "/"):
+        key = url[len(PUBLIC_DOMAIN) + 1:].split("?")[0]
+        return key if _KEY_RE.match(key) else None
+    parts = urlsplit(url)
+    if not parts.hostname or not parts.hostname.endswith(".r2.cloudflarestorage.com"):
+        return None
+    path = parts.path.lstrip("/")
+    bucket = os.getenv("R2_BUCKET_NAME") or ""
+    if bucket and path.startswith(bucket + "/"):
+        path = path[len(bucket) + 1:]          # path style: /<bucket>/<key>
+    return path if _KEY_RE.match(path) else None
+
+
+def canonical_photo_url(url: Any) -> Any:
+    """What a catch stores: our photo's stable name. A signed link the app sends back on an
+    edit becomes the stable name again; anything that isn't our photo is unchanged."""
+    key = photo_key(url)
+    return f"{PUBLIC_DOMAIN}/{key}" if key else url
+
+
+def presign_get(account: str, bucket: str, key: str, access_key: str, secret: str,
+                at: datetime, expires: int = SIGNED_TTL_S) -> str:
+    """SigV4 query-string signed GET for R2 (path style, region "auto") at a given time."""
+    host = f"{account}.r2.cloudflarestorage.com"
+    amz_date = at.strftime("%Y%m%dT%H%M%SZ")
+    day = at.strftime("%Y%m%d")
+    scope = f"{day}/auto/s3/aws4_request"
+    uri = "/" + quote(bucket, safe="") + "/" + quote(key, safe="/~")
+    q = {
+        "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+        "X-Amz-Credential": f"{access_key}/{scope}",
+        "X-Amz-Date": amz_date,
+        "X-Amz-Expires": str(expires),
+        "X-Amz-SignedHeaders": "host",
+    }
+    qs = "&".join(f"{quote(k, safe='-_.~')}={quote(v, safe='-_.~')}" for k, v in sorted(q.items()))
+    canonical = "\n".join(["GET", uri, qs, f"host:{host}\n", "host", "UNSIGNED-PAYLOAD"])
+    to_sign = "\n".join(["AWS4-HMAC-SHA256", amz_date, scope, hashlib.sha256(canonical.encode()).hexdigest()])
+
+    def h(k: bytes, msg: str) -> bytes:
+        return hmac.new(k, msg.encode(), hashlib.sha256).digest()
+
+    signing = h(h(h(h(("AWS4" + secret).encode(), day), "auto"), "s3"), "aws4_request")
+    sig = hmac.new(signing, to_sign.encode(), hashlib.sha256).hexdigest()
+    return f"https://{host}{uri}?{qs}&X-Amz-Signature={sig}"
+
+
+def signed_media_url(url: Any, now: Optional[datetime] = None) -> Any:
+    """A private, expiring link for our photo (same link all UTC day). Anything else, or no
+    storage credentials (local development), comes back unchanged."""
+    key = photo_key(url)
+    if not key:
+        return url
+    account, access, secret = os.getenv("R2_ACCOUNT_ID"), os.getenv("R2_ACCESS_KEY_ID"), os.getenv("R2_SECRET_ACCESS_KEY")
+    bucket = os.getenv("R2_BUCKET_NAME")
+    if not all([account, access, secret, bucket]):
+        return url
+    t = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    day_start = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    return presign_get(account, bucket, key, access, secret, day_start)
+
+
+def with_signed_photo(d: Dict[str, Any], *fields: str) -> Dict[str, Any]:
+    """Copy of a dict with its photo field(s) signed (default: photo_url)."""
+    out = dict(d)
+    for f in fields or ("photo_url",):
+        if out.get(f):
+            out[f] = signed_media_url(out[f])
+    return out
+
+
+MEDIA_FIELDS = ("photo_url", "cover_photo_url")
+
+
+def sign_media(obj: Any) -> Any:
+    """Copy of a response (dicts/lists, any depth) with every photo link signed."""
+    if isinstance(obj, list):
+        return [sign_media(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: (signed_media_url(v) if k in MEDIA_FIELDS else sign_media(v)) for k, v in obj.items()}
+    return obj

@@ -568,8 +568,8 @@ const FullPBCard = ({
     <div className="pb-card-full" onClick={onClick}>
       {/* Background Image Layer */}
       <div className="pb-bg-image">
-        {entry.photoUrl || entry.imageData ? (
-          <img src={entry.photoUrl || entry.imageData} alt="PB" />
+        {entry.imageData || entry.photoUrl ? (
+          <img src={entry.imageData || entry.photoUrl} alt="PB" />
         ) : (
           <div className="pb-no-image-bg">
             <FishIcon size={60} />
@@ -1370,9 +1370,9 @@ export function Insights() {
                 className="wall-item"
                 onClick={() => setViewingCatch(entry)}
               >
-                {entry.photoUrl || entry.imageData ? (
+                {entry.imageData || entry.photoUrl ? (
                   <img
-                    src={entry.photoUrl || entry.imageData}
+                    src={entry.imageData || entry.photoUrl}
                     alt=""
                     loading="lazy"
                   />

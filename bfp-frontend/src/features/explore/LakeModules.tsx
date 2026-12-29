@@ -295,7 +295,7 @@ export function InsightRow({ catches, pro, onOpen }: { catches: CatchEntry[]; pr
 /** The angler's own catches on this water: photos when there are some, a count when they're
  *  text-only, Import catches when there are none. Never placeholder media. */
 export function CatchesBlock({ catches, onViewAll, onImport }: { catches: CatchEntry[]; onViewAll: () => void; onImport: () => void }) {
-  const photos = useMemo(() => newestFirst(catches.filter((c) => c.photoUrl)).slice(0, 3), [catches]);
+  const photos = useMemo(() => newestFirst(catches.filter((c) => c.imageData || c.photoUrl)).slice(0, 3), [catches]);
   if (!catches.length) {
     return (
       <button className="c2-list-row" onClick={onImport}>
@@ -320,7 +320,7 @@ export function CatchesBlock({ catches, onViewAll, onImport }: { catches: CatchE
           {photos.map((c) => (
             <button key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1.05", position: "relative" }} onClick={onViewAll}
               aria-label={`Catch${c.weight ? `, ${c.weight} lb` : ""}${c.caughtAt ? `, ${new Date(c.caughtAt).toLocaleDateString()}` : ""}`}>
-              <img src={c.photoUrl!} alt="" />
+              <img src={c.imageData || c.photoUrl} alt="" />
               <span className="c2-tile__tag">
                 {c.weight ? `${c.weight} lb · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
               </span>
