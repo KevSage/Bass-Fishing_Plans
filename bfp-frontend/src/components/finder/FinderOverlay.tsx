@@ -17,7 +17,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { currentWind } from "@/lib/live-weather";
 import {
-  dismissEndedSession, dismissLeftLake, dismissNamePrompt, endSession, getSessionDepthModel, pauseSession,
+  dismissEndedSession, dismissLeftLake, dismissNamePrompt, endSession, getSessionDepthModel, pauseSession, startSession,
   resumeRecovered, resumeSession, sessionDurations, setPreviewPoint, setSessionIdentity, setSessionKeepAwake,
   type Reading, type SessionState, type TracePoint,
 } from "@/lib/session/session-service";
@@ -461,6 +461,12 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
     return (
       <div style={{ ...st.panel, bottom: ABOVE_DOCK }}>
         <div style={st.promptTitle}>Session ended · {lakeName}</div>
+        {s.endedReason === "left_lake" && s.endedAt && (
+          <div style={st.promptText}>
+            Ended automatically when you left at {new Date(s.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.
+            {" "}Still fishing? Start again and this trip stays as recorded.
+          </div>
+        )}
         <div style={st.summary}>
           <span>{fmtLong(d.recorded_s)} recorded</span>
           <span>{(s.distanceM / 1609.34).toFixed(1)} mi</span>
@@ -475,7 +481,18 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
           </div>
         )}
         {prompt}
-        <button style={{ ...st.primary, marginTop: 10, width: "100%" }} onClick={dismissEndedSession}>Done</button>
+        {s.endedReason === "left_lake" && s.identity && s.lastFix ? (
+          <div style={st.promptRow}>
+            <button style={st.secondary} onClick={dismissEndedSession}>Done</button>
+            <button style={st.primary} onClick={() => {
+              const id = s.identity!, at = { lat: s.lastFix!.lat, lng: s.lastFix!.lng };
+              dismissEndedSession();
+              void startSession(id, at);
+            }}>Keep fishing</button>
+          </div>
+        ) : (
+          <button style={{ ...st.primary, marginTop: 10, width: "100%" }} onClick={dismissEndedSession}>Done</button>
+        )}
       </div>
     );
   }

@@ -37,13 +37,24 @@ export function LakeSheet({ detent, onDetent, header, children, label, onVisible
     const measure = () => {
       const h = box.current?.clientHeight || 0;
       const hh = head.current?.offsetHeight || 0;
-      if (h && hh) setS(stops(h, hh + 24 + ORB_CLEARANCE, { top: 8 }));
+      if (!h || !hh) return;
+      const st = stops(h, hh + 24 + ORB_CLEARANCE, { top: 8 });
+      // Middle: just tall enough to show everything up to the marked element (the fishing
+      // actions); the rest of the screen goes to the map.
+      const end = scroller.current?.querySelector<HTMLElement>("[data-sheet-middle-end]");
+      if (end && scroller.current) {
+        const bottom = end.offsetTop - scroller.current.offsetTop + end.offsetHeight;
+        const need = 24 + hh + bottom + 14 + ORB_CLEARANCE;
+        st.middle = Math.min(st.collapsed, Math.max(st.expanded, h - need));
+      }
+      setS(st);
     };
     measure();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     if (ro) {
       if (box.current) ro.observe(box.current);
       if (head.current) ro.observe(head.current);
+      if (scroller.current) ro.observe(scroller.current);   // content arriving moves the middle stop
     }
     window.addEventListener("resize", measure);
     return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };

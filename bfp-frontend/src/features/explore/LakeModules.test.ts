@@ -11,17 +11,17 @@ describe("history on a water", () => {
     expect(catchesForWater(all, "cat:hl", "Hard Labor Creek Reservoir").map((x) => x.id)).toEqual(["a", "c"]);
   });
 
-  it("history line: free counts what was logged; Pro names the lure the last few came on", () => {
+  it("history line: Pro only, and only with five recent catches here that have a lure", () => {
     const at = (d: number) => ({ caughtAt: `2026-06-${String(d).padStart(2, "0")}T12:00:00Z` });
     const list = [c("a", "Jig", at(1)), c("b", "jig", at(2)), c("c", "jig", at(3)), c("d", "spinnerbait", at(4)),
       c("e", "", at(5)), c("f", "jig", at(6)), c("g", "ned rig", at(7))];
     expect(historyLine([], true)).toBeNull();
-    expect(historyLine(list, false)).toBe("7 catches logged here.");
-    // newest five: g ned rig, f jig, e (none), d spinnerbait, c jig
-    expect(historyLine(list, true)).toBe("2 of your last 5 catches here came on a jig.");
-    expect(historyLine([c("x", "underspin")], true)).toBe("Your last catch here came on an underspin.");
-    expect(historyLine([c("x", "jig", at(1)), c("y", "ned rig", at(2))], true)).toBe("Your last 2 catches here came on 2 different lures.");
-    expect(historyLine([c("x", ""), c("y", "")], true)).toBe("2 catches logged here.");
+    expect(historyLine(list, false)).toBeNull();                    // analysis is Pro
+    // newest five WITH a lure (e has none): g ned rig, f jig, d spinnerbait, c jig, b jig
+    expect(historyLine(list, true)).toBe("3 of your last 5 catches here came on a jig.");
+    expect(historyLine(list.slice(0, 4), true)).toBeNull();          // four isn't enough evidence
+    expect(historyLine([c("v", "jig", at(1)), c("w", "ned rig", at(2)), c("x", "frog", at(3)), c("y", "spinnerbait", at(4)),
+      c("z", "jerkbait", at(5))], true)).toBe("Your last 5 catches here came on 5 different lures.");
   });
 });
 

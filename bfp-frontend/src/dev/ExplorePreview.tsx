@@ -1,9 +1,8 @@
-// src/dev/ExplorePreview.tsx — development only: Explore (map first; ?pager=1 = the old pager) with sample waters.
+// src/dev/ExplorePreview.tsx — development only: Explore (map first) with sample waters. ?detent=collapsed|middle|expanded
 import { useState } from "react";
 import TabBar from "@/components/shell/TabBar";
 import CaptureHost from "@/components/shell/CaptureHost";
 import FishSheet from "@/components/shell/FishSheet";
-import { ExploreHome } from "@/features/explore/ExploreHome";
 import { ExploreMap } from "@/features/explore/ExploreMap";
 import { __resetMyWatersForTests, scout } from "@/lib/my-waters";
 import { setAccount } from "@/lib/account-scope";
@@ -35,7 +34,7 @@ export default function ExplorePreview() {
   });
   return (
     <div style={{ paddingBottom: 70 }}>
-      {new URLSearchParams(window.location.search).get("pager") ? <ExploreHome /> : <ExploreMap initialDetent={(new URLSearchParams(window.location.search).get("detent") as any) || "collapsed"} />}
+      <ExploreMap initialDetent={(new URLSearchParams(window.location.search).get("detent") as any) || undefined} />
       <TabBar />
       <CaptureHost />
       <FishSheet />

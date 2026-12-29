@@ -16,7 +16,7 @@ from __future__ import annotations
 import time
 from datetime import datetime, timezone
 from math import asin, cos, radians, sin, sqrt
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -208,3 +208,43 @@ async def apply_measured_water_temp(snapshot: Dict[str, Any], lat: float, lon: f
         snapshot["water_temp_f"] = estimate
         snapshot["water_temp_source"] = {"type": "estimate", "basis": "5-day air temperature trend"}
     return snapshot
+
+
+_series_cache: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
+
+
+async def get_water_temp_series(site_id: str, hours: int = 4) -> List[Dict[str, Any]]:
+    """Recent readings from one USGS gauge, oldest first: [{at, water_temp_f}]. Empty when the
+    gauge has nothing recent. Never raises (a missing trend is fine; a crash is not)."""
+    if not site_id:
+        return []
+    key = f"{site_id}|{hours}"
+    hit = _series_cache.get(key)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    params = {"format": "json", "sites": site_id, "parameterCd": "00010", "period": f"PT{int(hours)}H"}
+    out: List[Dict[str, Any]] = []
+    try:
+        async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT_S) as client:
+            resp = await client.get(NWIS_IV_URL, params=params)
+        if resp.status_code != 200:
+            return []
+        for series in (resp.json().get("value") or {}).get("timeSeries") or []:
+            no_data = (series.get("variable") or {}).get("noDataValue")
+            for v in (series.get("values") or [{}])[0].get("value") or []:
+                try:
+                    c = float(v.get("value"))
+                except (TypeError, ValueError):
+                    continue
+                if (no_data is not None and c == float(no_data)) or not (-1.0 <= c <= 40.0):
+                    continue
+                at = _parse_time(v.get("dateTime"))
+                if at:
+                    out.append({"at": at.isoformat(), "water_temp_f": round(c * 9 / 5 + 32, 1)})
+            break   # one sensor series is enough
+    except Exception as e:
+        print(f"[USGS] series lookup failed: {type(e).__name__}: {e}")
+        return []
+    out.sort(key=lambda r: r["at"])
+    _series_cache[key] = (time.time() + CACHE_TTL_S, out)
+    return out

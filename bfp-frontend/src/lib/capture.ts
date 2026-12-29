@@ -6,11 +6,13 @@
  * the form resolves it from the catch's own position when it's saved.
  */
 
-type Listener = () => void;
+/** camera: take a photo now (the camera tab). library: import photos already on the phone. */
+export type CaptureMode = "camera" | "library";
+type Listener = (mode: CaptureMode) => void;
 const listeners = new Set<Listener>();
 
-export function openCapture(): void {
-  listeners.forEach((l) => l());
+export function openCapture(mode: CaptureMode = "camera"): void {
+  listeners.forEach((l) => l(mode));
 }
 
 export function onCaptureRequest(fn: Listener): () => void {

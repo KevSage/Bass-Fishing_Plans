@@ -1,6 +1,6 @@
 // src/features/explore/ZoomPill.tsx
 //
-// Layers · zoom grip · Locate in one short smoked-glass pill (Clarity 2.0 Explore).
+// Layers · zoom grip · (fit the selected lake) · Locate in one short smoked-glass pill (Clarity 2.0 Explore).
 // Drag the grip up to zoom in, down to zoom out: a 6 px dead zone, then ~40 px per
 // zoom level, no momentum; a light tick on each whole level (phone only). The pill
 // stretches in place while dragging. Tapping the grip's top or bottom half steps one
@@ -8,7 +8,7 @@
 
 import { useRef, useState } from "react";
 import type mapboxgl from "mapbox-gl";
-import { Layers, Locate } from "@/design/icons";
+import { Crosshair, Layers, Locate } from "@/design/icons";
 import { isNativePlatform } from "@/lib/platform";
 
 export const DEAD_ZONE_PX = 6;
@@ -30,7 +30,7 @@ async function tick() {
   }
 }
 
-export function ZoomPill({ map, onLayers, onLocate }: { map: mapboxgl.Map | null; onLayers: () => void; onLocate: () => void }) {
+export function ZoomPill({ map, onLayers, onLocate, onFit }: { map: mapboxgl.Map | null; onLayers: () => void; onLocate: () => void; onFit?: () => void }) {
   const [active, setActive] = useState(false);
   const [zoomShown, setZoomShown] = useState<number | null>(null);
   const drag = useRef<{ y: number; z: number; level: number; moved: boolean } | null>(null);
@@ -92,6 +92,7 @@ export function ZoomPill({ map, onLayers, onLocate }: { map: mapboxgl.Map | null
         <span className="c2-zoompill__tick" />
         {zoomShown != null && <span className="c2-zoompill__level" aria-hidden>{zoomShown.toFixed(1)}</span>}
       </div>
+      {onFit && <button className="c2-zoompill__btn" onClick={onFit} aria-label="Fit the lake in view"><Crosshair /></button>}
       <button className="c2-zoompill__btn c2-zoompill__btn--locate" onClick={onLocate} aria-label="Show my location"><Locate /></button>
     </div>
   );

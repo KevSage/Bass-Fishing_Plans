@@ -17,7 +17,7 @@ import { LURE_CATALOG } from "@/data/lures";
 import { darkLurePhoto } from "@/data/lure-photos";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
-import { Chevron, Clock, Close, Drop, Gauge, SkyIcon, Swap, Wind } from "@/design/icons";
+import { Camera, Chevron, Clock, Close, Drop, Gauge, Pin, SkyIcon, Swap, Wind } from "@/design/icons";
 
 function age(iso?: string): string {
   if (!iso) return "";
@@ -144,7 +144,7 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
         <div className="c2-micro" style={{ marginBottom: 6 }}>Next 12 hours</div>
         {data.hourly && data.hourly.length ? (
           <div className="c2-hours" data-swipe>
-            {data.hourly.map((h) => (
+            {data.hourly.slice(0, 12).map((h) => (
               <div key={h.time} className="c2-hours__cell">
                 <span className="c2-caption">{h.time.replace(":00 ", " ")}</span>
                 <span style={{ fontWeight: 700, fontSize: 17 }}>{h.temp}°</span>
@@ -185,8 +185,7 @@ export function pickLine(p: QuickPick): string {
 /** One lure to tie on today. The engine ranks three; the swap button steps through them
  *  without another request. The sentence is about conditions only: the Lake Home knows
  *  the weather and season, not what's under the water. */
-export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
-  const navigate = useNavigate();
+export function TieThisOnBlock({ data, onOpen }: { data: LakeHomeData | null; onOpen: (lureId: string) => void }) {
   const picks = useMemo(() => data?.picks?.slice(0, 3) ?? [], [data]);
   const ids = picks.map((p) => p.lure_id).join(",");
   const [i, setI] = useState(0);
@@ -196,7 +195,7 @@ export function TieThisOnBlock({ data }: { data: LakeHomeData | null }) {
   const lure = LURE_CATALOG[p.lure_id];
   const name = lure?.display_name?.split(" (")[0] || sentenceCase(p.lure);
   const photo = darkLurePhoto(p.lure_id) || lure?.image;
-  const open = () => navigate("/lure-library", { state: { selectedLureId: p.lure_id, from: "lake-home" } });
+  const open = () => onOpen(p.lure_id);
   return (
     <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
       <div className="c2-tie">
@@ -233,61 +232,108 @@ const newestFirst = (list: CatchEntry[]) => [...list].sort((a, b) => (b.caughtAt
 
 /** The history line. Free: how many were logged. Pro (analysis): which lure the last few
  *  came on, counted over those last few catches, so it describes what was logged, not odds. */
-export function historyLine(catches: CatchEntry[], pro: boolean, last = 5): string | null {
-  const n = catches.length;
-  if (!n) return null;
-  const logged = `${n} ${n === 1 ? "catch" : "catches"} logged here.`;
-  if (!pro) return logged;
-  const recent = newestFirst(catches).slice(0, last);
+/** Recent catches here with a known lure, newest first (the evidence a history line needs). */
+export function withLure(catches: CatchEntry[]): CatchEntry[] {
+  return newestFirst(catches.filter((c) => (c.lure || "").trim()));
+}
+
+export const HISTORY_MIN = 5;
+
+/** "3 of your last 5 catches here came on a jig." Only with at least five recent catches
+ *  here with a known lure, and only for Pro (pattern analysis). Otherwise null: one
+ *  insight when it's supported, nothing when it isn't. */
+export function historyLine(catches: CatchEntry[], pro: boolean, last = HISTORY_MIN): string | null {
+  if (!pro) return null;
+  const recent = withLure(catches).slice(0, last);
+  if (recent.length < HISTORY_MIN) return null;
   const counts = new Map<string, number>();
   for (const c of recent) {
-    const l = (c.lure || "").trim().toLowerCase();
-    if (l) counts.set(l, (counts.get(l) || 0) + 1);
+    const l = c.lure!.trim().toLowerCase();
+    counts.set(l, (counts.get(l) || 0) + 1);
   }
-  if (!counts.size) return logged;
   const [lure, k] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
   const m = recent.length;
-  if (m === 1) return `Your last catch here came on ${article(lure)} ${lure}.`;
-  if (k === 1) return counts.size === m ? `Your last ${m} catches here came on ${m} different lures.` : logged;
+  if (k === 1) return `Your last ${m} catches here came on ${m} different lures.`;
   return `${k} of your last ${m} catches here came on ${article(lure)} ${lure}.`;
 }
 
-export function HistoryBlock({ catches, pro, onViewAll }: { catches: CatchEntry[]; pro: boolean; onViewAll: () => void }) {
+/** One personal insight, only when the evidence supports it (see historyLine). */
+export function InsightRow({ catches, pro, onOpen }: { catches: CatchEntry[]; pro: boolean; onOpen: () => void }) {
   const navigate = useNavigate();
   const line = useMemo(() => historyLine(catches, pro), [catches, pro]);
+  if (line) {
+    return (
+      <button className="c2-list-row" onClick={onOpen} aria-label={`From your history: ${line} See these catches`}>
+        <Clock size={30} color="var(--blue)" />
+        <span className="c2-list-row__body">
+          <span className="c2-micro" style={{ color: "var(--blue)", display: "block" }}>From your history</span>
+          <span className="c2-hist__text">{line}</span>
+        </span>
+        <Chevron color="var(--muted)" />
+      </button>
+    );
+  }
+  if (!pro && withLure(catches).length >= HISTORY_MIN) {
+    return (
+      <button className="c2-link" style={{ textAlign: "left", minHeight: 36 }} onClick={() => navigate("/upgrade")}>
+        See what your catches here have in common · Clarity Pro
+      </button>
+    );
+  }
+  return null;
+}
+
+/** The angler's own catches on this water: photos when there are some, a count when they're
+ *  text-only, Import catches when there are none. Never placeholder media. */
+export function CatchesBlock({ catches, onViewAll, onImport }: { catches: CatchEntry[]; onViewAll: () => void; onImport: () => void }) {
   const photos = useMemo(() => newestFirst(catches.filter((c) => c.photoUrl)).slice(0, 3), [catches]);
-  const body = (
-    <>
-      <Clock size={30} color="var(--blue)" />
-      <span className="c2-list-row__body">
-        <span className="c2-micro" style={{ color: "var(--blue)", display: "block" }}>From your history</span>
-        <span className="c2-hist__text">{line || "No catches logged on this water yet."}</span>
-      </span>
-    </>
-  );
+  if (!catches.length) {
+    return (
+      <button className="c2-list-row" onClick={onImport}>
+        <Camera size={26} color="var(--blue)" />
+        <span className="c2-list-row__body">
+          <span className="c2-list-row__title" style={{ display: "block" }}>Import catches</span>
+          <span className="c2-list-row__sub">Add photos of fish you've caught here</span>
+        </span>
+        <Chevron color="var(--muted)" />
+      </button>
+    );
+  }
   return (
     <div className="c2-stack" style={{ gap: 10 }}>
-      {line ? (
-        <button className="c2-list-row" onClick={onViewAll} aria-label={`From your history: ${line} View all`}>
-          {body}<Chevron color="var(--muted)" />
-        </button>
-      ) : <div className="c2-list-row">{body}</div>}
-      {!pro && catches.length > 0 && (
-        <button className="c2-link" style={{ textAlign: "left", minHeight: 32, marginTop: -4 }} onClick={() => navigate("/upgrade")}>
-          See which lures produced them · Clarity Pro</button>
-      )}
+      <button className="c2-row-between" style={{ width: "100%", minHeight: 40 }} onClick={onViewAll}
+        aria-label={`Your catches here: ${catches.length}. View all`}>
+        <span className="c2-list-row__title">Your catches{photos.length ? "" : ` · ${catches.length}`}</span>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 2, color: "var(--blue)", fontWeight: 600 }}>View all <Chevron size={16} /></span>
+      </button>
       {photos.length > 0 && (
-        <div className="c2-tiles">
+        <div className="c2-tiles" data-swipe>
           {photos.map((c) => (
-            <div key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1.05", position: "relative" }}>
+            <button key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1.05", position: "relative" }} onClick={onViewAll}
+              aria-label={`Catch${c.weight ? `, ${c.weight} lb` : ""}${c.caughtAt ? `, ${new Date(c.caughtAt).toLocaleDateString()}` : ""}`}>
               <img src={c.photoUrl!} alt="" />
               <span className="c2-tile__tag">
                 {c.weight ? `${c.weight} lb · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+/** Last row of the lake drawer: saved waypoints here (opens them on the map), or Save a waypoint. */
+export function WaypointsRow({ count, onOpen, onSave }: { count: number; onOpen: () => void; onSave: () => void }) {
+  return (
+    <button className="c2-list-row" onClick={count ? onOpen : onSave}>
+      <Pin size={26} color="var(--blue)" />
+      <span className="c2-list-row__body">
+        <span className="c2-list-row__title" style={{ display: "block" }}>{count ? "Saved waypoints" : "Save a waypoint"}</span>
+        {!count && <span className="c2-list-row__sub">Mark a spot to come back to</span>}
+      </span>
+      {count > 0 && <span style={{ fontWeight: 700 }}>{count}</span>}
+      <Chevron color="var(--muted)" />
+    </button>
   );
 }

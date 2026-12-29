@@ -106,3 +106,18 @@ class EndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DailyOutlookTests(unittest.TestCase):
+    def test_each_future_day_gets_an_estimate_from_its_change_since_the_day_before(self):
+        from app.engine.activity import daily_outlook
+        base = 1798480800          # Dec 28 2026, noon UTC
+        daily = [{"t": base, "low": 38, "high": 50, "pressure_mb": 1020, "wind": 6, "clouds": 40, "description": "Clouds"},
+                 {"t": base + 86400, "low": 42, "high": 58, "pressure_mb": 1012, "wind": 10, "clouds": 80, "description": "Clouds"},
+                 {"t": base + 2 * 86400, "low": 30, "high": 41, "pressure_mb": 1030, "wind": 14, "clouds": 10, "description": "Clear"}]
+        out = daily_outlook(daily, 33.66, -83.6, -18000)
+        self.assertEqual([d["date"] for d in out], ["2026-12-28", "2026-12-29", "2026-12-30"])
+        self.assertNotIn("activity", out[0])                  # today comes from the live outlook
+        self.assertIn(out[1]["activity"]["label"], ("Defensive", "Selective", "Opportunistic", "Active", "Aggressive"))
+        self.assertGreater(out[1]["activity"]["score"], out[2]["activity"]["score"])   # falling+warming beats a hard post-front
+        self.assertIn("Not measured", out[1]["activity"]["basis"])

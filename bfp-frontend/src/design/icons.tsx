@@ -83,3 +83,6 @@ export const Locate = ({ size = 20, color = "currentColor", style }: P) => (
 export const Camera = ({ size = 24, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M4 8h3.2l1.6-2.5h6.4L16.8 8H20a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.6" /></svg>
 );
+export const Crosshair = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="7" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" /></svg>
+);

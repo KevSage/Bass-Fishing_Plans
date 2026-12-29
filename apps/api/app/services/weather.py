@@ -475,6 +475,48 @@ async def _build_weather_snapshot(lat: float, lon: float) -> Dict[str, Any]:
         "estimated_water_temp_f": estimated_water_temp,
         "daily_highs_history": daily_highs_with_today,  # For debugging/display
 
+        # Conditions Pro: the provider's 48 hourly and 8 daily samples, as given (no smoothing,
+        # no filled gaps). Rain/snow are amounts over the hour (mm); pop is only a chance.
+        "hourly_series": [
+            {
+                "t": h.get("dt"),
+                "time": format_local_time(h.get("dt"), tz_offset),
+                "temp": round(h.get("temp", 0)),
+                "feels": round(h.get("feels_like", h.get("temp", 0))),
+                "wind": round(h.get("wind_speed", 0)),
+                "gust": round(h["wind_gust"]) if h.get("wind_gust") is not None else None,
+                "deg": h.get("wind_deg"),
+                "pop": round(h.get("pop", 0) * 100),
+                "rain_mm": (h.get("rain") or {}).get("1h"),
+                "snow_mm": (h.get("snow") or {}).get("1h"),
+                "pressure_mb": h.get("pressure"),
+                "clouds": h.get("clouds"),
+                "description": h.get("weather", [{}])[0].get("main", ""),
+                "icon": h.get("weather", [{}])[0].get("icon", ""),
+            }
+            for h in hourly[:48]
+        ] if hourly else [],
+        "daily_forecast": [
+            {
+                "t": d.get("dt"),
+                "low": round((d.get("temp") or {}).get("min", 0)),
+                "high": round((d.get("temp") or {}).get("max", 0)),
+                "pop": round(d.get("pop", 0) * 100),
+                "rain_mm": d.get("rain"),
+                "snow_mm": d.get("snow"),
+                "wind": round(d.get("wind_speed", 0)),
+                "gust": round(d["wind_gust"]) if d.get("wind_gust") is not None else None,
+                "pressure_mb": d.get("pressure"),
+                "clouds": d.get("clouds"),
+                "moon_phase": d.get("moon_phase"),
+                "sunrise": format_local_time(d.get("sunrise"), tz_offset) if d.get("sunrise") else None,
+                "sunset": format_local_time(d.get("sunset"), tz_offset) if d.get("sunset") else None,
+                "description": (d.get("weather") or [{}])[0].get("main", ""),
+                "icon": (d.get("weather") or [{}])[0].get("icon", ""),
+            }
+            for d in (data_std.get("daily") or [])[:8]
+        ],
+
         # Hourly Forecast (next 12 hours for Apple-style display)
         "hourly_forecast": [
             {

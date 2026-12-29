@@ -9,13 +9,14 @@
 // for lake A can't land under lake B. Deselecting sticks while browsing.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import {
   carousel, findWater, homeWater, loadMyWaters, remember, saveWater, setHome, useMyWaters, waterKey, type Water,
 } from "@/lib/my-waters";
-import { catalogToWater, officialToWater, resolveTapLocal, tokens, type CatalogLake } from "@/lib/explore-selection";
+import { catalogToWater, officialToWater, outlineRing, pointInRing, resolveTapLocal, tokens, type CatalogLake } from "@/lib/explore-selection";
 import { fetchOfficialWater, fetchOfficialWaterById } from "@/lib/official-water";
 import type { Detent } from "@/lib/sheet-snap";
 import { getLakesSync } from "@/hooks/useLakes";
@@ -30,10 +31,15 @@ import { useCatchLog } from "@/components/CatchLog";
 import { getCurrentPosition } from "@/lib/platform";
 import { heroImageUrl } from "@/lib/static-map";
 import { ActivityBadge } from "@/design/ActivityBadge";
-import { Arrow, Chevron, Close, Locate, Pin, Plus, Search, Sonar, Star } from "@/design/icons";
-import { catchesForWater, ConditionsStrip, HistoryBlock, TieThisOnBlock, TodaySheet } from "@/features/explore/LakeModules";
+import { Arrow, Chevron, Close, Layers, Locate, Pin, Plus, Search, Sonar, Star } from "@/design/icons";
+import { catchesForWater, CatchesBlock, ConditionsStrip, InsightRow, TieThisOnBlock, TodaySheet, WaypointsRow } from "@/features/explore/LakeModules";
+import { LureSheet } from "@/features/lures/LureSheet";
+import { useWaypoints } from "@/lib/waypoints";
+import { openWaypointList } from "@/lib/map-tools";
+import { openCapture } from "@/lib/capture";
+import { unsaveWater } from "@/lib/my-waters";
 import { LakeSheet } from "@/features/explore/LakeSheet";
-import { openMapAt } from "@/features/explore/ExploreHome";
+import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
@@ -90,12 +96,32 @@ function frame(map: mapboxgl.Map, w: Water, bottom: number, animate = true) {
   const b = w.bbox;
   if (b && b.length === 4) {
     const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 14.5 });
-    if (cam) { map.easeTo({ ...cam, duration: animate ? 700 : 0 }); return; }
+    if (cam) { map.easeTo({ center: cam.center, zoom: cam.zoom, duration: animate ? 700 : 0 }); return; }   // never sticky padding
   }
-  if (w.lat != null && w.lng != null) map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), padding: pad, duration: animate ? 700 : 0 });
+  if (w.lat != null && w.lng != null) {
+    map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, Math.round((pad.top - pad.bottom) / 2)], duration: animate ? 700 : 0 });
+  }
 }
 
-export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: Detent } = {}) {
+/** Sheets render at the top of the page: the map screen is its own layer, so a sheet inside it
+ *  would slide under the tab bar. */
+function Overlay({ children }: { children: React.ReactNode }) {
+  return createPortal(<div className="c2">{children}</div>, document.body);
+}
+
+/** A waypoint belongs to this water when it's inside the outline, else inside its box, else near its center. */
+function onWater(p: { lat: number; lng: number; lake_id?: string | null }, w: Water): boolean {
+  if (p.lake_id && p.lake_id === w.lake_id) return true;
+  const ring = outlineRing(w.outline);
+  if (ring.length >= 3) return pointInRing(p, ring);
+  const b = w.bbox;
+  if (b && b.length === 4) return p.lng >= b[0] - 0.003 && p.lng <= b[2] + 0.003 && p.lat >= b[1] - 0.003 && p.lat <= b[3] + 0.003;
+  if (w.lat == null || w.lng == null) return false;
+  const dy = (p.lat - w.lat) * 111, dx = (p.lng - w.lng) * 111 * Math.cos((w.lat * Math.PI) / 180);
+  return Math.sqrt(dx * dx + dy * dy) < 1.5;
+}
+
+export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Detent } = {}) {
   const navigate = useNavigate();
   const s = useMyWaters();
   const discovery = useDiscovery();
@@ -114,7 +140,10 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   const [sel, setSel] = useState<Sel | null>(null);
   const [detent, setDetentState] = useState<Detent>(firstDetent.current);
   const setDetent = useCallback((d: Detent) => { setDetentState(d); ss.set(DETENT_KEY, d); }, []);
-  const [panel, setPanel] = useState<null | "search" | "lakes" | "nearby">(null);
+  const [panel, setPanel] = useState<null | "search" | "lakes" | "nearby" | "layers" | "saved">(null);
+  const [lureId, setLureId] = useState<string | null>(null);
+  const [sheetY, setSheetY] = useState<number | null>(null);
+  const { waypoints } = useWaypoints();
   const [today, setToday] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -137,7 +166,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
     const key = waterKey(w);
     setSel({ kind: "water", water: w, key });
     setDetent(firstDetent.current);
-    firstDetent.current = "collapsed";
+    firstDetent.current = "middle";          // every selection opens with both fishing actions showing
     setNotice(null);
     ss.set(CLEARED_KEY, null);
     remember(w);
@@ -240,8 +269,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   }, [s, select]);
 
   // Map style (Layers)
-  const cycleStyle = () => {
-    const i = (styleIdx + 1) % STYLES.length;
+  const pickStyle = (i: number) => {
     setStyleIdx(i);
     try { localStorage.setItem(STYLE_KEY, STYLES[i]); } catch { /* */ }
     mapRef.current?.setStyle(STYLES[i]);
@@ -259,12 +287,14 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   // Keep the selected lake in view above the drawer when it rises to the middle
   const onVisibleTop = useCallback((y: number, d: Detent) => {
     sheetTop.current = y;
+    setSheetY(y);
     const m = mapRef.current;
     if (!m || d !== "middle" || sel?.kind !== "water") return;
     const w = sel.water;
     if (w.lat == null || w.lng == null) return;
     const h = box.current?.clientHeight || 0;
-    m.easeTo({ center: [w.lng, w.lat], padding: { top: 60, bottom: h - y, left: 0, right: 0 }, duration: 450 });
+    // A one-off offset (not padding, which sticks to the camera and would skew Locate later)
+    m.easeTo({ center: [w.lng, w.lat], offset: [0, -Math.round((h - y) / 2) + 30], duration: 450 });
   }, [sel]);
 
   // ---- data for the drawer
@@ -272,6 +302,11 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   const home = useLakeHome(water ? waterKey(water) : null, water?.name || "", water?.lat, water?.lng);
   const mine = useMemo(() => (water ? catchesForWater(catches, water.lake_key, water.name) : []), [catches, water]);
   const savedRec = water ? s.saved.find((x) => waterKey(x) === waterKey(water)) : undefined;
+  const here = useMemo(() => (water ? waypoints.filter((p) => onWater(p, water)) : []), [waypoints, water]);
+  const live = !!home.data && !home.error;
+  const fitLake = () => { if (water && mapRef.current) frame(mapRef.current, water, (box.current?.clientHeight || 600) - (sheetTop.current ?? 400)); };
+  const viewCatches = () => navigate("/insights", { state: { lake: water?.name } });
+  const openWaypoints = () => { if (item) { openWaypointList(); openMapAt(item as any, navigate); } };
   const isHome = !!savedRec?.is_home;
 
   const run = async (fn: () => Promise<void>, fail: string) => {
@@ -320,17 +355,29 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
         </div>
       )}
 
-      {/* Selected: the activity label sits on the map */}
+      {/* Selected: save / home on the map, the activity label beside it */}
+      {water && detent !== "expanded" && (
+        <div className="c2-xmap__save">
+          {isHome ? (
+            <span className="c2-chip c2-chip--home"><Star filled size={15} /> Home water</span>
+          ) : savedRec ? (
+            <button className="c2-chip c2-chip--action" onClick={() => setPanel("saved")} aria-label="Saved. Options"><Star filled size={15} /> Saved</button>
+          ) : (
+            <button className="c2-chip c2-chip--action" disabled={busy} onClick={() => run(() => saveWater(water), "Couldn't save this water. Try again.")}
+              aria-label="Save to My Lakes"><Star size={15} /> {busy ? "Saving…" : "Save"}</button>
+          )}
+        </div>
+      )}
       {water && home.data && detent !== "expanded" && (
         <div className="c2-xmap__badge"><ActivityBadge label={home.data.activity.label} onClick={() => setToday(true)} /></div>
       )}
 
-      {!sel && (
-        <div className="c2-xmap__controls">
-          <ZoomPill map={mapRef.current} onLayers={cycleStyle} onLocate={locate} />
+      {(!sel || detent === "collapsed") && (
+        <div className="c2-xmap__controls" style={sel && sheetY != null ? { bottom: (box.current?.clientHeight || 0) - sheetY + 12 } : undefined}>
+          <ZoomPill map={mapRef.current} onLayers={() => setPanel("layers")} onLocate={locate} onFit={water ? fitLake : undefined} />
         </div>
       )}
-      {notice && !sel && <div role="status" className="c2-xmap__notice">{notice}</div>}
+      {notice && (!sel || detent === "collapsed") && <div role="status" className="c2-xmap__notice">{notice}</div>}
 
       {sel && (
         <LakeSheet
@@ -349,8 +396,8 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
                   <button className="c2-icon-btn" onClick={clear} aria-label="Close lake"><Close /></button>
                 </div>
                 <div className="c2-sheet2__place">
-                  {isHome && <span className="c2-chip c2-chip--home" style={{ minHeight: 24, padding: "0 8px" }}><Star filled size={12} /> Home water</span>}
                   <span>{place(sel.water) || (sel.water.acres ? `${Math.round(sel.water.acres).toLocaleString()} acres` : "")}</span>
+                  {live && <span className="c2-live" aria-label="Live conditions">● LIVE</span>}
                 </div>
                 <ConditionsStrip data={home.data} loading={home.loading} error={home.error} onMore={() => setToday(true)} />
               </div>
@@ -374,39 +421,55 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
           {water && item && (
             <div className="c2-stack" style={{ paddingTop: 4 }}>
               {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
-              <TieThisOnBlock data={home.data} />
-              <div style={{ display: "flex", gap: 10 }}>
+              <TieThisOnBlock data={home.data} onOpen={setLureId} />
+              <div style={{ display: "flex", gap: 10 }} data-sheet-middle-end>
                 <button className="c2-btn c2-btn--outline" onClick={onPlan}>Build a plan</button>
                 <button className="c2-btn c2-btn--primary" onClick={onFish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>
               </div>
-              <HistoryBlock catches={mine} pro={pro} onViewAll={() => navigate("/insights")} />
-              {!savedRec ? (
-                <button className="c2-list-row" disabled={busy} onClick={() => run(() => saveWater(water), "Couldn't save this water. Try again.")}>
-                  <Plus size={20} />
-                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>{busy ? "Saving…" : "Save to My Lakes"}</span>
-                    <span className="c2-list-row__sub">Keep it one tap away</span></span>
-                </button>
-              ) : !isHome ? (
-                <button className="c2-list-row" disabled={busy} onClick={() => run(() => setHome(savedRec), "Couldn't change your home water. Try again.")}>
-                  <Star size={20} />
-                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>{busy ? "Saving…" : "Make this my home water"}</span>
-                    <span className="c2-list-row__sub">Explore opens here</span></span>
-                </button>
-              ) : null}
-              {discovery && savedRec && (
-                <button className="c2-list-row" onClick={() => navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`)}>
-                  <Sonar />
-                  <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Map the bottom</span>
-                    <span className="c2-list-row__sub">Add fishfinder data · review your scans</span></span>
-                  <Chevron color="var(--muted)" />
-                </button>
-              )}
+              <InsightRow catches={mine} pro={pro} onOpen={viewCatches} />
+              <CatchesBlock catches={mine} onViewAll={viewCatches} onImport={() => openCapture("library")} />
+              <WaypointsRow count={here.length} onOpen={openWaypoints} onSave={openWaypoints} />
             </div>
           )}
         </LakeSheet>
       )}
 
-      {today && home.data && <TodaySheet data={home.data} onClose={() => setToday(false)} />}
+      {today && home.data && <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>}
+      {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
+        onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}
+      {panel === "layers" && (
+        <Panel title="Map" onClose={() => setPanel(null)} compact>
+          <div className="c2-micro" style={{ margin: "4px 0 6px" }}>Style</div>
+          <div className="c2-seg" role="radiogroup" aria-label="Map style">
+            {["Clarity", "Satellite", "Outdoors"].map((label, i) => (
+              <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
+            ))}
+          </div>
+          {discovery && water && savedRec && (
+            <button className="c2-list-row" style={{ marginTop: 10 }} onClick={() => { setPanel(null); navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`); }}>
+              <Sonar />
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Map the bottom of {water.name}</span>
+                <span className="c2-list-row__sub">Add fishfinder data · review your scans</span></span>
+              <Chevron color="var(--muted)" />
+            </button>
+          )}
+        </Panel>
+      )}
+      {panel === "saved" && water && savedRec && (
+        <Panel title={water.name} onClose={() => setPanel(null)} compact>
+          {notice && <p role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</p>}
+          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await setHome(savedRec); setPanel(null); }, "Couldn't change your home water. Try again.")}>
+            <Star size={22} />
+            <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Make this my home water</span>
+              <span className="c2-list-row__sub">Explore opens here</span></span>
+          </button>
+          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await unsaveWater(savedRec); setPanel(null); }, "Couldn't remove this water. Try again.")}>
+            <Close size={22} />
+            <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Remove from My Lakes</span>
+              <span className="c2-list-row__sub">Your catches, plans and waypoints here stay</span></span>
+          </button>
+        </Panel>
+      )}
 
       {panel === "search" && (
         <SearchPanel saved={carousel(s)} recent={s.recent} onClose={() => setPanel(null)}
@@ -446,10 +509,11 @@ function WaterRow({ w, tag, sub, onPick }: { w: Water; tag?: string | null; sub?
   );
 }
 
-function Panel({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Panel({ title, onClose, children, compact }: { title: string; onClose: () => void; children: React.ReactNode; compact?: boolean }) {
   return (
+    <Overlay>
     <div role="dialog" aria-label={title} className="c2-sheet-backdrop" onClick={onClose}>
-      <div className="c2-sheet c2-sheet--tall" onClick={(e) => e.stopPropagation()}>
+      <div className={`c2-sheet${compact ? "" : " c2-sheet--tall"}`} onClick={(e) => e.stopPropagation()}>
         <div className="c2-row-between" style={{ marginBottom: 6 }}>
           <div className="c2-sheet__title" style={{ margin: 0 }}>{title}</div>
           <button className="c2-icon-btn" onClick={onClose} aria-label={`Close ${title}`}><Close /></button>
@@ -457,6 +521,7 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
         {children}
       </div>
     </div>
+    </Overlay>
   );
 }
 
