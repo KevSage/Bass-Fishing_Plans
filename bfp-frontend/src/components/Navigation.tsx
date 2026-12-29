@@ -10,6 +10,7 @@ import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { isNativePlatform, getApiBaseUrl } from "@/lib/platform";
 import { useNativeAuth } from "@/context/NativeAuthContext";
 import { useNewShell } from "@/hooks/useNewShell";
+import { sessionRunning, useSession } from "@/lib/session/useSession";
 
 // Define API Base for status check
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -28,6 +29,7 @@ export function Navigation() {
   const navigate = useNavigate();
   // Clarity 2.0 shell: Fish lives in the tab bar and the avatar opens Account directly
   const shell = useNewShell();
+  const fishSession = useSession();
   // Clarity 2.0 header look: same ink as the pages, no gradient or rule. (Also on the
   // development-only /dev previews, which run signed out.)
   const shellLook = shell || (import.meta.env.DEV && location.pathname.startsWith("/dev/"));
@@ -355,6 +357,10 @@ export function Navigation() {
       </div>
     </div>
   ) : null;
+
+  // Fish Mode (Clarity 2.0) owns the whole screen while a session runs: the lake name and
+  // timer sit where this header was, and ••• there leads to the rest of the app.
+  if (((shell && isMapPage) || (import.meta.env.DEV && location.pathname === "/dev/fish")) && sessionRunning(fishSession)) return null;
 
   return (
     <>

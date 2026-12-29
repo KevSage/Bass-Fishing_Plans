@@ -12,7 +12,7 @@ import CaptureHost from "./components/shell/CaptureHost";
 import FishSheet from "./components/shell/FishSheet";
 import { applyShellParam } from "./lib/rollout";
 import { showTabBar } from "./lib/shell-nav";
-import { sessionVisible, useSession } from "./lib/session/useSession";
+import { sessionRunning, sessionVisible, useSession } from "./lib/session/useSession";
 import { Plans } from "./pages/Plans";
 import { ExploreMap } from "./features/explore/ExploreMap";
 import { newShellEnabled, applyDiscoveryParam } from "./lib/rollout";
@@ -26,6 +26,7 @@ const PlansPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlansP
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 const ReviewPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ReviewPreview")) : null;
+const FishPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/FishPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -285,6 +286,9 @@ export default function App() {
         {PlanPreview && (
           <Route path="/dev/plan" element={<React.Suspense fallback={null}><PlanPreview /></React.Suspense>} />
         )}
+        {FishPreview && (
+          <Route path="/dev/fish" element={<React.Suspense fallback={null}><FishPreview /></React.Suspense>} />
+        )}
         {ExplorePreview && (
           <Route path="/dev/explore" element={<React.Suspense fallback={null}><ExplorePreview /></React.Suspense>} />
         )}
@@ -296,7 +300,8 @@ export default function App() {
       </Routes>
       </main>
       {tabBar && <TabBar />}
-      {tabBar && <CaptureHost />}
+      {/* Also during a session (no tab bar): Fish Mode's dock camera uses it */}
+      {(tabBar || (shell && pathname === "/members" && sessionRunning(session))) && <CaptureHost />}
       {tabBar && <FishSheet />}
     </>
   );

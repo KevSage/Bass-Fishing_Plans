@@ -86,3 +86,18 @@ export const Camera = ({ size = 24, color = "currentColor", style }: P) => (
 export const Crosshair = ({ size = 20, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><circle cx="12" cy="12" r="7" /><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" /></svg>
 );
+export const Minus = ({ size = 16, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M5 12h14" /></svg>
+);
+export const Doc = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M7 3h7l4 4v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></svg>
+);
+export const Book = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 6c3-1.5 6-1.5 9 0v13c-3-1.5-6-1.5-9 0z" /><path d="M21 6c-3-1.5-6-1.5-9 0v13c3-1.5 6-1.5 9 0z" /></svg>
+);
+export const More = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)} fill={color}><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+);
+export const Frame = ({ size = 20, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4" /></svg>
+);

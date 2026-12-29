@@ -12,9 +12,10 @@ export type MapToolsState = {
   depthAvailable: boolean; // a depth chart is in view (DepthPanel reports)
   waypointsNonce: number;  // bump = open the waypoint list
   focus: boolean;          // Cast Guide full screen
+  follow: boolean;         // Fish Mode: the map follows your position (off after you pan or Fit lake)
 };
 
-let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false };
+let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false, follow: true };
 const listeners = new Set<() => void>();
 
 export function getMapTools(): MapToolsState {
