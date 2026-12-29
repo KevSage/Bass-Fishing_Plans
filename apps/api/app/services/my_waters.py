@@ -27,17 +27,29 @@ def _catalog_lake(keys, fav) -> Optional[Dict[str, Any]]:
     return hits[0] if len(hits) == 1 else None
 
 
-OUTLINE_POINTS = 80   # enough to draw a shoreline over a hero image; keeps the list small
+OUTLINE_POINTS = 300  # shape-preserving (Douglas-Peucker), so creek arms of a detailed trace survive
+# A hand trace this detailed was drawn on purpose (Kevin's 500-point Hard Labor Creek shoreline,
+# Dec 28 2026): it beats the official USGS outline. Older catalog traces were 6-30 rough points.
+CURATED_MIN_POINTS = 60
+
+
+def _pins(anchors: Any) -> List[Tuple[float, float]]:
+    return [(float(a["lng"]), float(a["lat"])) for a in (anchors or [])
+            if isinstance(a, dict) and a.get("lat") is not None and a.get("lng") is not None]
 
 
 def simplify(anchors: Any) -> Optional[List[List[float]]]:
-    """[[lng, lat], ...] with at most OUTLINE_POINTS points, from {'lat','lng'} pins."""
-    pts = [[round(float(a["lng"]), 5), round(float(a["lat"]), 5)] for a in (anchors or [])
-           if isinstance(a, dict) and a.get("lat") is not None and a.get("lng") is not None]
+    """[[lng, lat], ...] with at most OUTLINE_POINTS points, from {'lat','lng'} pins, keeping
+    the shape (was every Nth point to 80, which blurred detailed traces)."""
+    pts = _pins(anchors)
     if len(pts) < 3:
         return None
-    step = max(1, -(-len(pts) // OUTLINE_POINTS))
-    return pts[::step]
+    return [[round(x, 5), round(y, 5)] for x, y in simplify_shape(pts, OUTLINE_POINTS)]
+
+
+def is_curated(anchors: Any) -> bool:
+    """A detailed hand-traced shoreline (wins over the official outline)."""
+    return len(_pins(anchors)) >= CURATED_MIN_POINTS
 
 
 OFFICIAL_POINTS = 300   # shape-preserving simplification keeps creek arms; still fits a static-map URL
@@ -125,9 +137,13 @@ def hydrate(email: str, fav, keys, custom_store, counts: Dict[str, int]) -> Opti
                        lat=lake.get("latitude", lake.get("lat")), lng=lake.get("longitude", lake.get("lng")),
                        bbox=lake.get("bbox"), acres=lake.get("acres"), has_outline=bool(lake.get("anchors")),
                        gnis_id=lake.get("usgs_gnis_id"))
-            official = official_outline(gnis_id=lake.get("usgs_gnis_id")) if lake.get("usgs_gnis_id") else None
-            out.update(outline=official or simplify(lake.get("anchors")),
-                       outline_source="official" if official else ("catalog" if lake.get("anchors") else None))
+            anchors = lake.get("anchors")
+            if is_curated(anchors):
+                out.update(outline=simplify(anchors), outline_source="curated")
+            else:
+                official = official_outline(gnis_id=lake.get("usgs_gnis_id")) if lake.get("usgs_gnis_id") else None
+                out.update(outline=official or simplify(anchors),
+                           outline_source="official" if official else ("catalog" if anchors else None))
     elif fav.lake_type == "custom":
         lake = custom_store.get(fav.lake_id, email)
         if not lake:

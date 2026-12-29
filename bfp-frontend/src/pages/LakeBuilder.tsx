@@ -1,5 +1,7 @@
 // src/pages/LakeBuilder.tsx
 
+import { getSessionState } from "@/lib/session/session-service";
+import { sessionRunning } from "@/lib/session/useSession";
 import { mapHome } from "@/lib/shell-nav";
 import React, {
   useRef,
@@ -597,8 +599,16 @@ export function LakeBuilder() {
         await updateCustomLakeGeometry(targetLakeId, pins, token, acres);
       }
 
+      // Clarity 2.0, not fishing: back to Explore on this lake with its new shoreline
+      if (mapHome() === "/explore" && !sessionRunning(getSessionState())) {
+        const mw = await import("@/lib/my-waters");
+        await mw.loadMyWaters().catch(() => undefined);
+        mw.setCurrent(`custom:${targetLakeId}`);
+        navigate("/explore");
+        return;
+      }
       // --- UPDATED NAVIGATION ---
-      // Send refresh signal to Members.tsx
+      // Send refresh signal to Members.tsx (fishing screen, today's app)
       navigate("/members", {
         state: {
           refresh: true,

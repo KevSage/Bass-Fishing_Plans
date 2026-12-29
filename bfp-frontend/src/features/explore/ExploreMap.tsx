@@ -46,6 +46,7 @@ import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+const CURATED_MIN_POINTS = 60;   // same rule as the server (services/my_waters.py)
 const STYLES = [
   "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn",
   "mapbox://styles/mapbox/satellite-streets-v12",
@@ -178,9 +179,10 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       void fetchOfficialWaterById(gnis).then((o) => {
         if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
       });
-    } else if (opts.at && w.lake_type !== "usgs") {
-      // A catalog or custom lake matched by its traced outline: draw the official shoreline
-      // under the tap when there is one (hand traces are a few points); the lake stays the same.
+    } else if (opts.at && w.lake_type === "known" && !((w.outline?.length ?? 0) >= CURATED_MIN_POINTS)) {
+      // A catalog lake with a rough trace (a few points): draw the official shoreline under the
+      // tap when there is one; the lake stays the same. Your own lakes and detailed traces
+      // (60+ points, like a hand-drawn 500-point shoreline) are drawn as traced.
       void fetchOfficialWater(opts.at.lat, opts.at.lng).then((o) => {
         if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
       });
