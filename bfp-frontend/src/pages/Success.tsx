@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { mapHome } from "@/lib/shell-nav";
 import { useEffect, useState } from "react";
 import { SignedIn, SignedOut } from "@/components/PlatformAuth";
 import { usePlatformUser } from "@/hooks/usePlatformAuth";
@@ -266,7 +267,7 @@ export function Success() {
               }}
             >
               <Link
-                to="/members"
+                to={mapHome()}
                 className="btn primary"
                 style={{ textDecoration: "none" }}
               >

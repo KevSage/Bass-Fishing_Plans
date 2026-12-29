@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { mapHome } from "@/lib/shell-nav";
 import { useNavigate } from "react-router-dom";
 import { usePlatformAuth } from "@/hooks/usePlatformAuth";
 import { useNativeAuth } from "@/context/NativeAuthContext";
@@ -195,7 +196,7 @@ export function PlanHistory() {
             No plans generated in the last 30 days.
           </p>
           <a
-            href="/members"
+            href={mapHome()}
             style={{
               display: "inline-flex",
               alignItems: "center",

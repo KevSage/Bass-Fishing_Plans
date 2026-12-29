@@ -3050,7 +3050,8 @@ export function Members() {
           );
         })()}
 
-      {!catchLog.isOpen && !fishDock && (
+      {/* The original bottom toolbar: today's app only (Clarity 2.0 has the tab bar or, fishing, the dock) */}
+      {!catchLog.isOpen && !shell && (
         <div
           className={`members-navigation-container ${showFavorites ? "expanded" : ""} ${isNativePlatform() ? "native-ios" : ""}`}
         >

@@ -1,5 +1,6 @@
 // src/pages/LakeBuilder.tsx
 
+import { mapHome } from "@/lib/shell-nav";
 import React, {
   useRef,
   useState,
@@ -142,9 +143,9 @@ export function LakeBuilder() {
   // For catch_upload mode, we allow lat/lng to be 0 (user will drop pin to set anchor)
   useEffect(() => {
     if (!state) {
-      navigate("/members");
+      navigate(mapHome());
     } else if (!isCatchUploadMode && (!state.lat || !state.lng)) {
-      navigate("/members");
+      navigate(mapHome());
     }
   }, [state, navigate, isCatchUploadMode]);
 

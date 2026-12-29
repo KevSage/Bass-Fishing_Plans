@@ -7,6 +7,14 @@
  * (Explore → Lake Home, Plans → plan shell, ...) without changing these rules.
  */
 
+import { newShellEnabled } from "@/lib/rollout";
+
+/** The app's map home: Explore in the Clarity 2.0 layout, the original map otherwise.
+ *  (/members stays the fishing screen while a session runs.) */
+export function mapHome(): "/explore" | "/members" {
+  return newShellEnabled() ? "/explore" : "/members";
+}
+
 export type TabId = "explore" | "plans" | "fish" | "insights" | "camera";
 
 /** sessionStorage: where the map's header Back goes (set when Lake Home opens the map). */

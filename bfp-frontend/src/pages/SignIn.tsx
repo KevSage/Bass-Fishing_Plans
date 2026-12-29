@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { mapHome } from "@/lib/shell-nav";
 import { useSignIn, useAuth } from "@clerk/clerk-react";
 import { Link, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
@@ -45,7 +46,7 @@ export default function SignInPage() {
   // Redirect if already signed in
   useEffect(() => {
     if (isLoaded && isSignedIn) {
-      navigate("/members");
+      navigate(mapHome());
     }
   }, [isLoaded, isSignedIn, navigate]);
 
@@ -82,7 +83,7 @@ export default function SignInPage() {
           response.familyName || ""
         );
         if (result.success) {
-          navigate("/members");
+          navigate(mapHome());
         } else {
           setError(result.error || "Sign in failed. Please try again.");
         }
@@ -143,10 +144,10 @@ export default function SignInPage() {
 
       if (result.createdSessionId) {
         await setActive({ session: result.createdSessionId });
-        navigate("/members");
+        navigate(mapHome());
       } else if (result.status === "complete") {
         await setActive({ session: result.createdSessionId });
-        navigate("/members");
+        navigate(mapHome());
       } else if (result.status === "needs_second_factor") {
         // Need to verify with email code
         const emailFactor = result.supportedSecondFactors?.find(
@@ -230,7 +231,7 @@ export default function SignInPage() {
 
       if (result.status === "complete" && result.createdSessionId) {
         await setActive({ session: result.createdSessionId });
-        navigate("/members");
+        navigate(mapHome());
       } else {
         setError("Verification failed. Please try again.");
       }

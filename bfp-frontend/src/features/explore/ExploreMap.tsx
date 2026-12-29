@@ -26,7 +26,8 @@ import { openFishSheet, setExploreChosen } from "@/lib/session/start-flow";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
-import { useCatchLog } from "@/components/CatchLog";
+import { CatchLogModal, createCatchMarkers, removeCatchMarkers, useCatchLog } from "@/components/CatchLog";
+import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { getCurrentPosition } from "@/lib/platform";
 import { heroImageUrl } from "@/lib/static-map";
 import { ActivityBadge } from "@/design/ActivityBadge";
@@ -121,7 +122,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const navigate = useNavigate();
   const s = useMyWaters();
   const discovery = useDiscovery();
-  const { entries: catches } = useCatchLog(null, { disableListView: true });
+  const catchLog = useCatchLog(null, { disableListView: true });
+  const catches = catchLog.entries;
+  const layers = useFishLayers();   // the Catches layer is shared with Fish Mode
   const { status } = useMemberStatus();
   const pro = !!status?.is_member;
   const session = useSession();
@@ -225,6 +228,8 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const m = mapRef.current;
     if (!m) return;
     const onClick = (e: mapboxgl.MapMouseEvent) => {
+      // A catch pin owns its tap (it opens the catch)
+      if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
       if (local) { select(local, { at: p }); return; }
@@ -251,9 +256,46 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     return () => { m.off("click", onClick); };
   }, [ready, select, clear, showOutline]);
 
+  const started = useRef(false);    // the start water was chosen (or a catch focus replaced it)
+
+  // Catch pins: every catch with its own position (none for catches saved without one).
+  // Tap opens the catch. The Catches layer (Layers) hides them; nothing stored changes.
+  const pins = useRef<mapboxgl.Marker[]>([]);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    removeCatchMarkers(pins.current);
+    pins.current = [];
+    if (!layers.catches) return;
+    const placed = catches.filter((c) => c.source !== "demo" && c.catchLat != null && c.catchLng != null &&
+      !(c.catchLat === 0 && c.catchLng === 0));
+    pins.current = createCatchMarkers(m, placed, (entry) => catchLog.showDetail(entry));
+    return () => { removeCatchMarkers(pins.current); pins.current = []; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, catches, layers.catches]);
+
+  // "View on Map" from a catch (Insights): open on its water, collapsed, at the catch
+  const location = useLocation();
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    const f = (location.state as any)?.focusCatch;
+    const m = mapRef.current;
+    if (!f || !m || !ready || !(s.loaded || s.offline)) return;
+    if (focused.current === location.key) return;                   // selecting below changes `s`: run once
+    focused.current = location.key;
+    navigate(location.pathname, { replace: true, state: null });
+    started.current = true;                                         // the catch wins over the start water
+    const name = String(f.lake || "").trim().toLowerCase();
+    const w = name ? carousel(s).find((x) => x.name.trim().toLowerCase() === name) : null;
+    if (w) {
+      firstDetent.current = "collapsed";
+      select(w);
+    }
+    m.flyTo({ center: [f.lng, f.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 900, essential: true });
+  }, [location.state, location.key, ready, s, select, navigate, location.pathname]);
+
   // Start: the water Explore was last on (or Lake Builder just saved), else home — unless
   // the angler cleared the selection this session. Opens collapsed.
-  const started = useRef(false);
   useEffect(() => {
     if (started.current || !(s.loaded || s.offline)) return;
     started.current = true;
@@ -328,7 +370,6 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   }, [water]);
 
   // "Choose another lake" from the Fish sheet lands on Explore with search open
-  const location = useLocation();
   useEffect(() => {
     if ((location.state as any)?.openSearch) setPanel("search");
   }, [location.state]);
@@ -435,6 +476,8 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       {today && home.data && (home.data.hourly_locked || !home.data.hourly
         ? <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>
         : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
+      <CatchLogModal {...catchLog} disableListView
+        onFlyToLocation={(lat, lng) => { catchLog.close(); mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15.5), duration: 800 }); }} />
       {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
         onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}
       {panel === "layers" && (
@@ -445,6 +488,12 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
               <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
             ))}
           </div>
+          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: 10 }}
+            onClick={() => setFishLayer("catches", !layers.catches)}>
+            <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Catches</span>
+              <span className="c2-list-row__sub">Pins for your catches with a location</span></span>
+            <span className={`c2-switch${layers.catches ? " is-on" : ""}`} aria-hidden><span /></span>
+          </button>
           {discovery && water && savedRec && (
             <button className="c2-list-row" style={{ marginTop: 10 }} onClick={() => { setPanel(null); navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`); }}>
               <Sonar />

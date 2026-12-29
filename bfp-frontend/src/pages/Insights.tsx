@@ -1,5 +1,6 @@
 // src/pages/Insights.tsx
 
+import { mapHome } from "@/lib/shell-nav";
 import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { InsightsLoadingScreen } from "@/components/InsightsLoadingScreen";
@@ -1452,6 +1453,11 @@ export function Insights() {
                 onDelete={() => handleDeleteCatch(viewingCatch.id)}
                 readOnly={false}
                 onFlyToLocation={(lat, lng) => {
+                  // Clarity 2.0: Explore shows the catch's pin on the new map (never the old one)
+                  if (mapHome() === "/explore") {
+                    navigate("/explore", { state: { focusCatch: { lat, lng, lake: viewingCatch.lakeName } } });
+                    return;
+                  }
                   navigate(
                     `/members?lat=${lat}&lng=${lng}&lake=${encodeURIComponent(viewingCatch.lakeName)}`,
                   );
