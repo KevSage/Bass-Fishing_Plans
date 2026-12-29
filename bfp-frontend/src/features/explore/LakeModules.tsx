@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
 import { darkLurePhoto } from "@/data/lure-photos";
+import { rememberPick } from "@/lib/pick-memory";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
 import { Camera, Chevron, Clock, Close, Drop, Gauge, Pin, SkyIcon, Swap, Wind } from "@/design/icons";
@@ -185,11 +186,18 @@ export function pickLine(p: QuickPick): string {
 /** One lure to tie on today. The engine ranks three; the swap button steps through them
  *  without another request. The sentence is about conditions only: the Lake Home knows
  *  the weather and season, not what's under the water. */
-export function TieThisOnBlock({ data, onOpen }: { data: LakeHomeData | null; onOpen: (lureId: string) => void }) {
+export function TieThisOnBlock({ data, onOpen, lakeKey }: { data: LakeHomeData | null; onOpen: (lureId: string) => void; lakeKey?: string | null }) {
   const picks = useMemo(() => data?.picks?.slice(0, 3) ?? [], [data]);
   const ids = picks.map((p) => p.lure_id).join(",");
   const [i, setI] = useState(0);
   useEffect(() => setI(0), [ids]);
+  // The pick changes only when the conditions behind it do; say so when that happens today
+  const [note, setNote] = useState<string | null>(null);
+  const top = picks[0]?.lure_id;
+  useEffect(() => {
+    if (!lakeKey || !top || !data?.conditions) { setNote(null); return; }
+    setNote(rememberPick(lakeKey, top, data.conditions));
+  }, [lakeKey, top, data?.conditions]);
   if (!picks.length) return null;
   const p = picks[i % picks.length];
   const lure = LURE_CATALOG[p.lure_id];
@@ -217,6 +225,7 @@ export function TieThisOnBlock({ data, onOpen }: { data: LakeHomeData | null; on
         )}
       </div>
       {(p.summary || p.why) && <p className="c2-caption" aria-live="polite" style={{ lineHeight: 1.45 }}>{p.summary || p.why}</p>}
+      {note && i === 0 && <p className="c2-caption c2-tie__note" role="status">{note}</p>}
     </section>
   );
 }

@@ -421,7 +421,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           {water && item && (
             <div className="c2-stack" style={{ paddingTop: 4 }}>
               {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
-              <TieThisOnBlock data={home.data} onOpen={setLureId} />
+              <TieThisOnBlock data={home.data} onOpen={setLureId} lakeKey={waterKey(water)} />
               <div style={{ display: "flex", gap: 10 }} data-sheet-middle-end>
                 <button className="c2-btn c2-btn--outline" onClick={onPlan}>Build a plan</button>
                 <button className="c2-btn c2-btn--primary" onClick={onFish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>

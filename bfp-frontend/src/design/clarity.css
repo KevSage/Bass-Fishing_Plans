@@ -274,3 +274,4 @@
 .c2-xmap__save { position: absolute; top: 12px; left: var(--gutter); z-index: 5; }
 .c2-xmap__save .c2-chip { min-height: 36px; padding: 0 12px; font-weight: 700; }
 .c2-live { color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+.c2-tie__note { color: var(--cyan); margin-top: -4px; }
