@@ -565,3 +565,37 @@ def auth_legacy(password: str = Header(..., alias="X-Admin-Password")):
     verify_admin(password)
     from app.services.session_tokens import legacy_stats
     return legacy_stats()
+
+
+class DeleteCustomLakeRequest(BaseModel):
+    email: str
+    lake_id: str
+    dry_run: bool = True
+
+
+@router.post("/delete-custom-lake")
+def delete_custom_lake_admin(request: DeleteCustomLakeRequest, password: str = Header(..., alias="X-Admin-Password")):
+    """Delete an angler's drawn lake (e.g. a duplicate of a catalog lake). Refuses while any
+    catch, waypoint or saved-water entry still points to it. dry_run (default) only reports."""
+    verify_admin(password)
+    from app.services.catches import CatchStore
+    from app.services.custom_lakes import CustomLakeStore
+    from app.services.user_lakes import UserLakeStore
+    from app.services.waypoints import WaypointStore
+
+    email = request.email.lower().strip()
+    store = CustomLakeStore()
+    lake = store.get(request.lake_id, email)
+    if not lake:
+        raise HTTPException(status_code=404, detail="no such drawn lake for this account")
+    key = f"custom:{lake.id}"
+    catches = [c for c in CatchStore().list_by_user(email, limit=10_000)
+               if c.lake_key == key or (c.lake_type == "custom" and c.lake_id == lake.id)]
+    waypoints = [w for w in WaypointStore().list(email) if w.get("lake_key") == key or w.get("lake_id") == lake.id]
+    saved = [f for f in UserLakeStore().list_by_user(email) if f.lake_type == "custom" and f.lake_id == lake.id]
+    blockers = {"catches": len(catches), "waypoints": len(waypoints), "saved": len(saved), "catch_count": lake.catch_count}
+    ok = not catches and not waypoints and not saved and not lake.catch_count
+    result = {"lake_id": lake.id, "name": lake.name, "dry_run": request.dry_run, "would_delete": ok, "blockers": blockers}
+    if ok and not request.dry_run:
+        result["deleted"] = store.delete(lake.id, email)
+    return result
