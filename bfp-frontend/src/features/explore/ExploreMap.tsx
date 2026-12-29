@@ -95,16 +95,51 @@ function drawSelection(map: mapboxgl.Map, outline: number[][] | null) {
 }
 
 /** Frame a water above the drawer, never zooming in past street level or way out. */
-function frame(map: mapboxgl.Map, w: Water, bottom: number, animate = true) {
-  const pad = { top: 120, bottom: bottom + 24, left: 32, right: 32 };
+/** The water's extent: its box, else its outline, else null. */
+function waterBounds(w: Water): [[number, number], [number, number]] | null {
   const b = w.bbox;
-  if (b && b.length === 4) {
-    const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 14.5 });
-    if (cam) { map.easeTo({ center: cam.center, zoom: cam.zoom, duration: animate ? 700 : 0 }); return; }   // never sticky padding
+  if (b && b.length === 4 && b.every(Number.isFinite)) return [[b[0], b[1]], [b[2], b[3]]];
+  const ring = outlineRing(w.outline);
+  if (ring.length < 3) return null;
+  let W = Infinity, S = Infinity, E = -Infinity, N = -Infinity;
+  for (const p of ring) { W = Math.min(W, p.lng); E = Math.max(E, p.lng); S = Math.min(S, p.lat); N = Math.max(N, p.lat); }
+  return [[W, S], [E, N]];
+}
+
+const FRAME_TOP = 100;     // the selected lake's title row
+const FRAME_RIGHT = 84;    // the zoom pill
+const FRAME_MAX_ZOOM = 15;
+
+/**
+ * Fit the water inside the visible map: below the title row, above the sheet (whose top is
+ * `visibleBottom` px from the map's top) and clear of the zoom pill. cameraForBounds sizes the
+ * zoom for the padding but centers on the box, so the center is moved with a one-off offset
+ * (padding would stick to the camera and skew Locate later).
+ * onlyZoomIn: a tap on the map zooms in to a small lake but never pulls back from one you're in.
+ */
+function frame(map: mapboxgl.Map, w: Water, visibleBottom: number, opts: { animate?: boolean; onlyZoomIn?: boolean } = {}) {
+  const h = map.getContainer().clientHeight;
+  const pad = { top: FRAME_TOP, bottom: Math.max(24, h - visibleBottom + 16), left: 24, right: FRAME_RIGHT };
+  const offset: [number, number] = [Math.round((pad.left - pad.right) / 2), Math.round((pad.top - pad.bottom) / 2)];
+  const duration = opts.animate === false ? 0 : 700;
+  const b = waterBounds(w);
+  let center: [number, number] | null = null;
+  let zoom: number | null = null;
+  if (b) {
+    const cam = map.cameraForBounds(b, { padding: pad, maxZoom: FRAME_MAX_ZOOM });
+    if (cam?.center && cam.zoom != null) {
+      const c = mapboxgl.LngLat.convert(cam.center);
+      center = [c.lng, c.lat];
+      zoom = cam.zoom;
+    }
   }
-  if (w.lat != null && w.lng != null) {
-    map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, Math.round((pad.top - pad.bottom) / 2)], duration: animate ? 700 : 0 });
+  if (!center && w.lat != null && w.lng != null) {
+    center = [w.lng, w.lat];
+    zoom = 13.5;              // no extent known: a lake-sized view (was "never zoom out")
   }
+  if (!center || zoom == null) return;
+  if (opts.onlyZoomIn && zoom <= map.getZoom() + 0.5) return;
+  map.easeTo({ center, zoom, offset, duration, essential: true });
 }
 
 /** A waypoint belongs to this water when it's inside the outline, else inside its box, else near its center. */
@@ -149,6 +184,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const [notice, setNotice] = useState<string | null>(null);
   const [styleIdx, setStyleIdx] = useState(() => Math.max(0, STYLES.indexOf(localStorage.getItem(STYLE_KEY) || "")));
   const sheetTop = useRef<number | null>(null);
+  const userMoved = useRef(false);   // the angler panned or zoomed since choosing the lake
   const savedRef = useRef<Water[]>([]);
   savedRef.current = useMemo(() => [...s.saved, ...s.temporary.map((t) => t.water)], [s.saved, s.temporary]);
   const outlineRef = useRef<number[][] | null>(null);
@@ -172,7 +208,8 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     remember(w);
     showOutline(w.outline && w.outline.length >= 3 ? w.outline : null);
     const map = mapRef.current;
-    if (opts.frame && map) frame(map, w, (box.current?.clientHeight || 600) - (sheetTop.current ?? (box.current?.clientHeight || 600) - 200));
+    userMoved.current = false;
+    if (opts.frame && map) frame(map, w, sheetTop.current ?? (box.current?.clientHeight || 600) - 200);
     // Index lakes (search results, saved USGS waters) may have no outline in hand yet
     const gnis = w.lake_key?.startsWith("gnis:") ? w.lake_key.slice(5) : null;
     if (!(w.outline && w.outline.length >= 3) && gnis) {
@@ -216,6 +253,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     mapRef.current = m;
     if (import.meta.env.DEV) (window as any).__xmap = m;     // dev: lets the browser harness tap real coordinates
     m.on("load", () => setReady(true));
+    const moved = (e: any) => { if (e?.originalEvent) userMoved.current = true; };   // gestures only
+    m.on("dragstart", moved);
+    m.on("zoomstart", moved);
     m.on("style.load", () => drawSelection(m, outlineRef.current));
     m.on("moveend", () => {
       const c = m.getCenter();
@@ -234,7 +274,11 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
-      if (local) { select(local, { at: p }); return; }
+      if (local) {
+        select(local, { at: p });
+        frame(m, local, sheetTop.current ?? m.getContainer().clientHeight - 200, { onlyZoomIn: true });
+        return;
+      }
       const feats = m.queryRenderedFeatures(e.point);
       const water = feats.find(isWaterFeature);
       if (!water) { clear(); return; }
@@ -249,6 +293,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           const w = officialToWater(o, savedRef.current);
           tok.current.next();          // select() takes a fresh token
           select(o.name ? w : { ...w, name: label || w.name });
+          frame(m, w, sheetTop.current ?? m.getContainer().clientHeight - 200, { onlyZoomIn: true });
         } else {
           setSel({ kind: "unknown", ...p, label });
         }
@@ -305,7 +350,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const w = findWater(s.currentKey, s) || homeWater(s);
     if (!w) return;
     select(w);
-    if (mapRef.current) frame(mapRef.current, w, 200, false);   // the collapsed drawer is ~200 px
+    if (mapRef.current) frame(mapRef.current, w, (box.current?.clientHeight || 600) - 200, { animate: false });   // collapsed drawer ~200 px; refined when it settles
   }, [s, select]);
 
   // Map style (Layers)
@@ -324,17 +369,17 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     }
   };
 
-  // Keep the selected lake in view above the drawer when it rises to the middle
+  // The sheet settled at a new height: keep the whole lake in view above it, unless the
+  // angler has moved the map since choosing the lake (then their view stays). Expanded
+  // covers the map, so nothing moves. (This used to re-center on the lake's point without a
+  // zoom, which cancelled the framing animation: picking a lake while zoomed in elsewhere
+  // left the map zoomed in on part of it.)
   const onVisibleTop = useCallback((y: number, d: Detent) => {
     sheetTop.current = y;
     setSheetY(y);
     const m = mapRef.current;
-    if (!m || d !== "middle" || sel?.kind !== "water") return;
-    const w = sel.water;
-    if (w.lat == null || w.lng == null) return;
-    const h = box.current?.clientHeight || 0;
-    // A one-off offset (not padding, which sticks to the camera and would skew Locate later)
-    m.easeTo({ center: [w.lng, w.lat], offset: [0, -Math.round((h - y) / 2) + 30], duration: 450 });
+    if (!m || d === "expanded" || sel?.kind !== "water" || userMoved.current) return;
+    frame(m, sel.water, y);
   }, [sel]);
 
   // ---- data for the drawer
@@ -344,7 +389,11 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const savedRec = water ? s.saved.find((x) => waterKey(x) === waterKey(water)) : undefined;
   const here = useMemo(() => (water ? waypoints.filter((p) => onWater(p, water)) : []), [waypoints, water]);
   const live = !!home.data && !home.error;
-  const fitLake = () => { if (water && mapRef.current) frame(mapRef.current, water, (box.current?.clientHeight || 600) - (sheetTop.current ?? 400)); };
+  const fitLake = () => {
+    if (!water || !mapRef.current) return;
+    userMoved.current = false;
+    frame(mapRef.current, water, sheetTop.current ?? (box.current?.clientHeight || 600) - 400);
+  };
   const viewCatches = () => navigate("/insights", { state: { lake: water?.name } });
   const openWaypoints = () => { if (item) { openWaypointList(); openMapAt(item as any, navigate); } };
   const isHome = !!savedRec?.is_home;
