@@ -27,6 +27,7 @@ export type CaptureDraft = {
   source: "camera";
   catchLat?: number;
   catchLng?: number;
+  locationSource?: "gps";
   lakeName: string;
   weight: number;
 };
@@ -38,6 +39,6 @@ export function captureDraft(imageData: string, at: Date, pos: { lat: number; ln
     source: "camera",
     lakeName: "",
     weight: 0,
-    ...(pos ? { catchLat: pos.lat, catchLng: pos.lng } : {}),
+    ...(pos ? { catchLat: pos.lat, catchLng: pos.lng, locationSource: "gps" as const } : {}),
   };
 }

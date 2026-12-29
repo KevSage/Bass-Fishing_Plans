@@ -1439,7 +1439,8 @@ export function Members() {
     return allEntries.filter(
       (c) =>
         c.lakeName === activeLake.name ||
-        (Math.abs(c.lakeLat - activeLake.lat) < 0.01 &&
+        (c.lakeLat != null && c.lakeLng != null &&
+          Math.abs(c.lakeLat - activeLake.lat) < 0.01 &&
           Math.abs(c.lakeLng - activeLake.lng) < 0.01)
     );
   }, [activeLake]);
@@ -2091,17 +2092,8 @@ export function Members() {
       }
     } catch (gpsErr) {
       console.warn("[LiveCamera] GPS failed or timed out:", gpsErr);
-      // Fall back to lake visual center (guaranteed on water) or lake center
-      if (currentFav && lakeAnchors && lakeAnchors.length >= 3) {
-        const waterCenter = findWaterCenter(currentFav as any);
-        latitude = waterCenter.lat;
-        longitude = waterCenter.lng;
-        console.log("[LiveCamera] GPS failed - using lake visual center:", latitude, longitude);
-      } else if (selectedCoords) {
-        latitude = selectedCoords.lat;
-        longitude = selectedCoords.lng;
-        console.log("[LiveCamera] GPS failed - using lake center:", latitude, longitude);
-      }
+      // No GPS: the catch saves without a position (never the lake's center); the
+      // form says so and lets the angler set it on the map (Dec 28 2026).
     }
 
     console.log("[LiveCamera] Final location:", { latitude, longitude, lakeName, useGps });
@@ -2121,11 +2113,11 @@ export function Members() {
       const newDraft = {
         caughtAt: new Date().toISOString(),
         lakeName: lakeName,
-        lakeLat: latitude || 0,
-        lakeLng: longitude || 0,
+        lakeLat: selectedCoords?.lat ?? latitude ?? null,
+        lakeLng: selectedCoords?.lng ?? longitude ?? null,
         imageData: imageData,
-        catchLat: latitude || 0,
-        catchLng: longitude || 0,
+        ...(useGps && latitude != null && longitude != null
+          ? { catchLat: latitude, catchLng: longitude, locationSource: "gps" as const } : {}),
         // Don't set lure/color/species - let form auto-populate from last catch defaults
         weight: 0,
         source: "camera",

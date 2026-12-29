@@ -110,8 +110,10 @@ def _session_local_start(s: Dict[str, Any], catches: List[Dict[str, Any]]) -> Op
         mid = track[len(track) // 2]
         if isinstance(mid, dict) and mid.get("lat") is not None:
             pt = (float(mid["lat"]), float(mid["lng"]))
-    if pt is None and catches:
-        pt = (float(catches[0]["lat"]), float(catches[0]["lng"]))
+    if pt is None:
+        placed = [c for c in catches if c.get("lat") is not None and c.get("lng") is not None]
+        if placed:
+            pt = (float(placed[0]["lat"]), float(placed[0]["lng"]))
     if pt is None:
         return start.replace(tzinfo=None)
     from zoneinfo import ZoneInfo

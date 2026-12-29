@@ -117,7 +117,7 @@ def _utc_date(d: Date, t: str, zone: ZoneInfo) -> Date:
 
 def assess(c: Any) -> Optional[Dict[str, Any]]:
     """Proposal for one catch, or None if it isn't affected (or can't be judged)."""
-    if not c.time or not c.date:
+    if not c.time or not c.date or c.lat is None or c.lng is None:
         return None
     try:
         stored = Date.fromisoformat(str(c.date)[:10])
