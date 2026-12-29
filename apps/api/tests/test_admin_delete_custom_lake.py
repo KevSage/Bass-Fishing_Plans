@@ -25,10 +25,15 @@ class AdminDeleteCustomLakeTests(unittest.TestCase):
         for cls, attr, name in self.mods:
             self.orig.append((cls, attr, getattr(cls, attr)))
             setattr(cls, attr, (lambda n: (lambda _self: os.path.join(self.tmp.name, n)))(name))
+        from app.routes import admin
+        self.admin, self._pw = admin, admin.ADMIN_PASSWORD
+        admin.ADMIN_PASSWORD = "pw"      # read once at import: set it directly, as the other admin tests do
         self.store = custom_lakes.CustomLakeStore()
         self.client = TestClient(main.app)
 
     def tearDown(self):
+        if hasattr(self, "admin"):
+            self.admin.ADMIN_PASSWORD = self._pw
         for cls, attr, fn in getattr(self, "orig", []):
             setattr(cls, attr, fn)
         if hasattr(self, "tmp"):
@@ -46,7 +51,7 @@ class AdminDeleteCustomLakeTests(unittest.TestCase):
         lake = self.store.create("a@x.com", "Dup Lake", 33.6, -84.1)
         lake_id = lake if isinstance(lake, str) else lake.id
         r = self.post(email="a@x.com", lake_id=lake_id).json()
-        self.assertTrue(r["would_delete"])
+        self.assertTrue(r.get("would_delete"), r)
         self.assertTrue(r["dry_run"])
         self.assertIsNotNone(self.store.get(lake_id, "a@x.com"))
         r = self.post(email="a@x.com", lake_id=lake_id, dry_run=False).json()
