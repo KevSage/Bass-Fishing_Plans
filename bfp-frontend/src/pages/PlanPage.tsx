@@ -3,6 +3,7 @@
 // - Fixed: Plan now persists when phone sleeps by using token in URL
 // - Fixed: enableLiveUpdates now checks for fresh generation via state, not absence of token
 
+import { mapHome } from "@/lib/shell-nav";
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import type { PlanGenerateResponse } from "@/features/plan/types";
@@ -151,7 +152,7 @@ export function PlanPage() {
           {error}
         </p>
         <Link
-          to="/members"
+          to={mapHome()}
           className="btn primary"
           style={{ marginTop: 24, display: "inline-block" }}
         >
@@ -172,7 +173,7 @@ export function PlanPage() {
           It looks like you haven't generated a plan yet.
         </p>
         <Link
-          to="/members"
+          to={mapHome()}
           className="btn primary"
           style={{ marginTop: 24, display: "inline-block" }}
         >

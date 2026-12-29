@@ -639,7 +639,7 @@ export function Account() {
           <div className="preference-row">
             <div className="preference-label">
               <span className="preference-name">Clarity 2.0 layout (preview)</span>
-              <span className="preference-desc">New bottom tabs: Explore, Plans, Fish, Insights, Library</span>
+              <span className="preference-desc">New layout: map-first Explore, Plans, Fish, Insights and Camera tabs</span>
             </div>
             <input
               type="checkbox"
