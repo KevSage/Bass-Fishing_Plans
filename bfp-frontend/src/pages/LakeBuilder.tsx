@@ -3,6 +3,7 @@
 import { getSessionState } from "@/lib/session/session-service";
 import { sessionRunning } from "@/lib/session/useSession";
 import { mapHome } from "@/lib/shell-nav";
+import { useKeyboardInset } from "@/components/waypoints/useKeyboardInset";
 import React, {
   useRef,
   useState,
@@ -138,6 +139,8 @@ export function LakeBuilder() {
   // Clarity 2.0 "Add to My Waters": name the water, outline it (USGS outline applied
   // when there is one), save -> it's created, outlined, saved, and Explore opens on it.
   const isAddMode = mode === "add";
+  // The keyboard covers the bottom of the screen (no resize): the name sheet rides above it
+  const keyboard = useKeyboardInset();
   const isKnownLake = state?.knownLake === true; // Skip boundary for known lakes
   const returnTo = state?.returnTo || "/members";
 
@@ -734,7 +737,7 @@ export function LakeBuilder() {
 
       {/* ADD MODE SHEET: name, outline, save */}
       {isAddMode && (
-        <div className="add-sheet">
+        <div className="add-sheet" style={keyboard ? { bottom: keyboard, paddingBottom: 16, borderRadius: 18 } : undefined}>
           <label className="add-label" htmlFor="lake-name">Lake name</label>
           <input id="lake-name" className="add-input" value={newLakeName} placeholder="Name this water"
             onChange={(e) => setNewLakeName(e.target.value)} autoComplete="off" maxLength={80} />
