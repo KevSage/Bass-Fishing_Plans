@@ -148,10 +148,29 @@ def _best_lure_for(targets: List[str], viable: List[Dict[str, Any]], ev: Evidenc
     return best
 
 
-def _pattern(s: Dict[str, Any], c: Conditions, chosen: List[str], lake_name: Optional[str]) -> Dict[str, Any]:
+PATTERN_TARGETS = 3   # the plan format gives each pattern three target cards
+
+
+def _pattern(s: Dict[str, Any], c: Conditions, chosen: List[str], lake_name: Optional[str],
+             ranked: Optional[List[str]] = None) -> Dict[str, Any]:
+    """A pattern's three target cards: its fits among the trip's targets first, then the
+    best other viable targets this lure suits, then the best remaining. The trip's own
+    priority list (sized to the window) is separate: `targets` on the strategy."""
     term = terminal_for(s["lure"], c)
-    fits = [t for t in chosen if t in _lure_targets(s["lure"])]
-    return {**s, **term, "targets": fits or chosen[:1], "weak_target_fit": not fits,
+    suits = _lure_targets(s["lure"])
+    fits = [t for t in chosen if t in suits]
+    cards = list(fits)
+    for t in (ranked or []):
+        if len(cards) >= PATTERN_TARGETS:
+            break
+        if t in suits and t not in cards:
+            cards.append(t)
+    for t in (chosen + (ranked or [])):
+        if len(cards) >= PATTERN_TARGETS:
+            break
+        if t not in cards:
+            cards.append(t)
+    return {**s, **term, "targets": cards[:PATTERN_TARGETS], "weak_target_fit": not fits,
             "colors": color_shortlist(s["lure"], c, term.get("soft_plastic"), lake_name=lake_name)}
 
 
@@ -234,7 +253,8 @@ def select_strategy(c: Conditions, *, window: Window, evidence: Optional[Evidenc
                  or _best_lure_for(chosen, viable, ev, exclude_family=primary.get("family"))
                  or next((s for s in viable if s["lure"] != primary["lure"]), viable[0]))
 
-    p, v = _pattern(primary, c, chosen, lake_name), _pattern(pivot, c, chosen, lake_name)
+    order = [t["target"] for t in ranked]
+    p, v = _pattern(primary, c, chosen, lake_name, order), _pattern(pivot, c, chosen, lake_name, order)
     t_by = {t["target"]: t for t in ranked}
     return {
         "version": "strategy-2026.12-v1",
@@ -249,3 +269,62 @@ def select_strategy(c: Conditions, *, window: Window, evidence: Optional[Evidenc
         "notes": notes,
         "excluded_targets": excluded_targets,
     }
+
+
+def evidence_for_lake(email: str, lake_key: Optional[str]) -> Evidence:
+    """The angler's saved evidence on one lake: waypoints there and the lures of their catches."""
+    ev = Evidence()
+    if not email or not lake_key:
+        return ev
+    try:
+        from app.services.waypoints import WaypointStore
+        from app.services.catches import CatchStore
+        ev.waypoints = [w for w in WaypointStore().list(email) if w.get("lake_key") == lake_key]
+        ev.catch_lures = [c.lure for c in CatchStore().list_by_user(email, limit=50, lake_key=lake_key) if c.lure]
+    except Exception as e:   # evidence is a bonus; a plan never fails for lack of it
+        print(f"[strategy] evidence lookup skipped: {type(e).__name__}: {e}")
+    return ev
+
+
+def progression_labels(pick: Dict[str, Any]) -> List[str]:
+    """The plan's three timeline lines, labelled by the window's checkpoints:
+    the start, the first check, and the last step before the end."""
+    steps = [x for x in pick["timeline"] if x["kind"] != "end"]
+    picks = [steps[0], steps[1] if len(steps) > 1 else steps[0], steps[-1]]
+    return [x["label"] for x in picks]
+
+
+def strategy_note(pick: Dict[str, Any]) -> str:
+    """Prompt block for a target-first strategy (engine decides, the writer explains)."""
+    def tlabel(t: Dict[str, Any]) -> str:
+        if t["evidence"] == "identified":
+            names = ", ".join(f"'{w['name']}'" for w in t["waypoints"] if w.get("name")) or "a saved waypoint"
+            return f"{t['target']} (identified: the angler's saved waypoint {names})"
+        return f"{t['target']} (exploratory: no mapped evidence; describe what to look for, never claim a known spot)"
+    w = pick["window"]
+    start = datetime.fromisoformat(w["start"])
+    end = datetime.fromisoformat(w["end"])
+    steps = "; ".join(f"{x['label']} {x['kind']}" + (f" ({x['lure']} on {x['target']})" if x.get("lure") else (f" ({x['target']})" if x.get("target") else ""))
+                      for x in pick["timeline"])
+    lines = [
+        "\n🎯 TARGET-FIRST STRATEGY (LOCKED) 🎯",
+        "Targets were chosen BEFORE lures. The trip's priority targets, in order: " + "; ".join(tlabel(t) for t in pick["targets"]) + ".",
+        "Spend the fishing window on those priority targets (each pattern's three target cards may include others: "
+        "describe them, but the timeline works the priority targets first).",
+    ]
+    if not pick.get("has_mapped_targets"):
+        lines.append('No target is mapped: say plainly "No mapped targets yet. Here\'s what to look for." before the first target.')
+    lines += [
+        f"FISHING WINDOW: {_fmt(start)}–{_fmt(end)} ({w['minutes']} min). Every timeline step must fall inside this window; "
+        f"give no advice for any time after {_fmt(end)} and none before {_fmt(start)}.",
+        f"Checkpoints (moments to reassess, not orders to switch; a productive pattern keeps going): {steps}.",
+    ]
+    a, b, c = progression_labels(pick)
+    lines.append(f"day_progression: exactly 3 lines starting with '{a}:', '{b}:' and '{c}:' (these REPLACE "
+                 "Morning/Midday/Evening for this trip); each line is what to do from that time, inside the window.")
+    if pick.get("limited_travel"):
+        lines.append("Access: kayak. Keep targets close together and budget the paddle back; never invent a launch or travel times.")
+    if pick.get("notes"):
+        lines.append("Notes: " + " ".join(pick["notes"]))
+    lines.append("Water temperature is today's reading or estimate, not a forecast: never present it as forecast for the window.")
+    return "\n".join(lines) + "\n"

@@ -42,6 +42,13 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(len(s90["targets"]), 2)
         self.assertEqual(len(s4h["targets"]), 3)
 
+    def test_each_pattern_has_three_target_cards(self):
+        for h in (1.5, 4):
+            s = select_strategy(cond(), window=window(h))
+            self.assertEqual(len(s["primary"]["targets"]), 3)
+            self.assertEqual(len(s["secondary"]["targets"]), 3)
+            self.assertEqual(len(set(s["primary"]["targets"])), 3)
+
     def test_targets_come_first_and_the_primary_lure_suits_the_leading_target(self):
         s = select_strategy(cond(), window=window(4))
         lead = s["targets"][0]["target"]
@@ -164,3 +171,36 @@ class StrategyRouteTests(unittest.TestCase):
         os.environ["FREE_MODE"] = "true"
         self.assertEqual(self.get(access="canoe").status_code, 400)
         self.assertEqual(self.get(start="2026-12-28T10:00:00-05:00", end="2026-12-28T09:00:00-05:00").status_code, 400)
+
+
+class StrategyNoteTests(unittest.TestCase):
+    def test_note_locks_targets_window_and_honesty(self):
+        from app.engine.strategy import strategy_note
+        s = select_strategy(cond(), window=window(1.5, start=(16, 0)), limited_travel=True)
+        note = strategy_note(s)
+        self.assertIn("No mapped targets yet. Here's what to look for.", note)
+        self.assertIn("4:00 PM–5:30 PM (90 min)", note)
+        self.assertIn("no advice for any time after 5:30 PM", note)
+        self.assertIn("kayak", note)
+        self.assertIn("not a forecast", note)
+        ev = Evidence(waypoints=[{"id": "1", "name": "Rock point", "category": "rock", "tags": ["point"]}])
+        note2 = strategy_note(select_strategy(cond(), window=window(1.5), evidence=ev))
+        self.assertIn("saved waypoint 'Rock point'", note2)
+        self.assertNotIn("No mapped targets yet", note2)
+
+
+class ProgressionTests(unittest.TestCase):
+    def test_timeline_lines_are_labelled_by_the_windows_checkpoints(self):
+        from app.engine.strategy import progression_labels
+        self.assertEqual(progression_labels(select_strategy(cond(), window=window(1.5, start=(7, 0)))), ["7:00 AM", "7:35 AM", "8:10 AM"])
+        labels = progression_labels(select_strategy(cond(), window=window(10, start=(7, 0))))
+        self.assertEqual(labels[0], "7:00 AM")
+        self.assertEqual(len(labels), 3)
+
+    def test_validation_accepts_window_labels_instead_of_morning_midday_evening(self):
+        from app.services.llm_plan_service import validate_llm_plan
+        plan = {"day_progression": ["7:00 AM: start", "7:35 AM: check", "8:10 AM: finish"]}
+        _, errs = validate_llm_plan(plan, window_labels=["7:00 AM", "7:35 AM", "8:10 AM"])
+        self.assertFalse([e for e in errs if "day_progression" in e])
+        _, errs = validate_llm_plan(plan)
+        self.assertTrue([e for e in errs if "Morning" in e])
