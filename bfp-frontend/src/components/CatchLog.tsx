@@ -61,6 +61,7 @@ import { isOnServer } from "@/lib/catch-local";
 import { getAccount, onAccountChange, queueKey, readScoped, removeScoped, writeScoped, newClientId } from "@/lib/account-scope";
 // IMPORT COMPRESSION UTILITY
 import { compressImage } from "@/lib/image-utils";
+import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
   capturePhoto,
@@ -1040,6 +1041,7 @@ export function useCatchLog(
         } else {
           await createCatch(input, token!);
         }
+        void processHighlightQueue();   // clips waiting for this catch can go now
 
         // SUCCESS! Remove this catch from offline storage IMMEDIATELY
         // This prevents re-syncing if the app is interrupted
@@ -1248,6 +1250,7 @@ export function useCatchLog(
         }
 
         const savedEntry = { ...newEntry, id: response.catch_id };
+        catchSaved(newEntry.clientId, response.catch_id);   // clips attached in the form follow
         if (newEntry.session) recordCatch(response.catch_id); // session event (catch also carries session_id)
         const newEntries = [savedEntry, ...state.entries];
         setGlobalEntries(newEntries);

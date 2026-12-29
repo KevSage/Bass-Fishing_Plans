@@ -1,0 +1,256 @@
+// src/features/highlights/Highlights.tsx
+//
+// Catch Highlights around the editor: Add video (Pro, iOS app), clip thumbnails with
+// duration and upload state, the full-screen player, a catch's Highlights section, and the
+// Lake Home tile (one muted inline clip, Wi-Fi only; poster and tap to play otherwise).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { Overlay } from "@/design/Overlay";
+import { Close, More, Plus } from "@/design/icons";
+import { VideoHighlight, canAddClips, mayAutoplay, type PickedVideo } from "@/lib/highlights/native";
+import { deleteClip, featureClip, lakeClip, listClips, type ClipItem } from "@/lib/highlights/api";
+import { dropClip, enqueueClip, onClipUploaded, useHighlightQueue, type QueuedClip } from "@/lib/highlights/queue";
+import { clock } from "@/lib/highlights/trim";
+import { ClipEditor, type EditedClip } from "./ClipEditor";
+
+const cap = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+/** "Largemouth · 3.2 lb · Dec 20" */
+export function catchLine(c?: { species?: string | null; weight?: number | null; lure?: string | null; date?: string | null } | null): string {
+  if (!c) return "";
+  const day = c.date ? new Date(`${String(c.date).slice(0, 10)}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" }) : null;
+  return [cap(c.species), c.weight ? `${c.weight} lb` : null, c.lure ? cap(c.lure) : null, day].filter(Boolean).join(" · ");
+}
+
+// ---------------------------------------------------------------- Add video
+/** "Add video": Pro and the iOS app. Picks a video, opens the editor, hands back the saved clip. */
+export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn c2-btn--outline" }: {
+  context?: string | null; photoTime?: string | null; onClip: (clip: EditedClip) => void; className?: string;
+}) {
+  const navigate = useNavigate();
+  const { status } = useMemberStatus();
+  const [picked, setPicked] = useState<PickedVideo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (!canAddClips()) return null;
+  const pro = !!status?.is_member;
+  const pick = async () => {
+    if (!pro) { navigate("/upgrade"); return; }
+    setErr(null);
+    setBusy(true);
+    try {
+      const r = await VideoHighlight.pickVideo();
+      if (!("cancelled" in r)) setPicked(r);
+    } catch (e: any) {
+      setErr(e?.message || "That video couldn't be opened.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button className={className} onClick={pick} disabled={busy}>
+        <Plus size={18} /> {busy ? "Opening video…" : pro ? "Add video" : "Add video · Pro"}
+      </button>
+      {err && <p className="c2-caption" style={{ color: "var(--amber)" }}>{err}</p>}
+      {picked && (
+        <ClipEditor picked={picked} context={context} photoTime={photoTime}
+          onCancel={() => setPicked(null)}
+          onDone={(clip) => { setPicked(null); onClip(clip); }} />
+      )}
+    </>
+  );
+}
+
+/** Queue a saved clip for upload to a catch (server id, or the client id of a catch saved offline). */
+export function queueClip(clip: EditedClip, target: { catchId?: string | null; catchClientId?: string | null }) {
+  enqueueClip({
+    mediaId: clip.mediaId, catchId: target.catchId ?? null, catchClientId: target.catchClientId ?? null,
+    clipPath: clip.exported.path, posterPath: clip.exported.posterPath ?? null, posterWebPath: clip.exported.posterWebPath ?? null,
+    meta: clip.meta,
+  });
+}
+
+// ---------------------------------------------------------------- thumbs + player
+export function ClipThumb({ poster, duration, state, note, progress, onClick, label }: {
+  poster?: string | null; duration?: number | null; state?: QueuedClip["state"] | "ready"; note?: string | null;
+  progress?: number; onClick?: () => void; label: string;
+}) {
+  return (
+    <button className="c2-clipthumb" onClick={onClick} aria-label={label} disabled={!onClick}>
+      {poster ? <img src={poster} alt="" /> : <span className="c2-clipthumb__blank" />}
+      {duration != null && <span className="c2-clipthumb__dur">▶ {clock(duration)}</span>}
+      {state && state !== "ready" && (
+        <span className={`c2-clipthumb__state${state === "failed" ? " is-failed" : ""}`}>
+          {state === "uploading" ? `Uploading ${Math.round((progress || 0) * 100)}%` : state === "failed" ? "Not uploaded" : "Waiting to upload"}
+        </span>
+      )}
+      {note && state === "failed" && <span className="c2-visually-hidden">{note}</span>}
+    </button>
+  );
+}
+
+export function ClipPlayer({ item, onClose, onChanged, onOpenCatch }: {
+  item: ClipItem; onClose: () => void; onChanged?: () => void; onOpenCatch?: (catchId: string) => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try { await fn(); onChanged?.(); } finally { setBusy(false); setMenu(false); }
+  };
+  return (
+    <Overlay>
+      <div className="c2 c2-clipplayer" role="dialog" aria-label="Highlight">
+        <div className="c2-clipplayer__bar">
+          <button className="c2-icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
+          <span className="c2-clipplayer__title">{catchLine(item.catch) || "Highlight"}</span>
+          <button className="c2-icon-btn" onClick={() => setMenu((m) => !m)} aria-label="Clip options"><More /></button>
+        </div>
+        {item.url
+          ? <video className="c2-clipplayer__video" src={item.url} poster={item.poster_url || undefined} controls autoPlay playsInline />
+          : <p className="c2-muted" style={{ padding: 24 }}>This clip isn't available right now.</p>}
+        {onOpenCatch && <button className="c2-btn c2-btn--outline c2-clipplayer__catch" onClick={() => onOpenCatch(item.catch_id)}>View catch</button>}
+        {menu && (
+          <div className="c2-clipplayer__menu">
+            <button className="c2-list-row" disabled={busy} onClick={() => run(() => featureClip(item.id, !item.featured))}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title">{item.featured ? "Stop featuring on this lake" : "Feature on this lake"}</span>
+                <span className="c2-list-row__sub">Shown first on Lake Home</span></span>
+            </button>
+            <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await deleteClip(item.id); onClose(); })}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ color: "#f87171" }}>Delete clip</span>
+                <span className="c2-list-row__sub">The catch and its photo stay</span></span>
+            </button>
+          </div>
+        )}
+      </div>
+    </Overlay>
+  );
+}
+
+// ---------------------------------------------------------------- catch detail
+/** A catch's Highlights: uploaded clips, clips still uploading, and Add video. */
+export function CatchHighlights({ catchId, clientId, context, photoTime }: {
+  catchId: string | null; clientId?: string | null; context?: string | null; photoTime?: string | null;
+}) {
+  const queue = useHighlightQueue();
+  const [items, setItems] = useState<ClipItem[]>([]);
+  const [open, setOpen] = useState<ClipItem | null>(null);
+  const realId = catchId && !catchId.startsWith("offline-") ? catchId : null;
+  const load = useCallback(async () => {
+    if (!realId) return;
+    try { setItems((await listClips({ catch_ids: [realId] })).items); } catch { /* offline: show queued only */ }
+  }, [realId]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => onClipUploaded((_item, q) => { if (q.catchId === realId || (clientId && q.catchClientId === clientId)) void load(); }), [load, realId, clientId]);
+  const mine = queue.filter((q) => (realId && q.catchId === realId) || (clientId && q.catchClientId === clientId));
+  if (!canAddClips() && !items.length) return null;
+  return (
+    <div className="c2 c2-hl-section">
+      <div className="c2-micro">Highlights</div>
+      {(items.length > 0 || mine.length > 0) && (
+        <div className="c2-cliprow">
+          {items.map((i) => (
+            <ClipThumb key={i.id} poster={i.poster_url} duration={i.duration_s} state="ready" label={`Play ${clock(i.duration_s || 0)} clip`}
+              onClick={() => setOpen(i)} />
+          ))}
+          {mine.map((q) => (
+            <div key={q.mediaId} className="c2-clipthumb-wrap">
+              <ClipThumb poster={q.posterWebPath} duration={q.meta.duration} state={q.state} note={q.note} progress={q.progress}
+                label={q.state === "failed" ? `Clip not uploaded: ${q.note || ""}` : "Clip waiting to upload"} />
+              {q.state === "failed" && <button className="c2-link" onClick={() => void dropClip(q.mediaId)}>Remove</button>}
+            </div>
+          ))}
+        </div>
+      )}
+      {mine.some((q) => q.state === "failed") && (
+        <p className="c2-caption" style={{ color: "var(--amber)" }}>{mine.find((q) => q.state === "failed")?.note}</p>
+      )}
+      <AddVideoButton context={context} photoTime={photoTime}
+        onClip={(clip) => queueClip(clip, { catchId: realId, catchClientId: clientId })} />
+      {open && <ClipPlayer item={open} onClose={() => setOpen(null)} onChanged={load} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Lake Home tile
+/** Lake Home: the featured (else newest) clip for this lake. One clip plays, muted, only when
+ *  on screen, the app is in front and the phone is on Wi-Fi; otherwise a poster and tap to play.
+ *  Keyed by lake, so a previous lake's clip never plays under a new lake's name. */
+export function HighlightsTile({ lakeKey, onSeeAll }: { lakeKey: string | null; onSeeAll?: (items: ClipItem[]) => void }) {
+  const [items, setItems] = useState<ClipItem[] | null>(null);
+  const [auto, setAuto] = useState(false);
+  const [open, setOpen] = useState<ClipItem | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const vid = useRef<HTMLVideoElement>(null);
+
+  const load = useCallback(async () => {
+    if (!lakeKey) return;
+    try { setItems((await listClips({ lake_key: lakeKey })).items); } catch { setItems([]); }
+  }, [lakeKey]);
+  useEffect(() => { setItems(null); void load(); }, [load]);
+  useEffect(() => onClipUploaded(() => void load()), [load]);
+  useEffect(() => { void mayAutoplay().then(setAuto); }, []);
+
+  const clip = useMemo(() => (items ? lakeClip(items) : null), [items]);
+
+  // Play only while visible and in front; pause otherwise
+  useEffect(() => {
+    const v = vid.current, el = box.current;
+    if (!v || !el || !auto || !clip) return;
+    let visible = false;
+    const sync = () => { if (visible && document.visibilityState === "visible") void v.play().catch(() => {}); else v.pause(); };
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting && e.intersectionRatio > 0.6; sync(); }, { threshold: [0, 0.6, 1] });
+    io.observe(el);
+    document.addEventListener("visibilitychange", sync);
+    return () => { io.disconnect(); document.removeEventListener("visibilitychange", sync); v.pause(); };
+  }, [auto, clip?.id]);
+
+  if (!clip) return null;
+  const c = clip.catch;
+  return (
+    <div className="c2-hltile" ref={box} key={lakeKey || ""}>
+      <div className="c2-row-between" style={{ marginBottom: 6 }}>
+        <div className="c2-micro">Catch Highlights</div>
+        {onSeeAll && items && items.length > 1 && <button className="c2-link" onClick={() => onSeeAll(items)}>See all</button>}
+      </div>
+      <button className="c2-hltile__media" onClick={() => setOpen(clip)} aria-label={`Play highlight: ${catchLine(c)}`}>
+        {auto
+          ? <video ref={vid} src={clip.url!} poster={clip.poster_url || undefined} muted playsInline loop preload="metadata" />
+          : clip.poster_url ? <img src={clip.poster_url} alt="" /> : <span className="c2-clipthumb__blank" />}
+        {!auto && <span className="c2-hltile__play" aria-hidden>▶</span>}
+        <span className="c2-clipthumb__dur">{clock(clip.duration_s || 0)}</span>
+      </button>
+      <div className="c2-caption" style={{ marginTop: 6 }}>{catchLine(c)}</div>
+      {open && <ClipPlayer item={open} onClose={() => setOpen(null)} onChanged={load} />}
+    </div>
+  );
+}
+
+/** All of a lake's clips (See all). */
+export function HighlightsGallery({ items, title, onClose }: { items: ClipItem[]; title: string; onClose: () => void }) {
+  const [open, setOpen] = useState<ClipItem | null>(null);
+  return (
+    <Overlay>
+      <div role="dialog" aria-label="Catch Highlights" className="c2 c2-sheet-backdrop" onClick={onClose}>
+        <div className="c2-sheet c2-sheet--tall" onClick={(e) => e.stopPropagation()}>
+          <div className="c2-row-between" style={{ marginBottom: 8 }}>
+            <div className="c2-sheet__title" style={{ margin: 0 }}>{title}</div>
+            <button className="c2-icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
+          </div>
+          <div className="c2-clipgrid">
+            {items.map((i) => (
+              <div key={i.id}>
+                <ClipThumb poster={i.poster_url} duration={i.duration_s} state="ready" label={`Play: ${catchLine(i.catch)}`} onClick={() => setOpen(i)} />
+                <div className="c2-caption" style={{ marginTop: 4 }}>{catchLine(i.catch)}</div>
+              </div>
+            ))}
+          </div>
+          {open && <ClipPlayer item={open} onClose={() => setOpen(null)} />}
+        </div>
+      </div>
+    </Overlay>
+  );
+}
