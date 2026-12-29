@@ -27,6 +27,14 @@ def window(h=4.0, start=(13, 30)):
 
 
 class StrategyTests(unittest.TestCase):
+    def test_a_slow_primary_doesnt_force_a_fast_pivot(self):
+        from app.engine.score import FAST
+        s = select_strategy(cond(), window=window(1.5), evidence=Evidence(waypoints=[{"id": "1", "name": "Rock point",
+                                                                                      "category": "rock", "tags": ["point"]}]))
+        self.assertNotIn(s["primary"]["family"], FAST)
+        self.assertNotIn(s["secondary"]["family"], FAST)      # 45°F winter: the best other presentation is slow too
+        self.assertNotEqual(s["primary"]["family"], s["secondary"]["family"])
+
     def test_trip_length_sets_how_many_targets(self):
         self.assertEqual([target_count(m) for m in (60, 90, 120, 240, 360, 720)], [2, 2, 2, 3, 4, 5])
         s90 = select_strategy(cond(), window=window(1.5))

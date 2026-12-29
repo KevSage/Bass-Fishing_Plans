@@ -9,7 +9,9 @@ Order of decisions:
      or feature names it. A catch alone never proves structure, so catches only nudge
      the lure choice toward what this angler has caught fish on here.
   3. Lures follow the targets: the primary must suit the leading target; the pivot is a
-     different presentation family that suits one of the chosen targets. Lures the
+     different presentation family that suits one of the chosen targets, chosen on fit and
+     conditions, never "the fast one" by default (a slow primary can pivot to another slow
+     bait, a suspending bait for suspended fish, a different retrieve). Lures the
      angler picked are kept; a weak fit is flagged, never silently replaced.
   4. A timeline of checkpoints that always fits inside the window: a short trip gets
      fewer targets and an early pivot check; a long one gets room for another area.
@@ -140,7 +142,7 @@ def _best_lure_for(targets: List[str], viable: List[Dict[str, Any]], ev: Evidenc
             continue
         score = s["score"] + TARGET_FIT_BONUS + _catch_bonus(s["lure"], ev)
         if prefer_fast is not None and (s["family"] in FAST) == prefer_fast:
-            score += 0.75
+            score += 0.01   # only breaks exact ties: the pivot is a different presentation, not "the fast one"
         if score > best_score or (score == best_score and best and s["lure"] < best["lure"]):
             best, best_score = {**s, "fits": fits}, score
     return best
