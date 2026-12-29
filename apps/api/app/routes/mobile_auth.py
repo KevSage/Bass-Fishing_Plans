@@ -8,6 +8,7 @@ import httpx
 import jwt # NEW: Import jwt library
 from app.services.catch_reresolve import reresolve_quietly
 from app.services.catch_weather import schedule_fill, provenance_for_update
+from app.services.catches import location_source_for_update
 from app.services.session_tokens import authenticated_email
 from datetime import datetime, timedelta # NEW: Import datetime for JWT expiration
 from typing import Optional, Dict, Any # NEW: Add Dict, Any for JWKS
@@ -1442,8 +1443,8 @@ class MobileCreateCatchRequest(BaseModel):
     user_id: str
     date: str  # YYYY-MM-DD
     species: str
-    lat: float
-    lng: float
+    lat: Optional[float] = None    # None: no position (GPS off, photo without location)
+    lng: Optional[float] = None
     time: Optional[str] = None  # HH:MM
     weight: Optional[float] = None
     length: Optional[float] = None
@@ -1466,6 +1467,7 @@ class MobileCreateCatchRequest(BaseModel):
     session_id: Optional[str] = None
     utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
     client_id: Optional[str] = None  # one per catch, made at Save; retries return the same row
+    location_source: Optional[str] = None   # gps | photo | manual (none when there is no position)
 
 
 @router.post("/create-catch")
@@ -1507,6 +1509,7 @@ async def mobile_create_catch(request: MobileCreateCatchRequest, background_task
             session_id=request.session_id,
             utc_offset_min=request.utc_offset_min,
             client_id=request.client_id,
+            location_source=request.location_source,
         )
         if not created:  # a retried save: same row, no second weather fill
             return {"success": True, "catch_id": catch_id, "duplicate": True}
@@ -1566,8 +1569,9 @@ class MobileUpdateCatchRequest(BaseModel):
     color: Optional[str] = None
     notes: Optional[str] = None
     photo_url: Optional[str] = None
-    lat: float
-    lng: float
+    lat: Optional[float] = None    # None: the catch has no position
+    lng: Optional[float] = None
+    location_source: Optional[str] = None
     lake_id: Optional[str] = None
     lake_type: Optional[str] = None
     lake_name: Optional[str] = None
@@ -1632,6 +1636,7 @@ async def mobile_update_catch(request: MobileUpdateCatchRequest, background_task
             wind_direction=request.wind_direction,
             pressure=request.pressure,
             sky_condition=request.sky_condition,
+            **location_source_for_update(existing, request.lat, request.lng, request.location_source),
             **provenance_for_update(existing, request),
             # Session link only when sent: editing from an older app version keeps it.
             **({"session_id": request.session_id} if request.session_id else {}),

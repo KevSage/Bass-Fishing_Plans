@@ -191,6 +191,8 @@ async def conditions_for_catch(c, email: Optional[str] = None, water_only: bool 
         c.weather_source in TRUSTED_SOURCES and c.temp is not None and c.water_temp is not None
     ):
         return updates  # already done (no-gauge catches stay done); don't re-spend API calls
+    if c.lat is None or c.lng is None:
+        return updates  # no position (saved without GPS): nothing to look up
     weather = await fetch_weather_at(float(c.lat), float(c.lng), c.date, c.time)
     if weather and not water_only and (c.weather_source not in TRUSTED_SOURCES or c.temp is None):
         updates.update({k: weather[k] for k in ("temp", "wind_speed", "wind_direction", "pressure", "sky_condition")})
@@ -301,9 +303,18 @@ def retimed_or_moved(existing, date: Optional[str], time: Optional[str],
     return (
         (date is not None and str(date) != str(existing.date))
         or (time is not None and t5(time) != t5(existing.time))
-        or (lat is not None and abs(float(lat) - float(existing.lat)) > 0.001)
-        or (lng is not None and abs(float(lng) - float(existing.lng)) > 0.001)
+        or _moved(lat, existing.lat)
+        or _moved(lng, existing.lng)
     )
+
+
+def _moved(new: Optional[float], old: Optional[float]) -> bool:
+    """A position was added, removed or moved (an unsent value means no change)."""
+    if new is None:
+        return False
+    if old is None:
+        return True
+    return abs(float(new) - float(old)) > 0.001
 
 
 def provenance_for_update(existing, req) -> Dict:

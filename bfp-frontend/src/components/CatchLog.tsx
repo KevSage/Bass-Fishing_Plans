@@ -46,6 +46,7 @@ import {
   resolveLakeMobile,
   type CatchRecord,
   type CreateCatchInput,
+  type LocationSource,
   getPresignedUrl,
   getPresignedUrlMobile,
   uploadFileToR2,
@@ -139,10 +140,13 @@ export type CatchEntry = {
   lakeId: string | null;
   lakeType: "known" | "custom" | "unresolved";
   lakeName: string;
-  lakeLat: number;
-  lakeLng: number;
-  catchLat: number;
-  catchLng: number;
+  lakeLat: number | null;
+  lakeLng: number | null;
+  /** null: no position (location off, a photo without location). Never 0,0 or the lake's center. */
+  catchLat: number | null;
+  catchLng: number | null;
+  /** Where the position came from (gps, photo, manual); "none" when there isn't one. */
+  locationSource?: LocationSource;
   city?: string;
   state?: string;
   lure: string;
@@ -232,6 +236,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     waterTempSource: record.water_temp_source || undefined,
     lakeKey: record.lake_key || undefined,
     clientId: record.client_id || undefined,
+    locationSource: record.location_source || (record.lat == null ? "none" : undefined),
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {
@@ -250,6 +255,15 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
   };
 }
 
+/** The catch's own position for the API, or null with location_source "none". 0,0 (older
+ *  drafts and offline copies used it as a stand-in) counts as no position. */
+export function positionForApi(entry: Partial<CatchEntry>): Pick<CreateCatchInput, "lat" | "lng" | "location_source"> {
+  const { catchLat: lat, catchLng: lng } = entry;
+  if (lat == null || lng == null || (lat === 0 && lng === 0)) return { lat: null, lng: null, location_source: "none" };
+  const src = entry.locationSource && entry.locationSource !== "none" ? entry.locationSource : undefined;
+  return { lat, lng, ...(src ? { location_source: src } : {}) };
+}
+
 function entryToApiInput(
   entry: Partial<CatchEntry>,
   activeLake: ActiveLake,
@@ -260,8 +274,8 @@ function entryToApiInput(
     date: formatDateForApi(caughtAt),
     time: formatTimeForApi(caughtAt),
     species: entry.species || "largemouth",
-    lat: entry.catchLat || activeLake?.lat || 0,
-    lng: entry.catchLng || activeLake?.lng || 0,
+    // No position is sent as none, never the lake's center or 0,0 (Dec 28 2026)
+    ...positionForApi(entry),
     weight: entry.weight,
     length: entry.length,
     lure: entry.lure,
@@ -503,11 +517,12 @@ function getDensityTier(
   catchEntry: CatchEntry,
   allCatches: CatchEntry[],
 ): keyof typeof DENSITY_CONFIG {
+  if (catchEntry.catchLat == null || catchEntry.catchLng == null) return "sparse";
   const nearbyCount = allCatches.filter((c) => {
-    if (c.id === catchEntry.id) return false;
+    if (c.id === catchEntry.id || c.catchLat == null || c.catchLng == null) return false;
     const dist = getDistanceMeters(
-      catchEntry.catchLat,
-      catchEntry.catchLng,
+      catchEntry.catchLat!,
+      catchEntry.catchLng!,
       c.catchLat,
       c.catchLng,
     );
@@ -1118,7 +1133,8 @@ export function useCatchLog(
       .filter(
         (c) =>
           c.lakeName === activeLake.name ||
-          (Math.abs(c.lakeLat - activeLake.lat) < 0.01 &&
+          (c.lakeLat != null && c.lakeLng != null &&
+            Math.abs(c.lakeLat - activeLake.lat) < 0.01 &&
             Math.abs(c.lakeLng - activeLake.lng) < 0.01),
       )
       .sort(
@@ -1963,10 +1979,10 @@ export function CatchDetailView({
 
       {/* Share & Location Buttons - Outside shareable card */}
       <div className="catch-actions-footer">
-        {(onLocationClick || onFlyToLocation) && (
+        {(onLocationClick || onFlyToLocation) && entry.catchLat != null && entry.catchLng != null && (
           <button
             className="catch-action-btn secondary"
-            onClick={() => onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat, entry.catchLng)}
+            onClick={() => onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)}
           >
             <LocationIcon size={18} />
             View on Map
@@ -2187,13 +2203,17 @@ export function CatchFormView({
     // Demo entries default to "manual" in the form
     entry?.source === "demo" ? "manual" : (entry?.source || initialSource),
   );
-  // Use nullish coalescing (??) instead of || to handle 0 as valid coordinate
-  const [catchLat, setCatchLat] = useState(
-    initialCoords?.lat ?? entry?.catchLat ?? activeLake?.lat ?? 0,
+  // The catch's own position, or null: never the lake's center or 0,0 (Dec 28 2026)
+  const startPos = initialCoords ?? (entry && entry.catchLat != null && entry.catchLng != null &&
+    !(entry.catchLat === 0 && entry.catchLng === 0) ? { lat: entry.catchLat, lng: entry.catchLng } : null);
+  const [catchLat, setCatchLat] = useState<number | null>(startPos?.lat ?? null);
+  const [catchLng, setCatchLng] = useState<number | null>(startPos?.lng ?? null);
+  // Where the position came from (sent with the catch); undefined keeps a saved catch's
+  const [locSource, setLocSource] = useState<LocationSource | undefined>(
+    initialCoords ? (initialSource === "library" ? "photo" : "gps")
+      : startPos ? entry?.locationSource ?? (entry?.id ? undefined : "gps") : "none",
   );
-  const [catchLng, setCatchLng] = useState(
-    initialCoords?.lng ?? entry?.catchLng ?? activeLake?.lng ?? 0,
-  );
+  const hasPosition = catchLat != null && catchLng != null;
 
   // Weather Fields
   const [temp, setTemp] = useState(entry?.temp?.toString() || "");
@@ -2209,7 +2229,7 @@ export function CatchFormView({
   type LocationStatus = "idle" | "loading" | "success" | "error" | "exif";
   const [locationStatus, setLocationStatus] = useState<LocationStatus>(
     // A draft with no position (camera tab, GPS off) is not "located": the form asks where
-    initialCoords ? "exif" : entry ? (entry.id || entry.catchLat != null ? "success" : "idle") : "idle",
+    initialCoords ? "exif" : startPos ? "success" : "idle",
   );
   const [photoUrl, setPhotoUrl] = useState(entry?.photoUrl || "");
   const [photoPreview, setPhotoPreview] = useState(
@@ -2267,7 +2287,7 @@ export function CatchFormView({
       !isEditing &&
       (initialCoords || (catchLat && catchLng && source === "camera"))
     ) {
-      autoFetchWeather(catchLat, catchLng, caughtAt);
+      autoFetchWeather(catchLat!, catchLng!, caughtAt);
     }
   }, [initialCoords]); // Only run once on mount if coords exist
 
@@ -2299,6 +2319,7 @@ export function CatchFormView({
         setCatchLat(navState.catchLat);
         setCatchLng(navState.catchLng);
         setLocationStatus("success");
+        setLocSource("manual");
       }
       if (navState.lakeName) {
         setLakeName(navState.lakeName);
@@ -2377,6 +2398,7 @@ export function CatchFormView({
         setCatchLat(position.coords.latitude);
         setCatchLng(position.coords.longitude);
         setLocationStatus("success");
+        setLocSource("gps");
         setSource("camera");
         checkLakeMatch(position.coords.latitude, position.coords.longitude);
         // Fetch current weather
@@ -2404,9 +2426,10 @@ export function CatchFormView({
     // Set token
     mapboxgl.accessToken = MAPBOX_TOKEN;
 
-    // Center on current coords or default to US center
-    const centerLat = catchLat || 32.5;
-    const centerLng = catchLng || -96.8;
+    // Center on the catch, else the lake on screen, else the US
+    const realLake = activeLake && activeLake.id !== "upload-session" && (activeLake.lat !== 0 || activeLake.lng !== 0);
+    const centerLat = catchLat ?? (realLake ? activeLake!.lat : 32.5);
+    const centerLng = catchLng ?? (realLake ? activeLake!.lng : -96.8);
 
     // Use saved map style or default to dark
     const savedStyle = localStorage.getItem("bc_mapbox_style") || "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn";
@@ -2415,7 +2438,7 @@ export function CatchFormView({
       container: mapPickerRef.current,
       style: savedStyle,
       center: [centerLng, centerLat],
-      zoom: catchLat ? 14 : 5,
+      zoom: catchLat != null || realLake ? 14 : 5,
     });
 
     mapInstanceRef.current = map;
@@ -2454,20 +2477,36 @@ export function CatchFormView({
 
   // Handle confirming the pin drop location
   const handleConfirmLocation = () => {
+    // The pin's position (also when the angler confirms without moving it)
+    const at = markerRef.current?.getLngLat();
+    const lat = at?.lat ?? catchLat, lng = at?.lng ?? catchLng;
     setShowMapPicker(false);
+    if (lat == null || lng == null) return;
+    setCatchLat(lat);
+    setCatchLng(lng);
     setLocationStatus("success");
+    setLocSource("manual");
     // Check for lake match at new coordinates
-    checkLakeMatch(catchLat, catchLng);
+    checkLakeMatch(lat, lng);
     // Fetch weather for the new location
-    autoFetchWeather(catchLat, catchLng, caughtAt);
+    autoFetchWeather(lat, lng, caughtAt);
+  };
+
+  /** Save this catch without a position. */
+  const clearLocation = () => {
+    setCatchLat(null);
+    setCatchLng(null);
+    setLocationStatus("idle");
+    setLocSource("none");
   };
 
   // Fields a photo can auto-fill. Snapshot them before applying a photo so that
   // removing the photo restores exactly what was there before.
   const prePhotoSnapshot = useRef<{
     lakeName: string;
-    catchLat: number;
-    catchLng: number;
+    catchLat: number | null;
+    catchLng: number | null;
+    locSource: LocationSource | undefined;
     locationStatus: LocationStatus;
     caughtAt: string;
     temp: string;
@@ -2482,7 +2521,7 @@ export function CatchFormView({
     // Keep the original snapshot if a photo is replaced without being removed first
     if (prePhotoSnapshot.current) return;
     prePhotoSnapshot.current = {
-      lakeName, catchLat, catchLng, locationStatus, caughtAt,
+      lakeName, catchLat, catchLng, locSource, locationStatus, caughtAt,
       temp, windSpeed, pressure, sky, source, showManualDateTime,
     };
   };
@@ -2494,6 +2533,7 @@ export function CatchFormView({
     setLakeName(snap.lakeName);
     setCatchLat(snap.catchLat);
     setCatchLng(snap.catchLng);
+    setLocSource(snap.locSource);
     setLocationStatus(snap.locationStatus);
     setCaughtAt(snap.caughtAt);
     setTemp(snap.temp);
@@ -2518,6 +2558,7 @@ export function CatchFormView({
         setCatchLat(exif.latitude);
         setCatchLng(exif.longitude);
         setLocationStatus("exif");
+        setLocSource("photo");
         foundLoc = true;
         checkLakeMatch(exif.latitude, exif.longitude);
       }
@@ -2643,6 +2684,7 @@ export function CatchFormView({
               setCatchLat(position.coords.latitude);
               setCatchLng(position.coords.longitude);
               setLocationStatus("success");
+              setLocSource("gps");
               checkLakeMatch(position.coords.latitude, position.coords.longitude);
               autoFetchWeather(position.coords.latitude, position.coords.longitude, now.toISOString());
               setExifStatus("found-all"); // We have location from device
@@ -2658,9 +2700,10 @@ export function CatchFormView({
                   setCatchLat(exif.latitude);
                   setCatchLng(exif.longitude);
                   setLocationStatus("exif");
+        setLocSource("photo");
                   checkLakeMatch(exif.latitude, exif.longitude);
                 } else {
-                  console.warn('[CatchForm] EXIF fallback has no GPS - coordinates will be lake centroid!');
+                  console.warn('[CatchForm] EXIF fallback has no GPS - the catch saves without a position');
                 }
               }).catch((exifErr) => {
                 console.warn('[CatchForm] EXIF extraction failed:', exifErr);
@@ -2686,6 +2729,7 @@ export function CatchFormView({
             setCatchLat(exif.latitude);
             setCatchLng(exif.longitude);
             setLocationStatus("exif");
+        setLocSource("photo");
             foundLoc = true;
             checkLakeMatch(exif.latitude, exif.longitude);
           }
@@ -2836,7 +2880,7 @@ export function CatchFormView({
       catchLng,
       activeLakeLat: activeLake.lat,
       activeLakeLng: activeLake.lng,
-      willUseFallback: !catchLat || !catchLng,
+      hasPosition,
       locationStatus,
       source,
     });
@@ -2848,7 +2892,7 @@ export function CatchFormView({
       let lakeId = activeLake.id;
       let lakeType = "unresolved";
       let finalLakeName = lakeName || activeLake.name;
-      if (catchLat !== 0 || catchLng !== 0) {
+      if (catchLat != null && catchLng != null) {
         try {
           let resolution;
           console.log('[CatchLog] Lake resolve check:', {
@@ -2881,11 +2925,12 @@ export function CatchFormView({
       }
       const data: Partial<CatchEntry> = {
         lakeName: finalLakeName,
-        lakeLat: activeLake.lat,
-        lakeLng: activeLake.lng,
-        // Use ?? instead of || to preserve 0 as valid coordinate
-        catchLat: catchLat ?? activeLake.lat,
-        catchLng: catchLng ?? activeLake.lng,
+        lakeLat: activeLake.id === "upload-session" ? null : activeLake.lat,
+        lakeLng: activeLake.id === "upload-session" ? null : activeLake.lng,
+        // The catch's own position or none (never the lake's center)
+        catchLat,
+        catchLng,
+        locationSource: hasPosition ? locSource : "none",
         lure,
         color: color || undefined,
         species,
@@ -2927,11 +2972,12 @@ export function CatchFormView({
       // Fallback
       const fallbackData: Partial<CatchEntry> = {
         lakeName: lakeName || activeLake.name || "Unknown Water",
-        lakeLat: activeLake.lat,
-        lakeLng: activeLake.lng,
-        // Use ?? instead of || to preserve 0 as valid coordinate
-        catchLat: catchLat ?? activeLake.lat,
-        catchLng: catchLng ?? activeLake.lng,
+        lakeLat: activeLake.id === "upload-session" ? null : activeLake.lat,
+        lakeLng: activeLake.id === "upload-session" ? null : activeLake.lng,
+        // The catch's own position or none (never the lake's center)
+        catchLat,
+        catchLng,
+        locationSource: hasPosition ? locSource : "none",
         lure,
         color: color || undefined,
         species,
@@ -3327,13 +3373,15 @@ export function CatchFormView({
                 </button>
               </div>
             </div>
-          ) : locationStatus === "exif" || locationStatus === "success" ||
-            (catchLat !== 0 && catchLng !== 0) ? (
+          ) : hasPosition ? (
             <div className="catch-location-display">
               <LocationIcon size={16} />
-              <span>{formatCoord(catchLat, catchLng)}</span>
-              {locationStatus === "exif" && (
+              <span>{formatCoord(catchLat!, catchLng!)}</span>
+              {locSource === "photo" && (
                 <span className="catch-location-source">From photo</span>
+              )}
+              {locSource === "manual" && (
+                <span className="catch-location-source">Set on map</span>
               )}
               <button
                 type="button"
@@ -3342,23 +3390,32 @@ export function CatchFormView({
               >
                 Edit
               </button>
+              <button
+                type="button"
+                onClick={clearLocation}
+                className="catch-location-edit"
+                aria-label="Remove location"
+              >
+                Remove
+              </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => setShowMapPicker(true)}
-              className="catch-location-btn"
-              disabled={locationStatus === "loading"}
-            >
-              <LocationIcon size={18} />
-              <span>
+            <div className="catch-location-none">
+              <p className="catch-form-hint" style={{ margin: "0 0 8px" }}>
                 {locationStatus === "loading"
                   ? "Getting location..."
-                  : locationStatus === "error"
-                    ? "Set Location"
-                    : "Set Location"}
-              </span>
-            </button>
+                  : "No location. This catch saves without one, and won't appear on maps."}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowMapPicker(true)}
+                className="catch-location-btn"
+                disabled={locationStatus === "loading"}
+              >
+                <LocationIcon size={18} />
+                <span>Set on map</span>
+              </button>
+            </div>
           )}
         </div>
 
@@ -3613,6 +3670,7 @@ export function CatchFormView({
         .catch-location-btn:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.2); }
         .catch-time-display { padding: 12px 14px; background: rgba(255, 255, 255, 0.03); border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.6); font-size: 0.9rem; }
         .catch-form-hint-inline { font-weight: 400; opacity: 0.5; font-size: 0.65rem; margin-left: 4px; }
+        .catch-form-hint { font-size: 0.8rem; opacity: 0.65; line-height: 1.4; }
         .catch-form-footer { padding: 12px 16px 16px; border-top: 1px solid rgba(255,255,255,0.06); background: rgba(18,18,24,0.92); }
         .catch-save-btn { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid rgba(74,144,226,0.35); background: rgba(74,144,226,0.14); color: #fff; font-weight: 800; cursor: pointer; transition: all .2s; }
         .catch-save-btn:hover { background: rgba(74,144,226,0.20); border-color: rgba(74,144,226,0.55); }
@@ -3758,13 +3816,15 @@ export function createCatchMarkers(
 ): mapboxgl.Marker[] {
   injectCatchPinStyles();
 
-  const markers = catches.map((entry) => {
-    const el = createCatchMarker(entry, catches, onPinClick);
+  // A catch saved without a position has no pin (never one at the lake's center)
+  const placed = catches.filter((e) => e.catchLat != null && e.catchLng != null);
+  const markers = placed.map((entry) => {
+    const el = createCatchMarker(entry, placed, onPinClick);
 
     // Create marker but don't add to map yet
     const marker = new mapboxgl.Marker({ element: el }).setLngLat([
-      entry.catchLng,
-      entry.catchLat,
+      entry.catchLng!,
+      entry.catchLat!,
     ]);
 
     marker.addTo(map);

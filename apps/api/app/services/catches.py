@@ -10,7 +10,7 @@ import uuid
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Optional, List, Tuple
+from typing import Any, Dict, Optional, List, Tuple
 
 import psycopg
 from psycopg.rows import dict_row
@@ -43,8 +43,8 @@ class Catch:
     color: Optional[str]
     notes: Optional[str]
     photo_url: Optional[str]
-    lat: float
-    lng: float
+    lat: Optional[float]          # None: no position (GPS off, photo without location); never 0,0
+    lng: Optional[float]
     lake_id: Optional[str]
     lake_type: str  # 'known', 'custom', 'unresolved'
     lake_name: Optional[str]
@@ -76,6 +76,45 @@ class Catch:
     lake_key: Optional[str] = None
     # Made by the app when the angler taps Save; a retried save returns the same row.
     client_id: Optional[str] = None
+    # Where the position came from: gps | photo | manual | none (Dec 2026; NULL = older rows)
+    location_source: Optional[str] = None
+
+
+def clean_position(lat: Optional[float], lng: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
+    """A usable position, or (None, None): missing, half-missing, out of range, or the exact
+    0,0 that older app builds saved when they had no location ("Null Island")."""
+    try:
+        la, ln = (float(lat), float(lng)) if lat is not None and lng is not None else (None, None)
+    except (TypeError, ValueError):
+        return None, None
+    if la is None or ln is None or (la == 0 and ln == 0) or not (-90 <= la <= 90 and -180 <= ln <= 180):
+        return None, None
+    return la, ln
+
+
+LOCATION_SOURCES = ("gps", "photo", "manual", "none")
+
+
+def clean_location_source(source: Optional[str], lat: Optional[float]) -> Optional[str]:
+    if lat is None:
+        return "none"
+    s = (source or "").strip().lower()
+    return s if s in LOCATION_SOURCES and s != "none" else None
+
+
+def location_source_for_update(existing, lat, lng, source) -> Dict[str, Any]:
+    """location_source for an edited catch: "none" when the edit has no position; the sent
+    source when there is one; "manual" when a position was added to a catch that had none
+    (an older app sends no source); otherwise unchanged."""
+    lat, _ = clean_position(lat, lng)
+    if lat is None:
+        return {"location_source": "none"}
+    sent = clean_location_source(source, lat)
+    if sent:
+        return {"location_source": sent}
+    if existing is not None and getattr(existing, "lat", None) is None:
+        return {"location_source": "manual"}
+    return {}
 
 
 class CatchStore:
@@ -118,8 +157,8 @@ class CatchStore:
                     color TEXT,
                     notes TEXT,
                     photo_url TEXT,
-                    lat DECIMAL(9,6) NOT NULL,
-                    lng DECIMAL(9,6) NOT NULL,
+                    lat DECIMAL(9,6),
+                    lng DECIMAL(9,6),
                     lake_id TEXT,
                     lake_type TEXT NOT NULL DEFAULT 'unresolved',
                     lake_name TEXT,
@@ -143,6 +182,10 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS utc_offset_min INTEGER",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS lake_key TEXT",
                 "ALTER TABLE catches ADD COLUMN IF NOT EXISTS client_id TEXT",
+                # Catches without a position (Kevin, Dec 28 2026): no more 0,0 stand-ins
+                "ALTER TABLE catches ALTER COLUMN lat DROP NOT NULL",
+                "ALTER TABLE catches ALTER COLUMN lng DROP NOT NULL",
+                "ALTER TABLE catches ADD COLUMN IF NOT EXISTS location_source TEXT",
                 CLIENT_ID_INDEX,
             ):
                 conn.execute(ddl)
@@ -167,8 +210,8 @@ class CatchStore:
             color=row["color"],
             notes=row["notes"],
             photo_url=row["photo_url"],
-            lat=float(row["lat"]),
-            lng=float(row["lng"]),
+            lat=float(row["lat"]) if row["lat"] is not None else None,
+            lng=float(row["lng"]) if row["lng"] is not None else None,
             lake_id=row["lake_id"],
             lake_type=row["lake_type"],
             lake_name=row["lake_name"],
@@ -189,6 +232,7 @@ class CatchStore:
             utc_offset_min=int(row["utc_offset_min"]) if row.get("utc_offset_min") is not None else None,
             lake_key=row.get("lake_key"),
             client_id=row.get("client_id"),
+            location_source=row.get("location_source"),
         )
 
     # -------------------------
@@ -221,8 +265,8 @@ class CatchStore:
                     color TEXT,
                     notes TEXT,
                     photo_url TEXT,
-                    lat REAL NOT NULL,
-                    lng REAL NOT NULL,
+                    lat REAL,
+                    lng REAL,
                     lake_id TEXT,
                     lake_type TEXT NOT NULL DEFAULT 'unresolved',
                     lake_name TEXT,
@@ -238,6 +282,18 @@ class CatchStore:
                 );
                 """
             )
+            # Older files have NOT NULL positions: SQLite can't drop a constraint, so rebuild once
+            cols = {r[1]: r for r in conn.execute("PRAGMA table_info(catches)").fetchall()}
+            if cols.get("lat") and cols["lat"][3]:
+                ddl = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='catches'").fetchone()[0]
+                ddl = re.sub(r"\b(lat|lng)(\s+[A-Za-z]+(?:\([^)]*\))?)\s+NOT\s+NULL", r"\1\2", ddl, flags=re.I)
+                ddl = re.sub(r'^\s*CREATE\s+TABLE\s+(IF\s+NOT\s+EXISTS\s+)?"?catches"?', "CREATE TABLE catches_new", ddl, count=1, flags=re.I)
+                conn.execute(ddl)
+                names = ", ".join(cols)
+                conn.execute(f"INSERT INTO catches_new ({names}) SELECT {names} FROM catches")
+                conn.execute("DROP TABLE catches")
+                conn.execute("ALTER TABLE catches_new RENAME TO catches")
+                conn.commit()
             # Safe migration for local SQLite dev if columns missing
             try:
                 conn.execute("ALTER TABLE catches ADD COLUMN temp REAL")
@@ -255,6 +311,7 @@ class CatchStore:
                 "ALTER TABLE catches ADD COLUMN utc_offset_min INTEGER",
                 "ALTER TABLE catches ADD COLUMN lake_key TEXT",
                 "ALTER TABLE catches ADD COLUMN client_id TEXT",
+                "ALTER TABLE catches ADD COLUMN location_source TEXT",
                 CLIENT_ID_INDEX,
             ):
                 try:
@@ -409,8 +466,8 @@ class CatchStore:
         email: str,
         date: str,
         species: str,
-        lat: float,
-        lng: float,
+        lat: Optional[float],
+        lng: Optional[float],
         *,
         time: Optional[str] = None,
         weight: Optional[float] = None,
@@ -434,6 +491,7 @@ class CatchStore:
         session_id: Optional[str] = None,
         utc_offset_min: Optional[int] = None,
         client_id: Optional[str] = None,
+        location_source: Optional[str] = None,
     ) -> Tuple[str, bool]:
         """Create a catch, or return the one this save already created.
 
@@ -445,6 +503,8 @@ class CatchStore:
         """
         client_id = clean_client_id(client_id)
         email_norm = email.lower().strip()
+        lat, lng = clean_position(lat, lng)
+        location_source = clean_location_source(location_source, lat)
         # "Hard Labor Creek Reservoir " and "Hard Labor Creek Reservoir" must be one lake
         lake_name = lake_name.strip() if isinstance(lake_name, str) else lake_name
         # Inline base64 photos go to object storage; the row keeps only the URL
@@ -453,7 +513,8 @@ class CatchStore:
 
         # Check for duplicate before creating
         existing_id = (self.find_by_client_id(email_norm, client_id) if client_id
-                       else self.find_duplicate(email_norm, date, lat, lng, time))
+                       else self.find_duplicate(email_norm, date, lat, lng, time) if lat is not None
+                       else None)   # no position: only client_id can tell a retry from a new fish
         if existing_id:
             print(f"[CatchStore] Duplicate catch detected, returning existing: {existing_id}")
             return existing_id, False
@@ -475,6 +536,8 @@ class CatchStore:
             self.update(catch_id, email_norm, session_id=session_id)
         if utc_offset_min is not None:
             self.update(catch_id, email_norm, utc_offset_min=utc_offset_min)
+        if location_source:
+            self.update(catch_id, email_norm, location_source=location_source)
         self.refresh_lake_key(catch_id, email_norm)
         return catch_id, True
 
@@ -676,9 +739,14 @@ class CatchStore:
             "lake_name", "city", "state", "source",
             "temp", "wind_speed", "wind_direction", "pressure", "sky_condition",
             "weather_source", "water_temp", "water_temp_source",
-            "session_id", "utc_offset_min", "lake_key",
+            "session_id", "utc_offset_min", "lake_key", "location_source",
         }
         updates = {k: v for k, v in kwargs.items() if k in allowed_fields}
+        if "lat" in updates or "lng" in updates:
+            # Never store a half position or the 0,0 stand-in
+            cl = clean_position(updates.get("lat"), updates.get("lng")) if ("lat" in updates and "lng" in updates) else None
+            if cl is not None:
+                updates["lat"], updates["lng"] = cl
         if isinstance(updates.get("lake_name"), str):
             updates["lake_name"] = updates["lake_name"].strip()
         if isinstance(updates.get("photo_url"), str) and updates["photo_url"].startswith("data:image/"):

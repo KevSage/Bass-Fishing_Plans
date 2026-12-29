@@ -253,8 +253,8 @@ type StatCalculation = {
   lakes: {
     name: string;
     count: number;
-    lat: number;
-    lng: number;
+    lat: number | null;   // null: none of its catches has a position
+    lng: number | null;
     topLures: string[];
   }[];
   pbs: Record<string, CatchEntry | null>;
@@ -385,7 +385,7 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
 
   const lakeMap: Record<
     string,
-    { count: number; lat: number; lng: number; lures: Record<string, number> }
+    { count: number; lat: number | null; lng: number | null; lures: Record<string, number> }
   > = {};
   const dayMap: Record<
     string,
@@ -405,10 +405,15 @@ function calculateStats(entries: CatchEntry[]): StatCalculation {
     if (!lakeMap[lName]) {
       lakeMap[lName] = {
         count: 0,
-        lat: e.lakeLat || e.catchLat,
-        lng: e.lakeLng || e.catchLng,
+        lat: null,
+        lng: null,
         lures: {},
       };
+    }
+    // The first catch with a position places the lake (some are saved without one)
+    if (lakeMap[lName].lat == null) {
+      const lat = e.lakeLat ?? e.catchLat, lng = e.lakeLng ?? e.catchLng;
+      if (lat != null && lng != null && (lat !== 0 || lng !== 0)) { lakeMap[lName].lat = lat; lakeMap[lName].lng = lng; }
     }
     lakeMap[lName].count++;
     lakeMap[lName].lures[e.lure] = (lakeMap[lName].lures[e.lure] || 0) + 1;
@@ -970,7 +975,7 @@ export function Insights() {
 
   const getLakeImage = (lakeName: string) => {
     const lake = stats.lakes.find((l) => l.name === lakeName);
-    if (!lake || !MAPBOX_TOKEN) return "";
+    if (!lake || lake.lat == null || lake.lng == null || !MAPBOX_TOKEN) return "";
     return `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${lake.lng},${lake.lat},13,0/800x400@2x?access_token=${MAPBOX_TOKEN}&attribution=false&logo=false`;
   };
 

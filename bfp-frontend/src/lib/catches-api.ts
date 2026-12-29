@@ -27,8 +27,9 @@ export type CatchRecord = {
   color: string | null;
   notes: string | null;
   photo_url: string | null;
-  lat: number;
-  lng: number;
+  /** null: saved without a position (location off, a photo with no location). Never 0,0. */
+  lat: number | null;
+  lng: number | null;
   lake_id: string | null;
   lake_type: LakeType;
   lake_name: string | null;
@@ -50,15 +51,20 @@ export type CatchRecord = {
   // (null = unresolved water, or a legacy row not yet keyed).
   lake_key?: string | null;
   client_id?: string | null;   // set by the app at Save; matches an unsent local copy
+  location_source?: LocationSource | null;
 };
+
+/** Where a catch's position came from. "none": saved without one. */
+export type LocationSource = "gps" | "photo" | "manual" | "none";
 
 export type CreateCatchInput = {
   // Finder session the catch was logged in (optional)
   session_id?: string;
   date: string; // YYYY-MM-DD
   species: string;
-  lat: number;
-  lng: number;
+  lat: number | null;   // null: no position (never a lake's center or 0,0)
+  lng: number | null;
+  location_source?: LocationSource;
   time?: string; // HH:MM
   weight?: number;
   length?: number;

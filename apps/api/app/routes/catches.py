@@ -9,7 +9,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Header
 from pydantic import BaseModel
 
 from app.routes.members import verify_clerk_session
-from app.services.catches import CatchStore
+from app.services.catches import CatchStore, location_source_for_update
 from app.services.custom_lakes import CustomLakeStore
 from app.services.catch_weather import schedule_fill, provenance_for_update
 
@@ -25,8 +25,8 @@ custom_lake_store = CustomLakeStore()
 class CreateCatchRequest(BaseModel):
     date: str  # YYYY-MM-DD
     species: str
-    lat: float
-    lng: float
+    lat: Optional[float] = None    # None: no position (GPS off, photo without location)
+    lng: Optional[float] = None
     time: Optional[str] = None  # HH:MM
     weight: Optional[float] = None
     length: Optional[float] = None
@@ -48,6 +48,7 @@ class CreateCatchRequest(BaseModel):
     weather_source: Optional[str] = None  # 'manual' if the angler typed conditions; else server fills
     utc_offset_min: Optional[int] = None  # sent by builds that save the local day (catch_dates.py)
     client_id: Optional[str] = None  # one per catch, made at Save; retries return the same row
+    location_source: Optional[str] = None   # gps | photo | manual (none when there is no position)
 
 
 class CatchResponse(BaseModel):
@@ -61,8 +62,8 @@ class CatchResponse(BaseModel):
     color: Optional[str]
     notes: Optional[str]
     photo_url: Optional[str]
-    lat: float
-    lng: float
+    lat: Optional[float]
+    lng: Optional[float]
     lake_id: Optional[str]
     lake_type: str
     lake_name: Optional[str]
@@ -80,6 +81,7 @@ class CatchResponse(BaseModel):
     water_temp_source: Optional[str] = None
     lake_key: Optional[str] = None
     client_id: Optional[str] = None
+    location_source: Optional[str] = None
 
 
 # =============================================================================
@@ -125,6 +127,7 @@ async def create_catch(
         weather_source=request.weather_source,
         utc_offset_min=request.utc_offset_min,
         client_id=request.client_id,
+            location_source=request.location_source,
     )
     if not created:  # a retried save: no second weather fill, count or alert
         return {"success": True, "catch_id": catch_id, "duplicate": True}
@@ -198,6 +201,7 @@ async def list_catches(
                 water_temp_source=c.water_temp_source,
                 lake_key=c.lake_key,
                 client_id=c.client_id,
+                location_source=c.location_source,
             ).model_dump()
             for c in catches
         ],
@@ -256,6 +260,7 @@ async def get_catch(
             water_temp_source=catch.water_temp_source,
             lake_key=catch.lake_key,
             client_id=catch.client_id,
+            location_source=catch.location_source,
         ).model_dump()
     }
 
@@ -303,6 +308,7 @@ async def update_catch(
         wind_direction=request.wind_direction,
         pressure=request.pressure,
         sky_condition=request.sky_condition,
+        **location_source_for_update(existing, request.lat, request.lng, request.location_source),
         **provenance_for_update(existing, request),
         # NULL when an older build saves: it may have shifted the date again.
         utc_offset_min=request.utc_offset_min,
@@ -427,6 +433,7 @@ async def list_catches_by_lake(
                 water_temp_source=c.water_temp_source,
                 lake_key=c.lake_key,
                 client_id=c.client_id,
+                location_source=c.location_source,
             ).model_dump()
             for c in catches
         ],
