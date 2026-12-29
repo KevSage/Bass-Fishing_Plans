@@ -8,10 +8,13 @@
 //      recent readings and what it means).
 //   2. Wind and pressure, sky and light, rain, humidity, sun and moon, what it means for bass.
 //   3. The 7-day outlook with activity estimates (today = the live estimate).
-// Unknown readings are omitted, measured vs estimated is always labelled. Deferred by
-// agreement: motion, Play day, range editing, similar-conditions history.
+// Unknown readings are omitted, measured vs estimated is always labelled.
+// Motion (Dec 29 2026, Kevin): the scene is live (light on the water, mist, rain, from the
+// readings), Play day steps the scene and the graph through the next 24 hours, and each
+// section animates in once. Off with the motion button or the system's Reduce Motion.
+// Still deferred: range editing, similar-conditions history.
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LakeHomeData } from "@/lib/lake-home-api";
 import { Overlay } from "@/design/Overlay";
 import { ActivityBadge } from "@/design/ActivityBadge";
@@ -21,6 +24,23 @@ import {
   compass, inHg, moonName, sceneFor, sceneUrl, series, sunProgress, UNIT, waterMeaning, waterTrend,
   type Hour, type Metric,
 } from "@/features/conditions/conditions-view";
+import { hourScene, moonLitPath, motionFor, rangeBar, setMotionOn, useMotionOn } from "@/features/conditions/motion";
+import { SceneCanvas } from "@/features/conditions/SceneCanvas";
+
+/** True once the element has scrolled into view (each section animates in once). */
+function useReveal<T extends Element>(): [React.RefObject<T>, boolean] {
+  const ref = useRef<T>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || shown) return;
+    if (typeof IntersectionObserver === "undefined") { setShown(true); return; }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setShown(true); io.disconnect(); } }, { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [shown]);
+  return [ref, shown];
+}
 
 const METRICS: { id: Metric; label: string }[] = [
   { id: "air", label: "Air" }, { id: "wind", label: "Wind" }, { id: "rain", label: "Rain" }, { id: "pressure", label: "Pressure" },
@@ -42,8 +62,10 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
   const offset = Number(w.timezone_offset ?? 0);
   const nowMin = lakeNowMinutes(offset);
   const sunrise = parseClock(w.sunriseTime), sunset = parseClock(w.sunsetTime);
-  const scene = sceneFor({ nowMin, sunrise, sunset, sky: w.sky_condition, cloud: w.cloud_pct, wind: w.wind_mph,
-    rainMm: w.precipitation_1h, visibilityMi: w.visibility_miles, tempF: w.temp_f });
+  const nowInput = { nowMin, sunrise, sunset, sky: w.sky_condition, cloud: w.cloud_pct, wind: w.wind_mph,
+    rainMm: w.precipitation_1h, visibilityMi: w.visibility_miles, tempF: w.temp_f };
+  const nowScene = sceneFor(nowInput);
+  const live = useMotionOn();
   const src = w.water_temp_source || {};
   const measured = src.type === "usgs";
   const water = w.water_temp_f ?? w.estimated_water_temp_f;
@@ -52,11 +74,33 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
   const hourly = (data.hourly || []) as Hour[];
   const nextRain = hourly.slice(0, 12).reduce((m, h) => Math.max(m, h.pop || 0), 0);
   const rainIn = hourly.slice(0, 12).reduce((s, h) => s + (h.rain_mm || 0), 0) * 0.03937;
-  const moon = moonName(data.daily?.[0] && (data.daily[0] as any).moon_phase);
+  const moonPhase = data.daily?.[0] ? Number((data.daily[0] as any).moon_phase) : NaN;
+  const moon = moonName(Number.isFinite(moonPhase) ? moonPhase : null);
+
+  // Play day: the scene, readout and graph cursor step through the next 24 hours
+  const [cursor, setCursor] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const hours = hourly.slice(0, 24);
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => {
+      setCursor((k) => {
+        if (k >= hours.length - 1) { setPlaying(false); return k; }
+        return k + 1;
+      });
+    }, 900);
+    return () => window.clearInterval(id);
+  }, [playing, hours.length]);
+  const atHour = playing || cursor > 0 ? hours[cursor] : null;
+  const hs = atHour ? hourScene(atHour, offset, sunrise, sunset) : null;
+  const scene = hs ? hs.scene : nowScene;
+  const motion = hs ? hs.motion : motionFor(nowInput, nowScene);
+  const play = () => { if (cursor >= hours.length - 1) setCursor(0); setPlaying((p) => !p); };
+  const backToNow = () => { setPlaying(false); setCursor(0); };
 
   return (
     <Overlay>
-      <div role="dialog" aria-label={`Conditions on ${lakeName}`} className="c2-cpro">
+      <div role="dialog" aria-label={`Conditions on ${lakeName}`} className={`c2-cpro${live ? "" : " c2-cpro--still"}`}>
         <header className="c2-cpro__head">
           <button className="c2-icon-btn" onClick={onClose} aria-label="Close conditions"><Close /></button>
           <div style={{ textAlign: "center" }}>
@@ -68,8 +112,26 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
 
         <div className="c2-cpro__scroll">
           <div className="c2-cpro__scene">
-            <img src={sceneUrl(scene)} alt="" />
+            <SceneImage scene={scene} />
+            <SceneCanvas motion={motion} live={live} />
             <span className="c2-cpro__scene-note">Illustration</span>
+            <button className="c2-cpro__motion" onClick={() => setMotionOn(!live)}
+              aria-label={live ? "Freeze weather motion" : "Play weather motion"} aria-pressed={live}>
+              {live ? "❚❚" : "▶"}
+            </button>
+            {hours.length > 1 && (
+              <div className="c2-cpro__playbar">
+                <button className="c2-cpro__play" onClick={play}>
+                  {playing ? "❚❚ Pause day" : cursor >= hours.length - 1 ? "↻ Replay day" : "▷ Play day"}
+                </button>
+                {atHour && (
+                  <>
+                    <span className="c2-cpro__playtime">{atHour.time}{atHour.temp != null ? ` · ${Math.round(atHour.temp)}°F` : ""}</span>
+                    {!playing && <button className="c2-link" onClick={backToNow}>Now</button>}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <section className="c2-page c2-stack" style={{ gap: 16 }}>
@@ -91,7 +153,8 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
 
             <div>
               <div className="c2-micro" style={{ marginBottom: 8 }}>Hourly forecast</div>
-              {hourly.length ? <HourlyChart hourly={hourly} /> : <p className="c2-caption">No hourly forecast for this spot right now.</p>}
+              {hourly.length ? <HourlyChart hourly={hourly} index={cursor} onIndex={(k) => { setPlaying(false); setCursor(k); }} />
+                : <p className="c2-caption">No hourly forecast for this spot right now.</p>}
             </div>
 
             {water != null && (
@@ -101,6 +164,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                   <span className="c2-list-row__sub">{measured ? `Measured · ${src.site_name || "USGS gauge"}` : "Estimated from recent air temperatures"}
                     {waterTrend(data.water_trend || []) ? ` · ${waterTrend(data.water_trend || [])!.text}` : ""}</span>
                 </span>
+                <Thermometer f={water} />
                 <span style={{ fontWeight: 800, fontSize: 18 }}>{measured ? "" : "~"}{Math.round(water)}°F</span>
                 <Chevron color="var(--muted)" />
               </button>
@@ -129,7 +193,8 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
             {sunrise != null && sunset != null && (
               <div>
                 <div className="c2-micro" style={{ marginBottom: 8 }}>Sun & moon</div>
-                <SunArc nowMin={nowMin} sunrise={sunrise} sunset={sunset} rise={w.sunriseTime} set={w.sunsetTime} moon={moon} />
+                <SunArc nowMin={nowMin} sunrise={sunrise} sunset={sunset} rise={w.sunriseTime} set={w.sunsetTime} moon={moon}
+                  moonPhase={Number.isFinite(moonPhase) ? moonPhase : null} />
               </div>
             )}
 
@@ -145,14 +210,18 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
             </div>
 
             {data.daily && data.daily.length > 0 && (
-              <div>
+              <Week>
                 <div className="c2-micro" style={{ marginBottom: 4 }}>7-day outlook</div>
                 {data.daily.map((d, i) => {
+                  const lows = data.daily!.map((x) => x.low).filter((v): v is number => v != null);
+                  const highs = data.daily!.map((x) => x.high).filter((v): v is number => v != null);
+                  const bar = d.low != null && d.high != null && lows.length && highs.length
+                    ? rangeBar(d.low, d.high, Math.min(...lows), Math.max(...highs)) : null;
                   const act = i === 0 ? a.label : d.activity?.label;
                   const label = i === 0 ? "Today" : new Date(`${d.date}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
                   const isOpen = day === d.date;
                   return (
-                    <div key={d.date} className="c2-cpro__day">
+                    <div key={d.date} className="c2-cpro__day" style={{ ["--i" as any]: i }}>
                       <button className="c2-row-between" style={{ width: "100%", minHeight: 48 }} onClick={() => setDay(isOpen ? null : d.date)} aria-expanded={isOpen}>
                         <span style={{ width: 56, fontWeight: 700, textAlign: "left" }}>{label}</span>
                         <span className="c2-muted" style={{ flex: 1, textAlign: "left" }}>{d.description}</span>
@@ -161,6 +230,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                         <span style={{ width: 104, textAlign: "left", fontSize: 14 }}>{act || "—"}</span>
                         {isOpen ? <ChevronDown size={16} color="var(--muted)" /> : <Chevron size={16} color="var(--muted)" />}
                       </button>
+                      {bar && <span className="c2-cpro__range" aria-hidden><span style={{ left: `${bar.left * 100}%`, width: `${bar.width * 100}%` }} /></span>}
                       {isOpen && (
                         <p className="c2-caption" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
                           {[d.wind != null ? `Wind ${d.wind} mph` : null, d.pop != null ? `${d.pop}% chance of rain` : null,
@@ -171,7 +241,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                     </div>
                   );
                 })}
-              </div>
+              </Week>
             )}
             <p className="c2-caption" style={{ paddingBottom: 24 }}>Weather: OpenWeather. Measured water: USGS. Scenes are illustrations.</p>
           </section>
@@ -206,6 +276,39 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The scene, cross-fading when it changes (Play day, or the hour turning). */
+function SceneImage({ scene }: { scene: string }) {
+  const [layers, setLayers] = useState<{ cur: string; prev: string | null }>({ cur: scene, prev: null });
+  useEffect(() => {
+    setLayers((l) => (l.cur === scene ? l : { cur: scene, prev: l.cur }));
+  }, [scene]);
+  return (
+    <>
+      {layers.prev && <img key={`p-${layers.prev}`} src={sceneUrl(layers.prev as any)} alt="" />}
+      <img key={`c-${layers.cur}`} className={layers.prev ? "c2-cpro__fadein" : undefined} src={sceneUrl(layers.cur as any)} alt=""
+        onAnimationEnd={() => setLayers((l) => ({ ...l, prev: null }))} />
+    </>
+  );
+}
+
+function Week({ children }: { children: React.ReactNode }) {
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  return <div ref={ref} className={`c2-cpro__week${shown ? " is-in" : ""}`}>{children}</div>;
+}
+
+/** Small thermometer; the fill rises to the reading when it comes into view (30–90°F scale). */
+function Thermometer({ f }: { f: number }) {
+  const [ref, shown] = useReveal<SVGSVGElement>();
+  const frac = Math.max(0.05, Math.min(1, (f - 30) / 60));
+  return (
+    <svg ref={ref} viewBox="0 0 16 36" width="14" height="32" aria-hidden className="c2-cpro__thermo">
+      <rect x="5" y="2" width="6" height="24" rx="3" fill="none" stroke="var(--line-strong)" strokeWidth="1.5" />
+      <circle cx="8" cy="29" r="5" fill="var(--cyan)" />
+      <rect x="6.5" y={4 + 21 * (1 - (shown ? frac : 0))} width="3" height={21 * (shown ? frac : 0) + 2} rx="1.5" fill="var(--cyan)" />
+    </svg>
+  );
+}
+
 function Fact({ title, value, sub }: { title: string; value: string; sub?: string }) {
   return (
     <div className="c2-row-between" style={{ padding: "12px 0", borderBottom: "1px solid var(--line)", gap: 12 }}>
@@ -216,9 +319,11 @@ function Fact({ title, value, sub }: { title: string; value: string; sub?: strin
 }
 
 /** One graph, four metrics, one cursor (touch, drag or arrow keys) showing the exact hour and value. */
-function HourlyChart({ hourly }: { hourly: Hour[] }) {
+function HourlyChart({ hourly, index, onIndex }: { hourly: Hour[]; index: number; onIndex: (k: number) => void }) {
   const [metric, setMetric] = useState<Metric>("air");
-  const [i, setI] = useState(0);
+  const i = index;
+  const setI = (f: number | ((k: number) => number)) => onIndex(typeof f === "function" ? f(index) : f);
+  const [wrap, shown] = useReveal<HTMLDivElement>();
   const pts = useMemo(() => series(hourly, metric, 24), [hourly, metric]);
   const svg = useRef<SVGSVGElement>(null);
   const W = 340, H = 150, PAD = 14;
@@ -236,7 +341,7 @@ function HourlyChart({ hourly }: { hourly: Hour[] }) {
   const line = pts.map((p, k) => (p.value == null ? null : `${x(k)},${y(p.value)}`)).filter(Boolean).join(" ");
   const cur = pts[i];
   return (
-    <div>
+    <div ref={wrap} className={`c2-cpro__chartwrap${shown ? " is-in" : ""}`}>
       <div className="c2-seg" role="tablist" aria-label="Metric">
         {METRICS.map((m) => <button key={m.id} role="tab" aria-selected={metric === m.id} className={metric === m.id ? "is-on" : ""} onClick={() => setMetric(m.id)}>{m.label}</button>)}
       </div>
@@ -250,11 +355,13 @@ function HourlyChart({ hourly }: { hourly: Hour[] }) {
         onPointerMove={(e) => { if (e.buttons || e.pointerType !== "mouse") pick(e.clientX); }}
         onKeyDown={(e) => { if (e.key === "ArrowRight") setI((k) => Math.min(pts.length - 1, k + 1)); if (e.key === "ArrowLeft") setI((k) => Math.max(0, k - 1)); }}>
         {metric === "rain"
-          ? pts.map((p, k) => p.value != null && <rect key={k} x={x(k) - 4} y={y(p.value)} width={8} height={H - 28 - y(p.value)} rx={2} fill="var(--cyan)" opacity={k === i ? 1 : 0.55} />)
-          : <>
-              <polyline points={`${x(0)},${H - 28} ${line} ${x(pts.length - 1)},${H - 28}`} fill="rgba(56,189,248,0.12)" stroke="none" />
-              <polyline points={line} fill="none" stroke="var(--cyan)" strokeWidth={2.2} />
-            </>}
+          ? <g key={`bars-${metric}`}>{pts.map((p, k) => p.value != null && (
+              <rect key={k} className="c2-cpro__bar" style={{ ["--k" as any]: k }} x={x(k) - 4} y={y(p.value)} width={8}
+                height={H - 28 - y(p.value)} rx={2} fill="var(--cyan)" opacity={k === i ? 1 : 0.55} />))}</g>
+          : <g key={`line-${metric}`}>
+              <polyline className="c2-cpro__area" points={`${x(0)},${H - 28} ${line} ${x(pts.length - 1)},${H - 28}`} fill="rgba(56,189,248,0.12)" stroke="none" />
+              <polyline className="c2-cpro__line" pathLength={1} points={line} fill="none" stroke="var(--cyan)" strokeWidth={2.2} />
+            </g>}
         <line x1={x(i)} x2={x(i)} y1={8} y2={H - 26} stroke="var(--text)" strokeOpacity={0.5} strokeDasharray="3 3" />
         {cur?.value != null && metric !== "rain" && <circle cx={x(i)} cy={y(cur.value)} r={5} fill="var(--cyan)" stroke="var(--ink)" strokeWidth={2} />}
         {pts.map((p, k) => (k % 4 === 0 ? <text key={k} x={x(k)} y={H - 8} textAnchor="middle" fontSize={11} fill="rgba(238,242,247,0.6)">{k === 0 ? "Now" : p.label.replace(":00", "")}</text> : null))}
@@ -269,16 +376,33 @@ function Compass({ deg, dirText, mph, gust }: { deg?: number | null; dirText?: s
   const pts: Record<string, number> = { N: 0, NNE: 22.5, NE: 45, ENE: 67.5, E: 90, ESE: 112.5, SE: 135, SSE: 157.5, S: 180,
     SSW: 202.5, SW: 225, WSW: 247.5, W: 270, WNW: 292.5, NW: 315, NNW: 337.5 };
   if (deg == null && dir && pts[dir] != null) deg = pts[dir];
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  const to = deg != null ? (deg + 180) % 360 : 0;                       // where the wind blows TO
+  const sway = Math.min(8, Math.max(0.6, ((gust ?? mph ?? 0) - (mph ?? 0)) * 0.8));   // gustier wind, wider sway
+  const flow = mph != null && mph >= 1 ? Math.max(0.7, 3.2 - mph / 7) : 0;   // seconds per streak; calm: none
   return (
-    <div className="c2-cpro__inst">
+    <div ref={ref} className="c2-cpro__inst">
       <svg viewBox="0 0 120 120" width="100%" aria-hidden>
         <circle cx="60" cy="60" r="54" fill="none" stroke="var(--line-strong)" strokeWidth="2" />
         {["N", "E", "S", "W"].map((l, k) => (
           <text key={l} x={60 + 44 * Math.sin((k * Math.PI) / 2)} y={64 - 44 * Math.cos((k * Math.PI) / 2)} textAnchor="middle" fontSize="11" fill="rgba(238,242,247,0.7)" fontWeight="700">{l}</text>
         ))}
+        {deg != null && flow > 0 && (
+          <g className="c2-cpro__rot" style={{ transform: `rotate(${shown ? to : 0}deg)` }}>
+            {/* two lanes either side of the arrow (clear of the reading), flowing the way the wind blows */}
+            {[34, 86, 34, 86].map((lx, k) => (
+              <line key={k} className="c2-cpro__streak" x1={lx} x2={lx} y1="56" y2="66"
+                style={{ animationDuration: `${flow}s`, animationDelay: `${(-k * flow) / 4}s` }} />
+            ))}
+          </g>
+        )}
         {deg != null && (
-          // Arrow points where the wind blows TO (from `deg`)
-          <g transform={`rotate(${(deg + 180) % 360} 60 60)`}><path d="M60 22 L67 40 L60 35 L53 40 Z" fill="var(--cyan)" /></g>
+          // Arrow points where the wind blows TO (from `deg`); it swings in, then sways with the gusts
+          <g className="c2-cpro__rot" style={{ transform: `rotate(${shown ? to : 0}deg)` }}>
+            <g className="c2-cpro__sway" style={{ ["--sway" as any]: `${sway}deg`, animationDuration: `${Math.max(0.9, 2.4 - (mph ?? 0) / 12)}s` }}>
+              <path d="M60 22 L67 40 L60 35 L53 40 Z" fill="var(--cyan)" />
+            </g>
+          </g>
         )}
         <text x="60" y="66" textAnchor="middle" fontSize="18" fontWeight="800" fill="var(--text)">{mph != null ? `${Math.round(mph)}` : "—"}</text>
         <text x="60" y="80" textAnchor="middle" fontSize="10" fill="rgba(238,242,247,0.6)">mph</text>
@@ -293,11 +417,19 @@ function PressureGauge({ mb, trend }: { mb?: number | null; trend?: string | nul
   const v = inHg(mb);
   const f = Math.max(0, Math.min(1, (v - 29.4) / (30.6 - 29.4)));     // 29.4–30.6 inHg arc
   const ang = -120 + 240 * f;
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  const dir = /fall/i.test(trend || "") ? "down" : /ris/i.test(trend || "") ? "up" : null;
   return (
-    <div className="c2-cpro__inst">
+    <div ref={ref} className="c2-cpro__inst">
       <svg viewBox="0 0 120 120" width="100%" aria-hidden>
-        <path d="M 22 92 A 48 48 0 1 1 98 92" fill="none" stroke="var(--line-strong)" strokeWidth="8" strokeLinecap="round" />
-        <g transform={`rotate(${ang} 60 60)`}><line x1="60" y1="60" x2="60" y2="20" stroke="var(--text)" strokeWidth="3" strokeLinecap="round" /></g>
+        <defs>
+          <linearGradient id="c2-press" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor="#60a5fa" /><stop offset="0.5" stopColor="#4ade80" /><stop offset="1" stopColor="#fbbf24" />
+          </linearGradient>
+        </defs>
+        <path d="M 22 92 A 48 48 0 1 1 98 92" fill="none" stroke="url(#c2-press)" strokeOpacity="0.55" strokeWidth="8" strokeLinecap="round" />
+        <g className="c2-cpro__needle" style={{ transform: `rotate(${shown ? ang : -120}deg)` }}><line x1="60" y1="60" x2="60" y2="20" stroke="var(--text)" strokeWidth="3" strokeLinecap="round" /></g>
+        {dir && <text x="60" y="44" textAnchor="middle" fontSize="13" fill="var(--cyan)" className={`c2-cpro__bob c2-cpro__bob--${dir}`}>{dir === "up" ? "▲" : "▼"}</text>}
         <circle cx="60" cy="60" r="5" fill="var(--text)" />
         <text x="60" y="88" textAnchor="middle" fontSize="15" fontWeight="800" fill="var(--text)">{v.toFixed(2)}</text>
         <text x="60" y="101" textAnchor="middle" fontSize="10" fill="rgba(238,242,247,0.6)">inHg</text>
@@ -307,18 +439,50 @@ function PressureGauge({ mb, trend }: { mb?: number | null; trend?: string | nul
   );
 }
 
-function SunArc({ nowMin, sunrise, sunset, rise, set, moon }: { nowMin: number; sunrise: number; sunset: number; rise: string; set: string; moon: string | null }) {
+function SunArc({ nowMin, sunrise, sunset, rise, set, moon, moonPhase }: {
+  nowMin: number; sunrise: number; sunset: number; rise: string; set: string; moon: string | null; moonPhase: number | null;
+}) {
   const p = sunProgress(nowMin, sunrise, sunset);
-  const ang = p == null ? null : Math.PI * (1 - p);
+  const [ref, shown] = useReveal<HTMLDivElement>();
+  const live = useMotionOn();
+  const [q, setQ] = useState(0);            // the sun travels from sunrise to now when it comes into view
+  useEffect(() => {
+    if (!shown || p == null) return;
+    if (!live) { setQ(p); return; }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const u = Math.min(1, (t - t0) / 1400);
+      setQ(p * (1 - Math.pow(1 - u, 3)));
+      if (u < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [shown, p, live]);
+  const at = (f: number) => { const a = Math.PI * (1 - f); return [150 + 120 * Math.cos(a), 105 - 90 * Math.sin(a)]; };
+  const walked = p == null ? "" : Array.from({ length: 33 }, (_, k) => at((q * k) / 32)).map(([X, Y], k) => `${k ? "L" : "M"}${X.toFixed(1)} ${Y.toFixed(1)}`).join(" ");
+  const [sx, sy] = at(q);
   return (
-    <div className="c2-card">
+    <div ref={ref} className="c2-card">
       <svg viewBox="0 0 300 120" width="100%" aria-hidden>
-        <path d="M 30 105 A 120 90 0 0 1 270 105" fill="none" stroke="var(--amber)" strokeWidth="2" strokeDasharray="5 6" opacity="0.8" />
-        {ang != null && <circle cx={150 + 120 * Math.cos(ang)} cy={105 - 90 * Math.sin(ang)} r="9" fill="var(--amber)" />}
+        <path d="M 30 105 A 120 90 0 0 1 270 105" fill="none" stroke="var(--amber)" strokeWidth="2" strokeDasharray="5 6" opacity="0.5" />
+        {p != null && <path d={walked} fill="none" stroke="var(--amber)" strokeWidth="2.5" />}
+        {p != null && <circle className="c2-cpro__sunglow" cx={sx} cy={sy} r="16" fill="var(--amber)" opacity="0.25" />}
+        {p != null && <circle cx={sx} cy={sy} r="9" fill="var(--amber)" />}
       </svg>
       <div className="c2-row-between" style={{ marginTop: -6 }}>
         <span><span className="c2-caption" style={{ display: "block" }}>Sunrise</span><strong>{rise}</strong></span>
-        {moon && <span className="c2-muted" style={{ alignSelf: "flex-end" }}>{moon}</span>}
+        {moon && (
+          <span className="c2-muted" style={{ alignSelf: "flex-end", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            {moonPhase != null && (
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+                <circle cx="12" cy="12" r="10" fill="rgba(238,242,247,0.12)" />
+                <path d={moonLitPath(moonPhase)} fill="#e8edf3" />
+              </svg>
+            )}
+            {moon}
+          </span>
+        )}
         <span style={{ textAlign: "right" }}><span className="c2-caption" style={{ display: "block" }}>Sunset</span><strong>{set}</strong></span>
       </div>
     </div>
@@ -336,7 +500,7 @@ function TrendChart({ readings }: { readings: { at: string; water_temp_f: number
     <div style={{ marginTop: 12 }}>
       <div className="c2-micro">Last {trend?.hours ?? 4} hours</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" aria-hidden>
-        <polyline points={pts} fill="none" stroke="var(--cyan)" strokeWidth="2.2" />
+        <polyline className="c2-cpro__line c2-cpro__line--now" pathLength={1} points={pts} fill="none" stroke="var(--cyan)" strokeWidth="2.2" />
         <text x="10" y={H - 2} fontSize="10" fill="rgba(238,242,247,0.6)">{t(readings[0].at)}</text>
         <text x={W - 10} y={H - 2} fontSize="10" textAnchor="end" fill="rgba(238,242,247,0.6)">{t(readings[readings.length - 1].at)}</text>
       </svg>
