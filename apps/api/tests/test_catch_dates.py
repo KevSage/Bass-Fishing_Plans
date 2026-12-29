@@ -164,6 +164,11 @@ class PublicPlanTests(unittest.TestCase):
         self.assertEqual(out["conditions"]["temp_f"], 50)
         self.assertIn("subscriber_email", plan["conditions"])  # stored copy untouched
         self.assertIs(public_plan({"primary": {}}).get("conditions"), None)
+        # waypoint names are private: a shared plan only says how many saved waypoints support a target
+        shared = public_plan({"strategy": {"targets": [{"target": "riprap", "evidence": "identified", "waypoints": ["Secret rock pile"]}]}})
+        t = shared["strategy"]["targets"][0]
+        self.assertEqual((t["waypoints"], t["saved_waypoints"], t["evidence"]), ([], 1, "identified"))
+        self.assertNotIn("Secret rock pile", str(shared))
 
     def test_override_header_no_longer_skips_subscription(self):
         os.environ.setdefault("DATABASE_URL", "")

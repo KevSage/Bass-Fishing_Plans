@@ -7,9 +7,12 @@ import React, { useRef, useEffect, useCallback, useState } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import type { PlanGenerateResponse } from "@/features/plan/types";
 import { PlanScreen } from "@/features/plan/PlanScreen";
+import { PlanResult } from "@/features/plans/PlanResult";
+import { useNewShell } from "@/hooks/useNewShell";
 import { getApiBaseUrl } from "@/lib/platform";
 
 export function PlanPage() {
+  const shell = useNewShell();      // Clarity 2.0: Primary / Pivot / Timeline result screens
   const location = useLocation();
   const navigate = useNavigate();
   const hasFetched = useRef(false);
@@ -177,6 +180,10 @@ export function PlanPage() {
         </Link>
       </div>
     );
+  }
+
+  if (shell && plan?.plan) {
+    return <PlanResult plan={plan.plan as any} planUrl={plan.plan_url} lakeName={lakeName} />;
   }
 
   return (

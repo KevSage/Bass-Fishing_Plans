@@ -608,6 +608,12 @@ def public_plan(plan: Dict[str, Any]) -> Dict[str, Any]:
     conditions = plan.get("conditions")
     if isinstance(conditions, dict) and "subscriber_email" in conditions:
         plan = {**plan, "conditions": {k: v for k, v in conditions.items() if k != "subscriber_email"}}
+    # Waypoint names are private spots: a shared plan says a target is on a saved waypoint, not which
+    strategy = plan.get("strategy")
+    if isinstance(strategy, dict) and isinstance(strategy.get("targets"), list):
+        plan = {**plan, "strategy": {**strategy, "targets": [
+            {**t, "waypoints": [], "saved_waypoints": len(t.get("waypoints") or [])} if isinstance(t, dict) else t
+            for t in strategy["targets"]]}}
     return plan
 
 
