@@ -22,6 +22,7 @@ import { ScanReview } from "./features/depth/ScanReview";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
 const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
 const PlanPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlanPreview")) : null;
+const PlansPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlansPreview")) : null;
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 const ReviewPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ReviewPreview")) : null;
@@ -277,6 +278,9 @@ export default function App() {
         )}
         {MapCardPreview && (
           <Route path="/dev/map-card" element={<React.Suspense fallback={null}><MapCardPreview /></React.Suspense>} />
+        )}
+        {PlansPreview && (
+          <Route path="/dev/plans" element={<React.Suspense fallback={null}><PlansPreview /></React.Suspense>} />
         )}
         {PlanPreview && (
           <Route path="/dev/plan" element={<React.Suspense fallback={null}><PlanPreview /></React.Suspense>} />

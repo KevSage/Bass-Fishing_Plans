@@ -76,7 +76,8 @@ class PlanWindowRouteTests(unittest.TestCase):
         self.assertEqual(kw["strategy_inputs"]["clarity"], "stained")
         self.assertEqual(kw["strategy_inputs"]["window"].minutes, 240)
         h = self.history[0]
-        self.assertEqual(h["inputs"], {"access": "kayak", "clarity": "stained", "mode": "lures", "primary": "jerkbait", "pivot": None})
+        self.assertEqual(h["inputs"], {"access": "kayak", "clarity": "stained", "mode": "lures", "primary": "jerkbait", "pivot": None,
+                                       "result": {"primary": None, "pivot": None}})
         self.assertTrue(h["planned_start"].startswith(self.start.isoformat()[:16]))
         plan = r.json()["plan"]
         self.assertEqual(plan["conditions"]["access_type"], "kayak")
@@ -87,7 +88,8 @@ class PlanWindowRouteTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertIsNone(self.calls[0]["strategy_inputs"])
         self.assertEqual(self.calls[0]["weather"]["wind_mph"], 3)
-        self.assertIsNone(self.history[0]["inputs"])
+        self.assertEqual(self.history[0]["inputs"]["mode"], "recommended")      # the list still learns the lures
+        self.assertIsNone(self.history[0]["planned_start"])
 
     def test_bad_windows_and_inputs_are_explained(self):
         e = self.start + timedelta(hours=1)

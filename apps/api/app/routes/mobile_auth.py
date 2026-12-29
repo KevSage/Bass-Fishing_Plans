@@ -1072,6 +1072,21 @@ async def mobile_plan_history(request: MobilePlanHistoryRequest, authorization: 
         return {"plans": [], "total": 0, "has_more": False, "error": str(e)}
 
 
+class DeletePlanRequest(BaseModel):
+    email: Optional[str] = None
+    plan_id: str
+
+
+@router.post("/delete-plan")
+async def mobile_delete_plan(request: DeletePlanRequest, authorization: Optional[str] = Header(None)):
+    """Remove a plan from the angler's Plans list (soft delete: a shared link keeps working)."""
+    email = await authenticated_email(request.email, authorization, "delete-plan")
+    from app.services.plan_history import PlanHistoryStore
+    if not PlanHistoryStore().soft_delete_plan(request.plan_id, email):
+        raise HTTPException(status_code=404, detail="Plan not found")
+    return {"deleted": True}
+
+
 # =============================================================================
 # PUSH NOTIFICATION DEVICE REGISTRATION
 # =============================================================================
