@@ -7,7 +7,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 
-const HIDDEN_ON = ["/members", "/lake-builder", "/sign-in", "/sign-up"];
+const HIDDEN_ON = ["/members", "/lake-builder", "/sign-in", "/sign-up", "/dev/fish"];
 
 export default function BackToSession() {
   const s = useSession();

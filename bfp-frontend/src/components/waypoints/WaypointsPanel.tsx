@@ -41,8 +41,13 @@ import { drawGuide, drawHighlight, drawSim, drawWaypoints, removeWaypointLayers,
 import { useLiveFix } from "./useLiveFix";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { ABOVE_DOCK, BELOW_HEADER } from "@/components/finder/FinderOverlay";
+import { useFishLayers } from "@/lib/fish-layers";
 
-type Props = { map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean };
+type Props = {
+  map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean;
+  /** Fish Mode (features/fish): Layers can hide waypoints; the top card leaves room for the map rail. */
+  dock?: boolean;
+};
 
 type Sheet =
   | { kind: "list" }
@@ -52,7 +57,9 @@ type Sheet =
 
 type Placing = { mode: "new" } | { mode: "move"; id: string } | { mode: "sim" };
 
-export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
+export default function WaypointsPanel({ map, mapReady, inSession, dock = false }: Props) {
+  const layers = useFishLayers();
+  const pinsOn = !(dock && inSession) || layers.waypoints;
   const { waypoints, target, pending, lastSyncOk } = useWaypoints();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [placing, setPlacing] = useState<Placing | null>(null);
@@ -103,8 +110,8 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
   // Dots on the map (and again after a style reload). Hidden types are left
   // out, except the Cast Guide target and the highlighted point.
   const shown = useMemo(
-    () => waypoints.filter((w) => isShown(w, hiddenTypes) || w.id === target?.id || w.id === hl),
-    [waypoints, hiddenTypes, target?.id, hl],
+    () => waypoints.filter((w) => (pinsOn && isShown(w, hiddenTypes)) || w.id === target?.id || w.id === hl),
+    [waypoints, hiddenTypes, target?.id, hl, pinsOn],
   );
   useEffect(() => {
     if (!map || !mapReady) return;
@@ -304,7 +311,7 @@ export default function WaypointsPanel({ map, mapReady, inSession }: Props) {
       )}
 
       {guiding && target && !sheet && !focus && (
-        <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession} chart={chart}
+        <CastGuideCard target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} inSession={inSession} dock={dock} chart={chart}
           onRange={(yd) => setRangeYd(saveRangeYd(yd))} onStop={() => void setTarget(null)}
           onOpen={() => setSheet({ kind: "detail", id: target.id })} onProfile={() => setSheet({ kind: "profile" })} onFocus={() => setMapTools({ focus: true })} />
       )}
@@ -359,6 +366,7 @@ const BEYOND = "#ffb020";
 
 function CastGuideCard(p: {
   target: Waypoint; fix: ReturnType<typeof useLiveFix>["fix"]; ageMs: number | null; denied: boolean; rangeYd: number; inSession: boolean;
+  dock?: boolean;
   chart: DepthModel | null;
   onRange: (yd: number) => void; onStop: () => void; onOpen: () => void; onProfile: () => void; onFocus: () => void;
 }) {
@@ -366,7 +374,9 @@ function CastGuideCard(p: {
   const [custom, setCustom] = useState(false);
   const { status: compass, heading } = useHeading();
   const clockOn = compass === "on" || compass === "asking";
-  const pos = p.inSession ? { top: `calc(${BELOW_HEADER} + 52px)` } : { bottom: ABOVE_DOCK };
+  const pos = p.inSession
+    ? { top: `calc(${BELOW_HEADER} + 52px)`, ...(p.dock ? { right: 78 } : {}) }   // clear of the Fish Mode rail
+    : { bottom: ABOVE_DOCK };
   const depth = targetDepth(p.target, p.chart);
   const has = g.state === "ok" || g.state === "weak" || g.state === "stale";
 

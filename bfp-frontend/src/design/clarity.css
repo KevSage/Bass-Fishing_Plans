@@ -365,3 +365,53 @@
 .c2-actdot { width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; background: var(--muted); }
 .c2-actdot--defensive { background: #F87171; } .c2-actdot--selective { background: #FB923C; }
 .c2-actdot--opportunistic { background: #FACC15; } .c2-actdot--active { background: #4ADE80; } .c2-actdot--aggressive { background: #22D3EE; }
+
+/* ---- Fish Mode (features/fish): top bar, map rail, dock ---------------------------- */
+.c2.c2-fish, .c2.c2-fish-top { background: none; min-height: 0; }
+.c2-fish-backdrop { z-index: 3000; }
+.c2-fish-top { position: fixed; z-index: 31; left: var(--gutter); right: var(--gutter); top: calc(env(safe-area-inset-top, 0px) + 8px);
+  display: flex; align-items: flex-start; gap: 12px; pointer-events: none; }
+.c2-fish-top::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: calc(env(safe-area-inset-top, 0px) + 110px);
+  background: linear-gradient(rgba(4, 8, 14, 0.72), rgba(4, 8, 14, 0)); z-index: -1; pointer-events: none; }
+.c2-fish-top__text { flex: 1; min-width: 0; }
+.c2-fish-top__text > * { pointer-events: auto; }
+.c2-fish-top__lake { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.c2-fish-top__status { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 2px; font-size: 17px; font-weight: 600;
+  color: var(--text); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); font-variant-numeric: tabular-nums; }
+.c2-fish-top__dot { width: 10px; height: 10px; border-radius: 5px; box-shadow: 0 0 8px currentColor; flex: none; }
+.c2-fish-top__more { pointer-events: auto; width: 46px; height: 46px; border-radius: 23px; flex: none; display: flex; align-items: center; justify-content: center;
+  background: rgba(8, 15, 23, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(238, 242, 247, 0.16); }
+
+.c2-fish-rail { position: fixed; z-index: 28; right: var(--gutter); top: calc(env(safe-area-inset-top, 0px) + 66px);
+  display: flex; flex-direction: column; align-items: center; padding: 4px 0; width: 52px; border-radius: 26px;
+  background: rgba(8, 15, 23, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(238, 242, 247, 0.16); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.c2-fish-rail__btn { width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.c2-fish-rail__btn:active { background: rgba(238, 242, 247, 0.12); }
+
+.c2-fish-dock { position: fixed; z-index: 1000; left: 12px; right: 12px; max-width: 520px; margin: 0 auto; height: 76px;
+  display: grid; grid-template-columns: 1fr 1fr 76px 2fr; align-items: center; padding: 0 6px; border-radius: 38px;
+  background: rgba(8, 15, 23, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(238, 242, 247, 0.14); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.c2-fish-dock__group { display: contents; }
+.c2-fish-dock__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 60px;
+  font-size: 12px; font-weight: 600; color: var(--text); border-radius: 16px; }
+.c2-fish-dock__btn:active { background: rgba(238, 242, 247, 0.1); }
+.c2-fish-dock__shutter { justify-self: center; width: 64px; height: 64px; border-radius: 32px; display: flex; align-items: center; justify-content: center;
+  color: var(--cyan); border: 3px solid #fff; background: rgba(8, 15, 23, 0.6); box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.12); }
+.c2-fish-dock__shutter:active { transform: scale(0.96); }
+.c2-fish-notice { position: fixed; z-index: 32; left: var(--gutter); right: 80px; top: calc(env(safe-area-inset-top, 0px) + 96px);
+  padding: 10px 14px; border-radius: var(--r-md); font-size: 14px; color: var(--amber); background: rgba(8, 15, 23, 0.9); }
+.c2-fish-band { width: 22px; height: 14px; border-radius: 3px; flex: none; background: linear-gradient(#ffd166 0 30%, #ffb020 30% 70%, #ff7a1a 70%); }
+.c2-fish-timeline { margin: 0; padding-left: 18px; display: grid; gap: 8px; line-height: 1.45; }
+
+/* Switch (list rows) */
+.c2-switch { position: relative; width: 44px; height: 26px; border-radius: 13px; flex: none; background: rgba(238, 242, 247, 0.2); transition: background 0.15s; }
+.c2-switch > span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: transform 0.15s; }
+.c2-switch.is-on { background: var(--blue); }
+.c2-switch.is-on > span { transform: translateX(18px); }
+@media (prefers-reduced-motion: reduce) { .c2-switch, .c2-switch > span { transition: none; } }
+
+/* Fish Mode owns the map controls: hide Mapbox's own zoom/locate buttons */
+body.c2-fishing .mapboxgl-ctrl-top-right { display: none !important; }

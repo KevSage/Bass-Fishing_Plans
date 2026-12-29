@@ -27,6 +27,9 @@ import { pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
 import DepthBandControl from "@/components/depth/DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
+import { setMapTools, useMapTools } from "@/lib/map-tools";
+import { useFishLayers } from "@/lib/fish-layers";
+import { FishTop } from "@/features/fish/FishTop";
 
 type Mode = "instruments" | "hybrid" | "map";
 const LS_MODE = "bc_finder_mode";
@@ -36,7 +39,7 @@ const TRAIL_SRC = "session-trail";
 const STALE_FIX_MS = 15 * 1000;
 
 // Bottom toolbar (.members-navigation-container) is ~80px tall; see members.css.
-const DOCK_BOTTOM = isNativePlatform() ? "max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px))" : "calc(env(safe-area-inset-bottom, 0px) + 30px)";
+export const DOCK_BOTTOM = isNativePlatform() ? "max(6px, calc(env(safe-area-inset-bottom, 0px) - 4px))" : "calc(env(safe-area-inset-bottom, 0px) + 30px)";
 export const ABOVE_DOCK = `calc(${DOCK_BOTTOM} + 88px)`;
 export const BELOW_HEADER = "calc(env(safe-area-inset-top, 0px) + 66px)";
 
@@ -164,16 +167,23 @@ type Props = {
   map: mapboxgl.Map | null;
   mapReady: boolean;
   onOpenOverview: () => void;
+  /** Clarity 2.0 Fish Mode: lake + timer bar on top (session controls under the timer),
+   *  dock and map rail elsewhere (features/fish). Off: the original glass header. */
+  dock?: boolean;
 };
 
-export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) {
+export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = false }: Props) {
   const s = useSession();
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setModeState] = useState<Mode>(() => (lsGet(LS_MODE, "hybrid") as Mode));
   const [keepAwake, setKeepAwakeState] = useState(() => lsGet(LS_AWAKE, "1") === "1");
   const [menu, setMenu] = useState(false);
-  const [follow, setFollow] = useState(true);
+  // Follow lives in map-tools so the Fish Mode rail (Locate, Fit lake) can change it
+  const { follow, bandOpen: bandRequested } = useMapTools();
+  const setFollow = (v: boolean) => setMapTools({ follow: v });
+  const layers = useFishLayers();
+  const depthShown = !dock || layers.depth;
   const [, tick] = useState(0);
   const [tapped, setTapped] = useState<{ text: string; until: number } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -222,6 +232,10 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
   const depthKey = s.depthLake ? `${s.depthLake.id}:${s.level?.surface_ft ?? s.level?.level_ft ?? ""}` : "";
   useEffect(() => {
     if (!map || !mapReady || !visible) return;
+    if (!depthShown) {
+      removeDepthLayers(map);
+      return;
+    }
     const m = getSessionDepthModel();
     if (!m) return;
     drawDepthLayers(map, m, getDepthBand());
@@ -234,14 +248,26 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
       map.off("style.load", redraw);
       removeDepthLayers(map);
     };
-  }, [map, mapReady, visible, depthKey, s.reading.state === "loading"]);
+  }, [map, mapReady, visible, depthKey, s.reading.state === "loading", depthShown]);
 
   // Band changed: redraw in place (no layer teardown).
   useEffect(() => {
-    if (!map || !mapReady || !visible) return;
+    if (!map || !mapReady || !visible || !depthShown) return;
     const m = getSessionDepthModel();
     if (m) drawDepthLayers(map, m, band);
-  }, [map, mapReady, visible, band]);
+  }, [map, mapReady, visible, band, depthShown]);
+
+  // Fish Mode's Layers sheet asks for the depth band editor
+  useEffect(() => {
+    if (!dock || !bandRequested) return;
+    setBandOpen(true);
+    setMapTools({ bandOpen: false });
+  }, [dock, bandRequested]);
+
+  // A new session starts by following you
+  useEffect(() => {
+    if (s.id) setMapTools({ follow: true });
+  }, [s.id]);
 
   // Trail line
   const trailGeo = useMemo(() => ({
@@ -497,7 +523,27 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview }: Props) 
     );
   }
 
-  const header = (
+  const header = dock && running ? (
+    <FishTop
+      lakeName={lakeName}
+      status={s.status === "paused" ? "paused" : "active"}
+      preview={s.preview}
+      fishingSeconds={d.elapsed_s - d.paused_s}
+      distanceMi={s.distanceM / 1609.34}
+      mode={mode}
+      setMode={setMode}
+      keepAwake={keepAwake}
+      toggleAwake={() => { const v = !keepAwake; setKeepAwakeState(v); lsSet(LS_AWAKE, v ? "1" : "0"); }}
+      pause={pauseSession}
+      resume={resumeSession}
+      onConditions={onOpenOverview}
+      bandText={band.on ? `${bandLabel(band)} highlighted` : null}
+      onBand={s.depthLake ? () => setBandOpen(true) : undefined}
+      onDepthCheck={!s.preview && s.depthLake ? () => setCheckValue("") : undefined}
+      onName={unidentified && !s.nameDismissed && !s.preview ? () => setNaming("") : undefined}
+      end={() => void endSession()}
+    />
+  ) : (
     <div style={st.header}>
       <span style={{ ...st.liveDot, background: s.preview ? "#a78bfa" : s.status === "paused" ? "#fbbf24" : "#22c55e" }} />
       <span style={st.headerName}>{s.preview ? "Preview · " : ""}{lakeName}</span>

@@ -18,6 +18,9 @@ import { getLiveWeather } from "@/lib/live-weather";
 import FinderOverlay from "@/components/finder/FinderOverlay";
 import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
 import MapToolsMenu from "@/components/MapToolsMenu";
+import { FishDock } from "@/features/fish/FishDock";
+import { useFishLayers } from "@/lib/fish-layers";
+import { openCapture } from "@/lib/capture";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import FinderLakeBlock from "@/components/finder/FinderLakeBlock";
 import { useSession, sessionVisible, sessionRunning } from "@/lib/session/useSession";
@@ -986,6 +989,9 @@ export function Members() {
   // Clarity 2.0 shell: the Explore map shows a glass card for the selected water;
   // opened from "Find your home water", its action is "Set as home water".
   const shell = useNewShell();
+  // Clarity 2.0 Fish Mode while a session runs (dock + rail replace the old toolbar)
+  const fishDock = shell && finderRunning;
+  const fishLayers = useFishLayers();
   const [setupHome, setSetupHome] = useState<boolean>(() => !!location.state?.setupHome);
 
   // Clarity 2.0 tabs: Fish (no session running) and Plans → "Plan a trip" open the
@@ -1315,6 +1321,16 @@ export function Members() {
     return match;
   };
 
+  // The session's water, anchored at its first track point (or a ~1 km rounded fix) so it
+  // doesn't change with every GPS fix. Unnamed water has no lake to file catches under.
+  const sessId = finderRunning ? finderSession.identity : null;
+  const anchor = finderSession.trail[0] ||
+    (finderSession.lastFix ? { lat: Math.round(finderSession.lastFix.lat * 100) / 100, lng: Math.round(finderSession.lastFix.lng * 100) / 100 } : null);
+  const sessionLake = useMemo<ActiveLake | null>(() => {
+    if (!sessId || sessId.lakeType === "unidentified" || !sessId.lakeName || !anchor) return null;
+    return { name: sessId.lakeName, lat: anchor.lat, lng: anchor.lng, ...(sessId.lakeId ? { id: sessId.lakeId } : {}) };
+  }, [sessId?.lakeName, sessId?.lakeId, sessId?.lakeType, anchor?.lat, anchor?.lng]);
+
   const activeLake = useMemo<ActiveLake | null>(() => {
     if (currentFavorite)
       return {
@@ -1329,8 +1345,10 @@ export function Members() {
         lat: selectedCoords.lat,
         lng: selectedCoords.lng,
       };
+    // Fishing with no lake picked on the map: the session's water (Fish Mode catch log + pins)
+    if (sessionLake) return sessionLake;
     return null;
-  }, [currentFavorite, waterName, selectedCoords]);
+  }, [currentFavorite, waterName, selectedCoords, sessionLake]);
 
   const catchLog = useCatchLog(activeLake);
   const isCatchLogOpenRef = useRef(false);
@@ -1451,7 +1469,8 @@ export function Members() {
     if (!map || !mapReady) return;
 
     // Use direct global cache read instead of React state
-    const catches = getFilteredCatches();
+    // Fish Mode's Layers sheet can hide catch pins (visibility only)
+    const catches = shell && finderVisible && !fishLayers.catches ? [] : getFilteredCatches();
 
     console.log('[Members] Creating catch markers:', {
       catchesFromGlobalCache: catches.length,
@@ -1471,7 +1490,7 @@ export function Members() {
     return () => {
       removeCatchMarkers(catchMarkersRef.current);
     };
-  }, [getFilteredCatches, catchLog.lakeCatches, mapReady, activeLake, forceUpdate]);
+  }, [getFilteredCatches, catchLog.lakeCatches, mapReady, activeLake, forceUpdate, fishLayers.catches, finderVisible]);
 
   // --- WEATHER EFFECTS & CACHING ---
 
@@ -1577,6 +1596,7 @@ export function Members() {
       "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn",
       "mapbox://styles/mapbox/dark-v11", // Keep old dark as fallback
       "mapbox://styles/mapbox/outdoors-v12",
+      "mapbox://styles/mapbox/satellite-streets-v12",   // Explore / Fish Mode Layers
     ];
     const defaultStyle = "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn";
     let savedMapStyle = localStorage.getItem("bc_mapbox_style");
@@ -2630,8 +2650,8 @@ export function Members() {
       </div>
 
       {!finderVisible && <DepthPanel map={mapRef.current} mapReady={mapReady} email={nativeAuth.userEmail} />}
-      <WaypointsPanel map={mapRef.current} mapReady={mapReady} inSession={finderVisible} />
-      <MapToolsMenu inSession={finderVisible} />
+      <WaypointsPanel map={mapRef.current} mapReady={mapReady} inSession={finderVisible} dock={fishDock} />
+      {!fishDock && <MapToolsMenu inSession={finderVisible} />}
 
       <CatchLogModal
         {...catchLog}
@@ -2835,7 +2855,12 @@ export function Members() {
       )}
 
       {/* FINDER SESSION (instruments / hybrid / map) */}
-      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} />
+      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} />
+
+      {/* Clarity 2.0 Fish Mode: Waypoints · Plan | Camera | Catch log, map rail */}
+      {fishDock && !catchLog.isOpen && !showWeather && (
+        <FishDock map={mapRef.current} onCamera={() => openCapture("camera")} onCatchLog={() => catchLog.open()} />
+      )}
 
       {/* Clarity 2.0 Explore map: glass card for the selected water (replaces nothing in today's app) */}
       {shell && selectedCoords && !finderVisible && !showWeather &&
@@ -3025,7 +3050,7 @@ export function Members() {
           );
         })()}
 
-      {!catchLog.isOpen && (
+      {!catchLog.isOpen && !fishDock && (
         <div
           className={`members-navigation-container ${showFavorites ? "expanded" : ""} ${isNativePlatform() ? "native-ios" : ""}`}
         >
