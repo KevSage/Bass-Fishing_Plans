@@ -29,6 +29,7 @@ import { getApiBaseUrl } from "@/lib/platform";
 import { getAuth } from "@/lib/nativeAuthStorage";
 import { getLiveWeather, currentWind } from "@/lib/live-weather";
 import { createLocationSource, type Fix, type LocationSource } from "./location-source";
+import { departure, NO_DEPARTURE, NO_OUTLINE_AWAY_M, type Departure } from "./departure";
 
 // ---------------------------------------------------------------- types
 export type LakeType = "known" | "custom" | "usgs" | "unidentified";
@@ -90,6 +91,8 @@ export type SessionState = {
   precise: boolean;
   offLakeCount: number;
   leftLake: boolean;              // UI: "You've left the lake" prompt
+  departure: Departure;           // when the angler went off the water (auto end, lib/session/departure)
+  endedReason: "left_lake" | null;
   nameDismissed: boolean;
   recoverable: boolean;           // UI: "Resume session?" prompt after relaunch
   error: string | null;
@@ -123,6 +126,7 @@ function initial(): SessionState {
     pausedAt: null, pausedMs: 0, unrecordedMs: 0, hiddenSince: null, lastFix: null,
     reading: EMPTY_READING, speedMph: null, distanceM: 0, trail: [], trace: [], depthLake: null,
     level: null, weather: null, locationSource: null, precise: true, offLakeCount: 0, leftLake: false,
+    departure: NO_DEPARTURE, endedReason: null,
     nameDismissed: false, recoverable: false, error: null, pendingSync: 0,
   };
 }
@@ -130,6 +134,7 @@ function initial(): SessionState {
 // ---------------------------------------------------------------- module state
 let state: SessionState = initial();
 let model: DepthModel | null = null;
+let autoEndAt: number | null = null;     // set by onFix when the angler has left the lake
 let source: LocationSource | null = null;
 const listeners = new Set<(s: SessionState) => void>();
 let timers: number[] = [];
@@ -454,7 +459,7 @@ function onFix(fix: Fix, live = true) {
   trace = [...trace, { ts: fix.ts, depth }];
 
   // Left the lake? (only when we can tell)
-  let { offLakeCount, leftLake } = state;
+  let { offLakeCount, leftLake, departure: dep } = state;
   if ((fix.acc ?? 0) <= GPS_SUPPRESS_M) {
     const on = isOnLake(fix, state.identity);
     if (on === false) {
@@ -463,9 +468,23 @@ function onFix(fix: Fix, live = true) {
     } else if (on === true) {
       offLakeCount = 0;
     }
+    // Auto end: distance from the shoreline when we have one; for water we can't judge,
+    // only far from where the session started counts as gone.
+    const rings = state.identity?.outline;
+    let onWater: boolean | null = on;
+    let awayM: number | null = null;
+    if (on === false) awayM = rings && rings.length ? distToRings(fix, rings) : (anchor ? metersBetween(anchor, fix) : null);
+    if (on === null && anchor) {
+      awayM = metersBetween(anchor, fix);
+      onWater = awayM <= NO_OUTLINE_AWAY_M;
+    }
+    const r = departure(dep, fix.ts, onWater, awayM);
+    dep = r.next;
+    if (r.endAt != null && !state.preview && (state.status === "active" || state.status === "paused")) autoEndAt = r.endAt;
   }
 
-  state = { ...state, lastFix: fix, reading, speedMph: mph, distanceM, trail: nextTrail, trace, offLakeCount, leftLake };
+  state = { ...state, lastFix: fix, reading, speedMph: mph, distanceM, trail: nextTrail, trace, offLakeCount, leftLake, departure: dep };
+  if (autoEndAt != null) { const at = autoEndAt; autoEndAt = null; void endSession({ at, reason: "left_lake" }); return; }
   if (live) emit(true);
 }
 
@@ -651,7 +670,8 @@ export function resumeSession() {
   queueHeader(false);
 }
 
-export async function endSession(): Promise<void> {
+/** End the session. `at`: when it really ended (the angler left the lake), else now. */
+export async function endSession(opts: { at?: number; reason?: "left_lake" } = {}): Promise<void> {
   if (state.status === "idle" || state.status === "ended") return;
   stopTimers();
   if (state.preview) {
@@ -664,11 +684,12 @@ export async function endSession(): Promise<void> {
   rest.sort((a, b) => a.ts - b.ts).forEach((f) => onFix(f, false));
   void setAwakeReason("session", false);   // re-applies Cast Guide's hold, if any (native stop() cleared it)
   source = null;
-  const now = state.lastFix && state.recoverable ? state.lastFix.ts : Date.now();
+  const now = opts.at ?? (state.lastFix && state.recoverable ? state.lastFix.ts : Date.now());
   const pausedMs = state.pausedMs + (state.pausedAt ? now - state.pausedAt : 0);
   const unrecordedMs = state.unrecordedMs + (state.hiddenSince ? now - state.hiddenSince : 0);
-  state = { ...state, status: "ended", endedAt: now, pausedAt: null, pausedMs, hiddenSince: null, unrecordedMs, recoverable: false };
-  addEvent("end", { ...durations(now), distance_m: Math.round(state.distanceM) }, now);
+  state = { ...state, status: "ended", endedAt: now, pausedAt: null, pausedMs, hiddenSince: null, unrecordedMs, recoverable: false,
+    endedReason: opts.reason ?? null };
+  addEvent("end", { ...durations(now), distance_m: Math.round(state.distanceM), ...(opts.reason ? { reason: opts.reason } : {}) }, now);
   queueHeader(true);
   emit();
   await syncNow();
