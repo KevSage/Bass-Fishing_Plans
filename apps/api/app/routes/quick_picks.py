@@ -48,7 +48,7 @@ async def get_quick_picks(
 WEATHER_FIELDS = ("temp_f", "feels_like_f", "sky_condition", "cloud_pct", "wind_mph", "wind_gust_mph", "wind_deg",
                   "wind_direction", "pressure_mb", "pressure_trend", "temp_trend", "water_temp_f",
                   "estimated_water_temp_f", "water_temp_source", "sunrise", "sunset", "timezone_offset",
-                  "humidity", "sunriseTime", "sunsetTime")
+                  "humidity", "sunriseTime", "sunsetTime", "uv_index", "visibility_miles", "precipitation_1h")
 
 
 @router.get("/mobile-auth/lake-home")
