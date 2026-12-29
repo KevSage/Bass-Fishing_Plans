@@ -1545,6 +1545,8 @@ async def mobile_delete_catch(request: MobileDeleteCatchRequest, authorization: 
     try:
         deleted = catch_store.delete(request.catch_id, request.email)
         if deleted:
+            from app.routes.media import delete_media_for_catch
+            delete_media_for_catch(request.email, request.catch_id)   # its highlight clips go with it
             return {"success": True, "deleted_id": request.catch_id}
         else:
             return {"success": False, "error": "Catch not found or not owned by user"}

@@ -375,6 +375,8 @@ async def delete_catch(
     
     if not deleted:
         raise HTTPException(status_code=404, detail="Catch not found")
+    from app.routes.media import delete_media_for_catch
+    delete_media_for_catch(email, catch_id)   # its highlight clips go with it
     
     # If this was a custom lake catch, decrement count
     if catch.lake_type == "custom" and catch.lake_id:
