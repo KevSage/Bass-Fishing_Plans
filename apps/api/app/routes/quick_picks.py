@@ -98,3 +98,80 @@ async def lake_home(
         "picks": picks["picks"],
         "conditions": picks["conditions"],
     }
+
+
+@router.get("/mobile-auth/plan-strategy")
+async def plan_strategy(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    start: Optional[str] = None,
+    end: Optional[str] = None,
+    access: str = "boat",
+    clarity: str = "unknown",
+    primary: Optional[str] = None,
+    pivot: Optional[str] = None,
+    lake_key: Optional[str] = None,
+    lake_name: Optional[str] = None,
+    email: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+):
+    """Preview of the target-first strategy a generated plan would be built on (engine/strategy.py):
+    targets (identified from the angler's waypoints, else exploratory), primary and pivot lures,
+    and checkpoints inside the window. Deterministic: no AI call, no plan credit. Pro.
+    start/end are ISO times with an offset; default = now for 4 hours, lake-local."""
+    from datetime import date, datetime, timedelta, timezone
+    from app.engine.conditions import derive
+    from app.engine.quick_picks import PHASE_ALIASES
+    from app.engine.strategy import Evidence, Window, select_strategy
+    from app.canon.target_definitions import filter_targets_by_access
+    from app.services.entitlements import is_pro
+    from app.services.weather import get_weather_snapshot
+    from app.utils.season_selector import get_season
+
+    owner = await authenticated_email(email, authorization, "plan-strategy")
+    if not owner or not is_pro(owner):
+        raise HTTPException(status_code=403, detail="Plan strategy is part of Clarity Pro")
+    access = access.lower().strip()
+    if access not in ("boat", "bank", "kayak"):
+        raise HTTPException(status_code=400, detail="access must be boat, bank or kayak")
+    clarity = clarity.lower().strip()
+    if clarity not in ("clear", "stained", "muddy", "unknown"):
+        raise HTTPException(status_code=400, detail="clarity must be clear, stained, muddy or unknown")
+
+    try:
+        weather = await get_weather_snapshot(lat, lon)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=f"Weather unavailable: {e}")
+    tz = timezone(timedelta(seconds=int(weather.get("timezone_offset") or 0)))
+    try:
+        s = datetime.fromisoformat(start).astimezone(tz) if start else datetime.now(tz).replace(second=0, microsecond=0)
+        e = datetime.fromisoformat(end).astimezone(tz) if end else s + timedelta(hours=4)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="start and end must be ISO times")
+    if e <= s:
+        raise HTTPException(status_code=400, detail="the fishing window must end after it starts")
+
+    phase = PHASE_ALIASES.get(str(get_season(s.date(), lat, lon, weather=weather)).lower(), "")
+    c = derive(weather, phase, "boat" if access == "kayak" else access)   # kayak: boat rules, limited travel
+    clarity_source = "inferred from recent weather"
+    if clarity != "unknown":
+        from dataclasses import replace
+        c = replace(c, clarity=clarity)
+        clarity_source = "you chose it"
+
+    ev = Evidence()
+    if lake_key:
+        from app.services.waypoints import WaypointStore
+        from app.services.catches import CatchStore
+        ev.waypoints = [w for w in WaypointStore().list(owner) if w.get("lake_key") == lake_key]
+        ev.catch_lures = [x.lure for x in CatchStore().list_by_user(owner, limit=50, lake_key=lake_key) if x.lure]
+
+    try:
+        result = select_strategy(c, window=Window(s, e), evidence=ev,
+                                 allowed_targets=filter_targets_by_access("bank") if access == "bank" else None,
+                                 user_primary=primary, user_pivot=pivot, lake_name=lake_name,
+                                 limited_travel=access == "kayak")
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    return {**result, "access": access, "clarity_source": clarity_source,
+            "evidence_used": {"waypoints": len(ev.waypoints), "catches": len(ev.catch_lures)}}
