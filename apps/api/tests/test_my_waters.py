@@ -87,6 +87,27 @@ class MyWatersTests(unittest.TestCase):
         self.assertLessEqual(len(out), OUTLINE_POINTS)
         self.assertEqual(out[0], [-84.0, 34.0])
 
+    def test_detailed_trace_beats_official_outline(self):
+        """A 500-point hand-traced catalog shoreline is drawn instead of the USGS outline; a
+        rough trace still gives way to it (Dec 28 2026)."""
+        import math
+        from unittest import mock
+        from app.services import my_waters
+        ring = [{"lat": 33.66 + 0.01 * math.sin(2 * math.pi * i / 500) * (1 + 0.3 * math.sin(i / 7)),
+                 "lng": -83.60 + 0.015 * math.cos(2 * math.pi * i / 500)} for i in range(500)]
+        official = [[-83.6, 33.65], [-83.59, 33.67], [-83.61, 33.67]]
+        for anchors, want in ((ring, "curated"), ([{"lat": 33.66, "lng": -83.6}] * 8, "official")):
+            lake = dict(CATALOG[0], anchors=anchors, usgs_gnis_id="00331445")
+            with mock.patch.object(my_waters, "_catalog_lake", lambda keys, fav: lake), \
+                 mock.patch.object(my_waters, "official_outline", lambda **kw: official):
+                hl = next(x for x in self.waters()["waters"] if x["name"] == "Hard Labor Creek Reservoir")
+            self.assertEqual(hl["outline_source"], want)
+            if want == "curated":
+                self.assertGreater(len(hl["outline"]), 100)               # the shape survives
+                self.assertLessEqual(len(hl["outline"]), my_waters.OUTLINE_POINTS)
+            else:
+                self.assertEqual(hl["outline"], official)
+
     def test_order_is_saved_and_unlisted_waters_follow(self):
         from app.services.my_waters import set_order
         out = set_order(ME, [{"lake_type": "custom", "lake_id": self.cid},
