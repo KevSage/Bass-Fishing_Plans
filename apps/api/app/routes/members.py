@@ -286,19 +286,17 @@ async def get_plan_history(
     email = await verify_clerk_session(authorization)
     
     limit = min(limit, 50)
-    thirty_days_ago = datetime.now(timezone.utc) - timedelta(days=30)
-    
+
+    # Every kept plan (plans are no longer purged after 30 days)
     plans = plan_history_store.get_user_plans(
         email=email,
-        since=thirty_days_ago,
         limit=limit,
         offset=offset,
         include_deleted=False
     )
-    
+
     total = plan_history_store.count_user_plans(
         email=email,
-        since=thirty_days_ago,
         include_deleted=False
     )
     
