@@ -607,7 +607,9 @@ async def mobile_list_catches(request: MobileCatchesRequest, authorization: Opti
     try:
         page = catch_store.page(request.email, request.limit, request.offset, request.lake_key)
         # total = all of the user's catches (was the size of this page); has_more/next_offset to page
-        return {**page, "catches": [asdict(c) for c in page["catches"]]}
+        # Photos are private: each comes back as an expiring signed link
+        from app.services.storage import sign_media
+        return {**page, "catches": sign_media([asdict(c) for c in page["catches"]])}
     except Exception as e:
         print(f"[mobile_auth] catches error: {e}")
         return {"catches": [], "total": 0, "error": str(e)}

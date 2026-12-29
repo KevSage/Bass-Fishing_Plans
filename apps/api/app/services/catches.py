@@ -508,8 +508,9 @@ class CatchStore:
         # "Hard Labor Creek Reservoir " and "Hard Labor Creek Reservoir" must be one lake
         lake_name = lake_name.strip() if isinstance(lake_name, str) else lake_name
         # Inline base64 photos go to object storage; the row keeps only the URL
-        from app.services.storage import externalize_photo
-        photo_url = externalize_photo(photo_url)
+        # A signed link sent back by the app becomes the photo's stable name again
+        from app.services.storage import canonical_photo_url, externalize_photo
+        photo_url = externalize_photo(canonical_photo_url(photo_url))
 
         # Check for duplicate before creating
         existing_id = (self.find_by_client_id(email_norm, client_id) if client_id
@@ -749,6 +750,9 @@ class CatchStore:
                 updates["lat"], updates["lng"] = cl
         if isinstance(updates.get("lake_name"), str):
             updates["lake_name"] = updates["lake_name"].strip()
+        if isinstance(updates.get("photo_url"), str):
+            from app.services.storage import canonical_photo_url
+            updates["photo_url"] = canonical_photo_url(updates["photo_url"])
         if isinstance(updates.get("photo_url"), str) and updates["photo_url"].startswith("data:image/"):
             from app.services.storage import externalize_photo
             updates["photo_url"] = externalize_photo(updates["photo_url"])

@@ -54,12 +54,13 @@ async def list_trips(
         trips = [t for t in trips if t["date"].startswith(f"{year:04d}-")]
     page = trips[offset:offset + limit]
     has_more = offset + len(page) < len(trips)
+    from app.services.storage import sign_media
     return {
-        "trips": page,
+        "trips": sign_media(page),
         "total": len(trips),
         "has_more": has_more,
         "next_offset": offset + len(page) if has_more else None,
-        "best_days": best_days(trips),
+        "best_days": sign_media(best_days(trips)),
         "note": "Logged catches only. Catch times aren't fishing time; recorded time comes from Finder sessions.",
     }
 
@@ -82,4 +83,5 @@ async def get_trip(trip_id: str, email: Optional[str] = None, authorization: Opt
         s = SessionStore().get(trip["session_id"])
         if s and s.get("email") == owner:
             track = _thin(SessionStore._public(s, include_track=True).get("track"))
-    return {**trip, "catches": catches, "track": track}
+    from app.services.storage import sign_media
+    return sign_media({**trip, "catches": catches, "track": track})

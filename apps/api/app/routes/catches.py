@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from app.routes.members import verify_clerk_session
 from app.services.catches import CatchStore, location_source_for_update
+from app.services.storage import signed_media_url
 from app.services.custom_lakes import CustomLakeStore
 from app.services.catch_weather import schedule_fill, provenance_for_update
 
@@ -181,7 +182,7 @@ async def list_catches(
                 lure=c.lure,
                 color=c.color,
                 notes=c.notes,
-                photo_url=c.photo_url,
+                photo_url=signed_media_url(c.photo_url),
                 lat=c.lat,
                 lng=c.lng,
                 lake_id=c.lake_id,
@@ -239,7 +240,7 @@ async def get_catch(
             lure=catch.lure,
             color=catch.color,
             notes=catch.notes,
-            photo_url=catch.photo_url,
+            photo_url=signed_media_url(catch.photo_url),
             lat=catch.lat,
             lng=catch.lng,
             lake_id=catch.lake_id,
@@ -330,7 +331,7 @@ async def update_catch(
             lure=updated_catch.lure,
             color=updated_catch.color,
             notes=updated_catch.notes,
-            photo_url=updated_catch.photo_url,
+            photo_url=signed_media_url(updated_catch.photo_url),
             lat=updated_catch.lat,
             lng=updated_catch.lng,
             lake_id=updated_catch.lake_id,
@@ -413,7 +414,7 @@ async def list_catches_by_lake(
                 lure=c.lure,
                 color=c.color,
                 notes=c.notes,
-                photo_url=c.photo_url,
+                photo_url=signed_media_url(c.photo_url),
                 lat=c.lat,
                 lng=c.lng,
                 lake_id=c.lake_id,

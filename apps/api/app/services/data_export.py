@@ -22,7 +22,8 @@ Left out:
     settings are included).
   - Payment records kept after deletion (StoreKit transactions, Stripe webhook
     logs) aren't part of the account's data tables; the subscriber record is.
-  - Photos are linked by URL in catches.csv, not copied into the ZIP.
+  - Photos are copied into photos/ (the bucket is private; links would expire).
+    catches.csv names each catch's file in photo_file.
 """
 
 from __future__ import annotations
@@ -43,8 +44,10 @@ DROP_COLUMNS = {"device_tokens": {"token", "device_token"}}
 CATCH_COLUMNS = [
     "date", "time", "species", "weight", "length", "lure", "color", "notes", "lake_name", "city", "state",
     "lat", "lng", "temp", "wind_speed", "wind_direction", "pressure", "sky_condition", "water_temp",
-    "photo_url", "session_id", "lake_key", "id", "created_at",
+    "photo_file", "photo_url", "session_id", "lake_key", "id", "created_at",
 ]
+
+MAX_PHOTO_BYTES = 400 * 1024 * 1024   # whole export; beyond this, photos stay as links
 
 
 def _json_safe(v: Any) -> Any:
@@ -147,7 +150,9 @@ def sessions_gpx(sessions: List[Dict[str, Any]]) -> str:
 README = """Clarity data export for {email}
 Created {created} (UTC)
 
-catches.csv     Every catch you logged, one per row. Photos are linked by URL.
+catches.csv     Every catch you logged, one per row. photo_file is the catch's
+                photo in photos/ (photo_url is a private link that expires).
+photos/         Your catch photos.
 waypoints.gpx   Your waypoints. Import into Garmin, Lowrance, Humminbird,
                 Navionics or Google Earth.
 sessions.gpx    GPS tracks recorded during Finder sessions.
@@ -163,8 +168,41 @@ of fishfinder files you uploaded (each is listed in data/sonar_scans.json).
 """
 
 
+def _fetch_photos(catches: List[Dict[str, Any]]) -> Dict[str, bytes]:
+    """{zip path: bytes} for the account's catch photos (best effort); sets photo_file on
+    each catch whose photo was copied."""
+    from app.services.storage import StorageService, photo_key
+    keyed = [(c, k) for c in catches if (k := photo_key(c.get("photo_url")))]
+    if not keyed:
+        return {}
+    svc = StorageService()
+    if not svc.s3:
+        return {}
+    out: Dict[str, bytes] = {}
+    total = 0
+    for c, key in keyed:
+        path = "photos/" + key.rsplit("/", 1)[-1]
+        if path in out:
+            c["photo_file"] = path
+            continue
+        try:
+            body = svc.s3.get_object(Bucket=svc.bucket_name, Key=key)["Body"].read()
+        except Exception as e:  # a missing photo must not fail the export
+            print(f"[export] photo {key} skipped: {type(e).__name__}")
+            continue
+        if total + len(body) > MAX_PHOTO_BYTES:
+            break
+        total += len(body)
+        out[path] = body
+        c["photo_file"] = path
+    return out
+
+
 def build_zip(email: str, data_dir: Optional[str] = None) -> bytes:
     data = collect(email, data_dir)
+    from app.services.storage import sign_media
+    photos = _fetch_photos(data.get("catches", []))
+    data = sign_media(data)   # any photo link left in the files is a private, expiring one
     from app.services.trips import build_trips
     try:
         trips = build_trips(data.get("catches", []), data.get("fishing_sessions", []))
@@ -178,7 +216,9 @@ def build_zip(email: str, data_dir: Optional[str] = None) -> bytes:
         z.writestr("catches.csv", catches_csv(data.get("catches", [])))
         z.writestr("waypoints.gpx", waypoints_gpx(data.get("waypoints", [])))
         z.writestr("sessions.gpx", sessions_gpx(data.get("fishing_sessions", [])))
-        z.writestr("trips.json", json.dumps(trips, indent=2, default=str))
+        z.writestr("trips.json", json.dumps(sign_media(trips), indent=2, default=str))
+        for path, body in photos.items():
+            z.writestr(path, body, compress_type=zipfile.ZIP_STORED)   # JPEGs don't compress
         for table, rows in data.items():
             if rows:
                 z.writestr(f"data/{table}.json", json.dumps(rows, indent=2, default=str))

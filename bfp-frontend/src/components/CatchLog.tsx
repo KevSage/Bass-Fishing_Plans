@@ -1680,9 +1680,9 @@ function CatchListView(props: CatchListViewProps) {
                 onClick={() => onSelectCatch(entry)}
               >
                 <div className="catch-item-thumb">
-                  {entry.photoUrl || entry.imageData ? (
+                  {entry.imageData || entry.photoUrl ? (
                     <img
-                      src={entry.photoUrl || entry.imageData}
+                      src={entry.imageData || entry.photoUrl}
                       alt="Catch"
                       style={{ opacity: entry.isOffline ? 0.7 : 1 }}
                     />
@@ -1882,10 +1882,10 @@ export function CatchDetailView({
       <div ref={shareCardRef} className="catch-share-card">
         {/* Hero Image - Using background-image so html2canvas captures the cropped version */}
         <div className="catch-hero">
-          {entry.photoUrl || entry.imageData ? (
+          {entry.imageData || entry.photoUrl ? (
             <div
               className="catch-hero-image"
-              style={{ backgroundImage: `url(${entry.photoUrl || entry.imageData})` }}
+              style={{ backgroundImage: `url(${entry.imageData || entry.photoUrl})` }}
             />
           ) : (
             <div className="catch-hero-placeholder">
