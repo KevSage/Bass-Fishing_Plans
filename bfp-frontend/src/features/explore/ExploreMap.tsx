@@ -34,6 +34,7 @@ import { Arrow, Chevron, Close, Layers, Locate, Pin, Plus, Search, Sonar, Star }
 import { catchesForWater, CatchesBlock, ConditionsStrip, InsightRow, TieThisOnBlock, TodaySheet, WaypointsRow } from "@/features/explore/LakeModules";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
+import { ConditionsPro } from "@/features/conditions/ConditionsPro";
 import { useWaypoints } from "@/lib/waypoints";
 import { openWaypointList } from "@/lib/map-tools";
 import { openCapture } from "@/lib/capture";
@@ -431,7 +432,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       )}
 
       {building && water && <BuildPlanSheet water={water} home={home.data} onClose={() => setBuilding(false)} />}
-      {today && home.data && <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>}
+      {today && home.data && (home.data.hourly_locked || !home.data.hourly
+        ? <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>
+        : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
       {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
         onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}
       {panel === "layers" && (

@@ -341,3 +341,27 @@
 .c2-planrow .c2-list-row { padding-right: 44px; }
 .c2-planrow__more { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; color: var(--muted);
   font-size: 14px; letter-spacing: 1px; }
+
+/* Conditions Pro (features/conditions/ConditionsPro.tsx) */
+.c2-cpro { position: fixed; inset: 0; z-index: 10000; background: var(--ink); display: flex; flex-direction: column; }
+.c2-cpro .c2-sheet-backdrop { z-index: 10001; }
+.c2-cpro__head { display: flex; justify-content: space-between; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 8px) var(--gutter) 8px;
+  border-bottom: 1px solid var(--line); }
+.c2-pro-tag { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 12px; font-size: 12px; font-weight: 800;
+  background: var(--blue); color: #fff; letter-spacing: 0.04em; }
+.c2-cpro__scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.c2-cpro__scene { position: relative; aspect-ratio: 17 / 10; overflow: hidden; }
+.c2-cpro__scene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.c2-cpro__scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(8,15,23,0) 45%, var(--ink) 100%); }
+.c2-cpro__scene-note { position: absolute; right: 10px; top: 8px; z-index: 1; font-size: 11px; color: rgba(238,242,247,0.7);
+  background: rgba(8,15,23,0.5); padding: 2px 8px; border-radius: 8px; }
+.c2-cpro__temp { position: relative; z-index: 1; font-size: 56px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.c2-cpro__readout { margin: 10px 0 2px; font-size: 15px; }
+.c2-cpro__chart { width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; display: block; }
+.c2-cpro__instruments { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.c2-cpro__inst { padding: 10px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.c2-cpro__day { border-bottom: 1px solid var(--line); }
+.c2-cpro__day .c2-row-between { gap: 8px; }
+.c2-actdot { width: 10px; height: 10px; border-radius: 5px; flex: 0 0 auto; background: var(--muted); }
+.c2-actdot--defensive { background: #F87171; } .c2-actdot--selective { background: #FB923C; }
+.c2-actdot--opportunistic { background: #FACC15; } .c2-actdot--active { background: #4ADE80; } .c2-actdot--aggressive { background: #22D3EE; }
