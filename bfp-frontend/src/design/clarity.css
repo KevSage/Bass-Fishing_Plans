@@ -333,3 +333,11 @@
 .c2-timeline__dot { position: absolute; left: -31px; top: 3px; width: 14px; height: 14px; border-radius: 7px; background: var(--blue); }
 .c2-timeline__when { font-weight: 800; font-size: 17px; }
 .c2-timeline__lure { width: 150px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; margin-top: 8px; display: block; }
+
+/* Plans tab */
+.c2-resume { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 12px; padding: 12px 14px;
+  border-radius: var(--r-md); background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.35); color: var(--text); text-align: left; }
+.c2-planrow { position: relative; }
+.c2-planrow .c2-list-row { padding-right: 44px; }
+.c2-planrow__more { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; color: var(--muted);
+  font-size: 14px; letter-spacing: 1px; }

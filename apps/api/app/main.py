@@ -580,7 +580,10 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         planned_start=window.start.isoformat() if window else None,
         planned_end=window.end.isoformat() if window else None,
         inputs={"access": access_type, "clarity": clarity, "mode": body.mode or ("lures" if body.user_primary_lure else "recommended"),
-                "primary": body.user_primary_lure, "pivot": body.user_secondary_lure} if window else None,
+                "primary": body.user_primary_lure, "pivot": body.user_secondary_lure,
+                # what the plan came out as, for the Plans list
+                "result": {"primary": (plan.get("primary") or {}).get("base_lure"),
+                           "pivot": (plan.get("secondary") or {}).get("base_lure")}},
     )
     
     if is_member:

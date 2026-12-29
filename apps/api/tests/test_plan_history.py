@@ -55,5 +55,34 @@ class PlanHistoryTests(unittest.TestCase):
         self.assertEqual(p["inputs"], {})
 
 
+
+class DeletePlanRouteTests(unittest.TestCase):
+    def setUp(self):
+        os.environ.setdefault("DATABASE_URL", "")
+        os.environ.setdefault("JWT_SECRET", "test-secret-for-unit-tests")
+        try:
+            from fastapi.testclient import TestClient
+            from app import main
+        except Exception as e:
+            self.skipTest(f"app.main not importable here: {e}")
+        from app.services import plan_history
+        self.mod = plan_history
+        self.calls = []
+        self._orig = plan_history.PlanHistoryStore.soft_delete_plan
+        plan_history.PlanHistoryStore.soft_delete_plan = lambda _s, pid, email: (self.calls.append((pid, email)), pid == "mine")[1]
+        self.client = TestClient(main.app)
+
+    def tearDown(self):
+        if hasattr(self, "_orig"):
+            self.mod.PlanHistoryStore.soft_delete_plan = self._orig
+
+    def test_delete_own_plan_only(self):
+        from app.services import session_tokens
+        h = {"Authorization": f"Bearer {session_tokens.issue('u1', 'a@x.com')}"}
+        self.assertEqual(self.client.post("/mobile-auth/delete-plan", json={"plan_id": "mine"}, headers=h).json(), {"deleted": True})
+        self.assertEqual(self.client.post("/mobile-auth/delete-plan", json={"plan_id": "theirs"}, headers=h).status_code, 404)
+        self.assertEqual(self.calls, [("mine", "a@x.com"), ("theirs", "a@x.com")])
+
+
 if __name__ == "__main__":
     unittest.main()
