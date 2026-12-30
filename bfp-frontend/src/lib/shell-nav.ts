@@ -63,3 +63,18 @@ export function fishAction(sessionRunning: boolean): { path: string; state: Reco
     ? { path: "/members", state: { resumeFish: true } }
     : { path: "/members", state: { startFish: Date.now() } };
 }
+
+// ---- the shared header, hidden by screens that carry their own (the plan page, Dec 30 2026)
+let headerHidden = 0;
+const headerListeners = new Set<() => void>();
+/** A screen with its own header calls this while it's open (counted, so overlaps are safe). */
+export function hideSharedHeader(): () => void {
+  headerHidden++;
+  headerListeners.forEach((l) => l());
+  return () => { headerHidden = Math.max(0, headerHidden - 1); headerListeners.forEach((l) => l()); };
+}
+export function subscribeHeaderHidden(l: () => void): () => void {
+  headerListeners.add(l);
+  return () => headerListeners.delete(l);
+}
+export const isSharedHeaderHidden = () => headerHidden > 0;

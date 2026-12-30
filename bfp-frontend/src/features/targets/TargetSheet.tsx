@@ -14,9 +14,11 @@ import { Close } from "@/design/icons";
 const SEASONS: Season[] = ["winter", "prespawn", "spawn", "postspawn", "summer", "fall"];
 const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
-export function TargetSheet({ targetId, onClose, onLibrary }: {
+export function TargetSheet({ targetId, onClose, onLibrary, note }: {
   targetId: string;
   onClose: () => void;
+  /** The plan's own advice for this target, shown first ("In this plan"). */
+  note?: string | null;
   /** Open the full Library on the Targets tab. */
   onLibrary?: () => void;
 }) {
@@ -39,6 +41,12 @@ export function TargetSheet({ targetId, onClose, onLibrary }: {
           </div>
           <div className="c2-sheet__title" style={{ margin: "10px 0 2px" }}>{t.name}</div>
           <p style={{ lineHeight: 1.5, margin: "0 0 10px" }}>{t.what}</p>
+          {note && (
+            <div className="c2-target-note">
+              <div className="c2-micro" style={{ color: "var(--blue)", marginBottom: 4 }}>In this plan</div>
+              <p style={{ margin: 0, lineHeight: 1.5 }}>{note}</p>
+            </div>
+          )}
           <div className="c2-target-facts">
             {t.depthFt && <span className="c2-tag">{t.depthFt[0]}–{t.depthFt[1]} ft</span>}
             <span className="c2-tag">{t.bank ? "Bank or boat" : "Boat"}</span>

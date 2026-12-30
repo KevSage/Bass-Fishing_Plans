@@ -686,3 +686,70 @@ a.c2-btn { text-decoration: none; }
 .c2-lurestack { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; isolation: isolate; overflow: hidden; }
 .c2-lurestack > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .c2-lurestack__shadow { mix-blend-mode: multiply; }
+
+/* ---------------------------------------------------------------- Plan page v2 (Dec 30 2026)
+   ChatGPT's plan board: own header, contour motif, the lure large on its surface, swatches,
+   first cast cadence, conditions row, target rows with contour icons. */
+.c2-plan--v2 { --pl-accent: #39BFFF; --pl-muted: #A5B5C4; --pl-line: #233444;
+  margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 56px)); padding-bottom: calc(var(--shell-tabbar, 0px) + 28px); }
+.c2-plan--v2 .c2-plan__head { padding-top: calc(env(safe-area-inset-top, 0px) + 8px); }
+.c2-plan__lake { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 20px; font-weight: 800; color: var(--text); text-align: left; }
+.c2-plan__lake span { color: var(--blue); font-size: 30px; line-height: 1; margin-top: -3px; }
+.c2-plan__share { color: var(--blue); }
+.c2-plan__when { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 15px; color: var(--pl-muted); margin-top: -2px; }
+.c2-plan__saved { color: #4ADE80; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+.c2-plan__saved span { display: inline-flex; width: 16px; height: 16px; border-radius: 8px; background: #22C55E; color: #062312; font-size: 11px;
+  align-items: center; justify-content: center; }
+.c2-plan--v2 .c2-tabs button.is-on { border-bottom-color: var(--pl-accent); }
+.c2-plan--v2 .c2-plan__body { padding-top: 0; }
+
+.c2-plan__lead { position: relative; padding: 18px 0 2px; isolation: isolate; }
+.c2-plan__contours { position: absolute; right: calc(-1 * var(--gutter)); top: 0; width: 62%; opacity: 0.55; pointer-events: none; z-index: -1;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 40%); mask-image: linear-gradient(90deg, transparent, #000 40%); }
+.c2-plan__eyebrow { color: var(--pl-accent); font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.c2-plan__titlebtn { display: block; text-align: left; color: var(--text); }
+.c2-plan__triggerline { margin: 8px 0 0; color: var(--pl-muted); line-height: 1.45; font-size: 15px; }
+
+.c2-plan__lurehero { position: relative; display: block; width: calc(100% + 2 * var(--gutter)); margin: 2px calc(-1 * var(--gutter)) 0;
+  aspect-ratio: 2 / 1; overflow: hidden; background: var(--ink); }
+.c2-plan__lureimg { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.06); }
+.c2-lure-example--hero { left: var(--gutter); top: 10px; }
+.c2-plan__lurename { display: inline-flex; align-items: center; gap: 6px; padding: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.01em; color: var(--text);
+  margin-top: -4px; text-align: left; }
+.c2-plan__swatches { display: flex; gap: 22px; flex-wrap: wrap; padding: 6px 0 0; }
+.c2-plan__swatch { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; color: #D9E3EC; }
+.c2-plan__swatch i { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.18); flex: none; }
+
+.c2-plan__cast { margin-top: 20px; }
+.c2-plan__label { color: var(--pl-accent); font-size: 13px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.c2-plan__cadence { margin: 2px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.12; }
+.c2-plan__cue { margin: 4px 0 0; font-size: 16.5px; line-height: 1.45; color: #D9E3EC; }
+
+.c2-plan__cond { display: flex; align-items: center; margin: 18px 0 4px; padding: 10px 6px; border: 1px solid var(--pl-line); border-radius: 16px;
+  background: rgba(16, 26, 36, 0.6); }
+.c2-plan__condcell { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-right: 1px solid var(--pl-line); color: var(--pl-accent); }
+.c2-plan__condcell span { display: flex; flex-direction: column; color: var(--text); font-size: 18px; font-weight: 700; line-height: 1.1; }
+.c2-plan__condcell small { font-size: 13px; font-weight: 600; color: var(--pl-muted); }
+.c2-plan__condlink { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; font-size: 16px; font-weight: 700;
+  color: var(--text); }
+.c2-plan__condlink svg:first-child { color: var(--pl-accent); }
+.c2-plan__condnote { flex: 1; text-align: center; font-size: 13px; color: var(--pl-muted); }
+
+.c2-plan__targets { margin-top: 18px; }
+.c2-plan__h2 { margin: 0 0 6px; font-size: 22px; font-weight: 800; }
+.c2-plan__trow { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 6px 0; text-align: left; color: var(--text);
+  border-top: 1px solid var(--pl-line); }
+.c2-plan__trow:last-child { border-bottom: 1px solid var(--pl-line); }
+.c2-plan__ticon { width: 92px; height: 41px; border-radius: 9px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(57, 191, 255, 0.16); }
+.c2-plan__ticon--none { display: inline-block; background: var(--surface-2); }
+.c2-plan__tname { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; display: flex; flex-direction: column; }
+.c2-plan__tname em { font-style: normal; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #7CC0FF; }
+.c2-plan--v2 .c2-plan__row { border-bottom-color: var(--pl-line); }
+.c2-plan__gear { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--pl-line); }
+.c2-plan__gear span:first-child { color: var(--pl-muted); }
+.c2-plan__gear span:last-child { text-align: right; font-weight: 600; }
+.c2-plan__end { margin-top: 18px; }
+.c2-plan__end:empty { display: none; }
+.c2-timeline__target img { display: block; width: 110px; height: 49px; object-fit: cover; }
+.c2-target-note { padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.c2-planrow__icon { width: 72px; height: 32px; border-radius: 7px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(57, 191, 255, 0.16); }

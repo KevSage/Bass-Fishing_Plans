@@ -18,7 +18,7 @@ import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
 import { cap } from "@/features/plans/plan-view";
 import { dayText, groupPlans, needsCreatedTime, tokenOf, windowText, type PlanRow } from "@/features/plans/plan-list";
 import { Overlay } from "@/design/Overlay";
-import { photoFor, photoStyle } from "@/data/targets";
+import { iconFor } from "@/data/targets";
 import { Arrow, Chevron, Close, Plus } from "@/design/icons";
 
 async function api(path: string, body: unknown) {
@@ -130,14 +130,14 @@ function Section({ title, rows, all, onMenu }: { title: string; rows: PlanRow[];
         const when = [dayText(r), windowText(r) || "Plan"].join(" · ");
         const created = needsCreatedTime(r, all)
           ? ` · made ${new Date(r.generation_date).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-        // Plans saved since Dec 30 2026 know their lead target: its photo backs the card
-        const ph = photoFor(res?.target);
+        // Plans saved since Dec 30 2026 know their lead target: its contour icon leads the row
+        const icon = iconFor(res?.target);
         return (
-          <div key={r.id} className={`c2-planrow${ph ? " c2-planrow--photo" : ""}`}>
-            <button className="c2-list-row" onClick={() => t && navigate(`/plan?token=${t}&owner=1`)} disabled={!t}
-              style={ph ? photoStyle(ph) : undefined}>
+          <div key={r.id} className="c2-planrow">
+            <button className="c2-list-row" onClick={() => t && navigate(`/plan?token=${t}&owner=1`)} disabled={!t}>
+              {icon && <img className="c2-planrow__icon" src={icon} alt="" />}
               <span className="c2-list-row__body">
-                {ph && res?.target && <span className="c2-planrow__target">{cap(res.target)}</span>}
+                {icon && res?.target && <span className="c2-planrow__target">{cap(res.target)}</span>}
                 <span className="c2-list-row__title" style={{ display: "block" }}>{r.lake_name}</span>
                 <span className="c2-list-row__sub">{when}{created}</span>
                 {(lures || r.inputs?.access) && (

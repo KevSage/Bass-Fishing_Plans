@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { MAP_RETURN_KEY } from "@/lib/shell-nav";
+import { MAP_RETURN_KEY, isSharedHeaderHidden, subscribeHeaderHidden } from "@/lib/shell-nav";
 import { confirmSignOut } from "@/lib/account-scope";
 import { clearUserLakes } from "@/lib/user-lakes-store";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -29,6 +29,7 @@ export function Navigation() {
   const navigate = useNavigate();
   // Clarity 2.0 shell: Fish lives in the tab bar and the avatar opens Account directly
   const shell = useNewShell();
+  const headerHidden = React.useSyncExternalStore(subscribeHeaderHidden, isSharedHeaderHidden, isSharedHeaderHidden);
   const fishSession = useSession();
   // Clarity 2.0 header look: same ink as the pages, no gradient or rule. (Also on the
   // development-only /dev previews, which run signed out.)
@@ -364,6 +365,8 @@ export function Navigation() {
   // Explore (Clarity 2.0) has no header: the map runs to the top edge and the account
   // button sits on the map (ExploreMap, Dec 30 2026). Every other page keeps this header.
   if (shellLook && isExplore) return null;
+  // The Clarity 2.0 plan page carries its own header (‹ lake, date, Saved, Share)
+  if (headerHidden) return null;
 
   return (
     <>
