@@ -1473,7 +1473,7 @@ export function Landing() {
                   />
                   <Bullet
                     title="Search and Destroy"
-                    desc="If your primary pattern is a Search Bait/Surface Ambush (chatterbait, shallow crank, whopper plopper etc), pattern 2 will often serve as the followup. "
+                    desc="If your primary pattern is a Search Bait/Surface Ambush (chatterbait, shallow crank, plopping bait etc), pattern 2 will often serve as the followup. "
                   />
                   <Bullet
                     title="What You'll Notice (Real Intelligence)"

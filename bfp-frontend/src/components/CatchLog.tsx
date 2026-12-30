@@ -1,6 +1,7 @@
 import { catchContext, getSessionState, recordCatch } from "@/lib/session/session-service";
 // src/components/CatchLog.tsx
 
+import { lureDisplayName } from "@/data/lures";
 import React, {
   useState,
   useCallback,
@@ -433,7 +434,7 @@ export const LURE_OPTIONS = [
   { category: "Finesse", value: "dropshot", label: "Dropshot" },
   { category: "Topwater", value: "walking bait", label: "Walking Bait" },
   { category: "Topwater", value: "buzzbait", label: "Buzzbait" },
-  { category: "Topwater", value: "whopper plopper", label: "Whopper Plopper" },
+  { category: "Topwater", value: "whopper plopper", label: "Plopping Bait" },
   { category: "Topwater", value: "wake bait", label: "Wake Bait" },
   {
     category: "Topwater",
@@ -575,10 +576,7 @@ function formatCoord(lat: number, lng: number): string {
 }
 
 function formatLureName(value: string): string {
-  return value
-    .split(" ")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  return lureDisplayName(value);   // lures by their catalogue name; colours in title case
 }
 
 function isPersonalBest(entry: CatchEntry, allEntries: CatchEntry[]): boolean {

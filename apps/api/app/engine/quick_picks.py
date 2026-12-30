@@ -54,7 +54,7 @@ def _why(reasons: List[str]) -> str:
 
 
 PROPER = {"texas rig": "Texas rig", "carolina rig": "Carolina rig", "ned rig": "Ned rig",
-          "neko rig": "Neko rig", "whopper plopper": "Whopper Plopper"}
+          "neko rig": "Neko rig", "whopper plopper": "Plopping bait"}   # generic name, not the trademark
 COLD_RETRIEVE_BELOW_F = 55.0
 
 
