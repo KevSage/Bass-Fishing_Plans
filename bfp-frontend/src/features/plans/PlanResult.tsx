@@ -12,6 +12,8 @@ import { LURE_CATALOG } from "@/data/lures";
 import { darkLurePhoto } from "@/data/lure-photos";
 import { getSwatchBackground } from "@/data/lure-colors";
 import { LureSheet } from "@/features/lures/LureSheet";
+import { TargetSheet } from "@/features/targets/TargetSheet";
+import { photoFor, photoStyle, targetFor } from "@/data/targets";
 import { Overlay } from "@/design/Overlay";
 import { Arrow, Chevron, ChevronDown } from "@/design/icons";
 import { openFishSheet } from "@/lib/session/start-flow";
@@ -31,6 +33,7 @@ export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: 
   const [tab, setTab] = useState<Tab>("primary");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [lure, setLure] = useState<string | null>(null);
+  const [target, setTarget] = useState<string | null>(null);
   const name = lakeName || plan.conditions?.location_name || "Your plan";
   const today = isForToday(plan);
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
@@ -69,9 +72,9 @@ export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: 
 
       <main className="c2-plan__body">
         {tab === "timeline" ? (
-          <TimelineTab plan={plan} />
+          <TimelineTab plan={plan} onTarget={setTarget} />
         ) : (
-          <PatternTab plan={plan} which={tab === "primary" ? "primary" : "secondary"} open={open} toggle={toggle} onLure={setLure} />
+          <PatternTab plan={plan} which={tab === "primary" ? "primary" : "secondary"} open={open} toggle={toggle} onLure={setLure} onTarget={setTarget} />
         )}
       </main>
 
@@ -84,12 +87,15 @@ export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: 
       </footer>
 
       {lure && <Overlay><LureSheet lureId={lure} onClose={() => setLure(null)} /></Overlay>}
+      {target && <Overlay><TargetSheet targetId={target} onClose={() => setTarget(null)}
+        onLibrary={() => { setTarget(null); navigate("/lure-library?tab=targets"); }} /></Overlay>}
     </div>
   );
 }
 
-function PatternTab({ plan, which, open, toggle, onLure }: {
+function PatternTab({ plan, which, open, toggle, onLure, onTarget }: {
   plan: Plan; which: "primary" | "secondary"; open: Record<string, boolean>; toggle: (k: string) => void; onLure: (id: string) => void;
+  onTarget: (id: string) => void;
 }) {
   const p: Pattern = plan[which] || {};
   const target = leadTarget(plan, which);
@@ -100,25 +106,40 @@ function PatternTab({ plan, which, open, toggle, onLure }: {
   const ev = plan.strategy?.targets?.find((t) => t.target === target);
   const k = (s: string) => `${which}:${s}`;
   const primary = which === "primary";
+  // The hero: the lead target's example photo behind the heading (Dec 30 2026)
+  const entry = targetFor(target);
+  const ph = photoFor(target);
+  const targetBtn = (big: boolean) => entry ? (
+    <button className={big ? "c2-plan__herotitle" : "c2-plan__herotarget"} onClick={() => onTarget(entry.id)} aria-label={`${cap(target)}. Target details`}>
+      {big ? <h1 className="c2-plan__title">{cap(target)}</h1> : <span>Target: <strong>{cap(target)}</strong></span>}
+      <Chevron size={big ? 24 : 18} />
+    </button>
+  ) : big ? <h1 className="c2-plan__title">{cap(target)}</h1> : target ? <span className="c2-plan__herotarget">Target: <strong>{cap(target)}</strong></span> : null;
   return (
     <div className="c2-stack" style={{ gap: 14 }}>
-      <div>
-        <div className="c2-micro" style={{ color: "var(--blue)" }}>{primary ? "Start here" : "When to switch"}</div>
-        {primary ? (
-          <>
-            {plan.strategy && !plan.strategy.has_mapped_targets && (
-              <p className="c2-caption" style={{ margin: "4px 0 0" }}>No mapped targets yet. Here's what to look for.</p>
-            )}
-            <h1 className="c2-plan__title">{cap(target)}</h1>
-            {ev?.evidence === "identified" && (
-              <span className="c2-chip c2-chip--home" style={{ marginTop: 4 }}>
-                Saved waypoint{ev.waypoints?.length ? `: ${ev.waypoints.join(", ")}` : ""}
-              </span>
-            )}
-          </>
-        ) : (
-          <p className="c2-plan__trigger">{pivotTrigger(plan)}</p>
-        )}
+      <div className={`c2-plan__hero${ph ? "" : " is-plain"}`} style={ph ? photoStyle(ph) : undefined}>
+        {ph && <span className="c2-target-example">Example photo</span>}
+        <div className="c2-plan__herobody">
+          <div className="c2-micro" style={{ color: "var(--cyan)" }}>{primary ? "Start here" : "When to switch"}</div>
+          {primary ? (
+            <>
+              {plan.strategy && !plan.strategy.has_mapped_targets && (
+                <p className="c2-caption c2-plan__herocap">No mapped targets yet. Here's what to look for.</p>
+              )}
+              {targetBtn(true)}
+              {ev?.evidence === "identified" && (
+                <span className="c2-chip c2-chip--home" style={{ marginTop: 4 }}>
+                  Saved waypoint{ev.waypoints?.length ? `: ${ev.waypoints.join(", ")}` : ""}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="c2-plan__trigger">{pivotTrigger(plan)}</p>
+              {targetBtn(false)}
+            </>
+          )}
+        </div>
       </div>
 
       <button className="c2-plan__lure" onClick={() => onLure(id)} aria-label={`${lureName}. Lure details`}>
@@ -139,13 +160,29 @@ function PatternTab({ plan, which, open, toggle, onLure }: {
       <div>
         <Row title="Targets" on={!!open[k("targets")]} onClick={() => toggle(k("targets"))}>
           {(p.work_it_cards || []).map((c) => {
-            const e = plan.strategy?.targets?.find((t) => t.target === c.name);
+            const e = plan.strategy?.targets?.find((t) => t.target.toLowerCase() === c.name.toLowerCase());
+            const te = targetFor(c.name);
+            const cp = photoFor(c.name);
+            const head = (
+              <>
+                <strong>{cap(c.name)}</strong>
+                {e?.evidence === "identified" && <span className="c2-plan__wpbadge">Saved waypoint</span>}
+                {te && <Chevron size={18} />}
+              </>
+            );
             return (
-              <div key={c.name} className="c2-plan__card">
-                <div className="c2-row-between"><strong>{cap(c.name)}</strong>
-                  {e?.evidence === "identified" && <span className="c2-caption" style={{ color: "var(--blue)" }}>Saved waypoint</span>}</div>
-                {c.definition && <p className="c2-caption" style={{ margin: "2px 0 6px" }}>{c.definition}</p>}
-                {c.how_to_fish && <p style={{ lineHeight: 1.5, margin: 0 }}>{c.how_to_fish}</p>}
+              <div key={c.name} className="c2-plan__card c2-plan__tcard">
+                {cp ? (
+                  <button className="c2-plan__strip" style={photoStyle(cp)} onClick={() => te && onTarget(te.id)} aria-label={`${cap(c.name)}. Target details`}>
+                    <span className="c2-plan__striphead">{head}</span>
+                  </button>
+                ) : (
+                  <div className="c2-row-between" style={{ padding: "10px 12px 0" }}>{head}</div>
+                )}
+                <div className="c2-plan__tcardbody">
+                  {c.definition && <p className="c2-caption" style={{ margin: "0 0 6px" }}>{c.definition}</p>}
+                  {c.how_to_fish && <p style={{ lineHeight: 1.5, margin: 0 }}>{c.how_to_fish}</p>}
+                </div>
               </div>
             );
           })}
@@ -178,10 +215,11 @@ function PatternTab({ plan, which, open, toggle, onLure }: {
   );
 }
 
-function TimelineTab({ plan }: { plan: Plan }) {
+function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) => void }) {
   const lines = useMemo(() => (plan.day_progression || []).map(progressionLine), [plan]);
   const steps = plan.strategy?.timeline || [];
   const lureAt = (when: string) => steps.find((s) => s.label === when)?.lure || null;
+  const targetAt = (when: string) => steps.find((s) => s.label === when)?.target || null;
   const sun = sunNote(plan);
   const end = steps.find((s) => s.kind === "end");
   return (
@@ -192,12 +230,24 @@ function TimelineTab({ plan }: { plan: Plan }) {
         {lines.map((l, i) => {
           const id = lureAt(l.when) ? lureId(lureAt(l.when)!) : null;
           const img = id ? darkLurePhoto(id) || LURE_CATALOG[id]?.image : null;
+          const tName = targetAt(l.when);
+          const te = targetFor(tName);
+          const tp = photoFor(tName);
           return (
             <li key={i}>
               <span className="c2-timeline__dot" />
               <div className="c2-timeline__when">{l.when}</div>
               <p style={{ lineHeight: 1.5, margin: "2px 0 0" }}>{l.text}</p>
-              {img && <img className="c2-timeline__lure" src={img} alt="" />}
+              {(img || (te && tp)) && (
+                <div className="c2-timeline__media">
+                  {te && tp && (
+                    <button className="c2-timeline__target" onClick={() => onTarget(te.id)} aria-label={`${cap(tName)}. Target details`}>
+                      <span style={photoStyle(tp)} /><em>{cap(tName)}</em>
+                    </button>
+                  )}
+                  {img && <img className="c2-timeline__lure" src={img} alt="" />}
+                </div>
+              )}
             </li>
           );
         })}

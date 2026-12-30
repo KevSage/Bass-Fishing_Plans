@@ -5,6 +5,8 @@ import { useLocation } from "react-router-dom";
 import { LURES_ARRAY, FILTER_OPTIONS, LURE_CATALOG, type LureData } from "@/data/lures";
 import { ArrowLeftIcon, XIcon } from "@/components/UnifiedIcons";
 import { getGearForLure } from "@/data/lure-gear";
+import { TargetLibrary } from "@/features/targets/TargetLibrary";
+import { TARGET_BY_ID } from "@/data/targets";
 
 // =============================================================================
 // GEAR SPECS (from plan_enrichment.py)
@@ -197,6 +199,18 @@ export function LureLibrary() {
   const location = useLocation();
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
   const [selectedLure, setSelectedLure] = useState<LureData | null>(null);
+  // Lures | Targets (Dec 30 2026). ?tab=targets or state.selectedTargetId opens Targets.
+  const startState = location.state as { selectedTargetId?: string } | null;
+  const [startTarget] = useState<string | null>(() =>
+    startState?.selectedTargetId && TARGET_BY_ID[startState.selectedTargetId] ? startState.selectedTargetId : null);
+  const [tab, setTabState] = useState<"lures" | "targets">(() =>
+    startTarget || new URLSearchParams(location.search).get("tab") === "targets" ? "targets" : "lures");
+  const setTab = (t: "lures" | "targets") => {
+    setTabState(t);
+    const u = new URL(window.location.href);
+    if (t === "targets") u.searchParams.set("tab", "targets"); else u.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search);
+  };
 
   // Auto-select lure if navigated with state
   useEffect(() => {
@@ -305,11 +319,19 @@ export function LureLibrary() {
     <div className="lure-library-page">
       {/* Header */}
       <header className="lure-library-header">
-        <h1>Lure Library</h1>
+        <h1>Library</h1>
       </header>
+      <div className="c2 lure-library-tabs">
+        <div className="c2-seg" role="tablist" aria-label="Library">
+          <button role="tab" aria-selected={tab === "lures"} className={tab === "lures" ? "is-on" : ""} onClick={() => setTab("lures")}>Lures</button>
+          <button role="tab" aria-selected={tab === "targets"} className={tab === "targets" ? "is-on" : ""} onClick={() => setTab("targets")}>Targets</button>
+        </div>
+      </div>
+
+      {tab === "targets" && <TargetLibrary initialId={startTarget} />}
 
       {/* Two-column layout wrapper */}
-      <div className="lure-library-layout">
+      {tab === "lures" && <div className="lure-library-layout">
         {/* Left Column: Filters */}
         <aside className="lure-filters-column">
           {/* Active Filters Cloud */}
@@ -380,6 +402,8 @@ export function LureLibrary() {
           </div>
         </div>
       </div>
+
+      }
 
       {/* Detail Modal */}
       {selectedLure && (
