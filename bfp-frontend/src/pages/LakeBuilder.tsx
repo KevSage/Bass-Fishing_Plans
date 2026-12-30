@@ -1,5 +1,9 @@
 // src/pages/LakeBuilder.tsx
 
+import { getSessionState } from "@/lib/session/session-service";
+import { sessionRunning } from "@/lib/session/useSession";
+import { mapHome } from "@/lib/shell-nav";
+import { useKeyboardInset } from "@/components/waypoints/useKeyboardInset";
 import React, {
   useRef,
   useState,
@@ -135,6 +139,8 @@ export function LakeBuilder() {
   // Clarity 2.0 "Add to My Waters": name the water, outline it (USGS outline applied
   // when there is one), save -> it's created, outlined, saved, and Explore opens on it.
   const isAddMode = mode === "add";
+  // The keyboard covers the bottom of the screen (no resize): the name sheet rides above it
+  const keyboard = useKeyboardInset();
   const isKnownLake = state?.knownLake === true; // Skip boundary for known lakes
   const returnTo = state?.returnTo || "/members";
 
@@ -142,9 +148,9 @@ export function LakeBuilder() {
   // For catch_upload mode, we allow lat/lng to be 0 (user will drop pin to set anchor)
   useEffect(() => {
     if (!state) {
-      navigate("/members");
+      navigate(mapHome());
     } else if (!isCatchUploadMode && (!state.lat || !state.lng)) {
-      navigate("/members");
+      navigate(mapHome());
     }
   }, [state, navigate, isCatchUploadMode]);
 
@@ -596,8 +602,16 @@ export function LakeBuilder() {
         await updateCustomLakeGeometry(targetLakeId, pins, token, acres);
       }
 
+      // Clarity 2.0, not fishing: back to Explore on this lake with its new shoreline
+      if (mapHome() === "/explore" && !sessionRunning(getSessionState())) {
+        const mw = await import("@/lib/my-waters");
+        await mw.loadMyWaters().catch(() => undefined);
+        mw.setCurrent(`custom:${targetLakeId}`);
+        navigate("/explore");
+        return;
+      }
       // --- UPDATED NAVIGATION ---
-      // Send refresh signal to Members.tsx
+      // Send refresh signal to Members.tsx (fishing screen, today's app)
       navigate("/members", {
         state: {
           refresh: true,
@@ -723,7 +737,7 @@ export function LakeBuilder() {
 
       {/* ADD MODE SHEET: name, outline, save */}
       {isAddMode && (
-        <div className="add-sheet">
+        <div className="add-sheet" style={keyboard ? { bottom: keyboard, paddingBottom: 16, borderRadius: 18 } : undefined}>
           <label className="add-label" htmlFor="lake-name">Lake name</label>
           <input id="lake-name" className="add-input" value={newLakeName} placeholder="Name this water"
             onChange={(e) => setNewLakeName(e.target.value)} autoComplete="off" maxLength={80} />

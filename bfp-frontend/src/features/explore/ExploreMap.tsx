@@ -26,7 +26,8 @@ import { openFishSheet, setExploreChosen } from "@/lib/session/start-flow";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
-import { useCatchLog } from "@/components/CatchLog";
+import { CatchLogModal, createCatchMarkers, removeCatchMarkers, useCatchLog } from "@/components/CatchLog";
+import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { getCurrentPosition } from "@/lib/platform";
 import { heroImageUrl } from "@/lib/static-map";
 import { ActivityBadge } from "@/design/ActivityBadge";
@@ -45,6 +46,7 @@ import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
+const CURATED_MIN_POINTS = 60;   // same rule as the server (services/my_waters.py)
 const STYLES = [
   "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn",
   "mapbox://styles/mapbox/satellite-streets-v12",
@@ -93,16 +95,51 @@ function drawSelection(map: mapboxgl.Map, outline: number[][] | null) {
 }
 
 /** Frame a water above the drawer, never zooming in past street level or way out. */
-function frame(map: mapboxgl.Map, w: Water, bottom: number, animate = true) {
-  const pad = { top: 120, bottom: bottom + 24, left: 32, right: 32 };
+/** The water's extent: its box, else its outline, else null. */
+function waterBounds(w: Water): [[number, number], [number, number]] | null {
   const b = w.bbox;
-  if (b && b.length === 4) {
-    const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 14.5 });
-    if (cam) { map.easeTo({ center: cam.center, zoom: cam.zoom, duration: animate ? 700 : 0 }); return; }   // never sticky padding
+  if (b && b.length === 4 && b.every(Number.isFinite)) return [[b[0], b[1]], [b[2], b[3]]];
+  const ring = outlineRing(w.outline);
+  if (ring.length < 3) return null;
+  let W = Infinity, S = Infinity, E = -Infinity, N = -Infinity;
+  for (const p of ring) { W = Math.min(W, p.lng); E = Math.max(E, p.lng); S = Math.min(S, p.lat); N = Math.max(N, p.lat); }
+  return [[W, S], [E, N]];
+}
+
+const FRAME_TOP = 100;     // the selected lake's title row
+const FRAME_RIGHT = 84;    // the zoom pill
+const FRAME_MAX_ZOOM = 15;
+
+/**
+ * Fit the water inside the visible map: below the title row, above the sheet (whose top is
+ * `visibleBottom` px from the map's top) and clear of the zoom pill. cameraForBounds sizes the
+ * zoom for the padding but centers on the box, so the center is moved with a one-off offset
+ * (padding would stick to the camera and skew Locate later).
+ * onlyZoomIn: a tap on the map zooms in to a small lake but never pulls back from one you're in.
+ */
+function frame(map: mapboxgl.Map, w: Water, visibleBottom: number, opts: { animate?: boolean; onlyZoomIn?: boolean } = {}) {
+  const h = map.getContainer().clientHeight;
+  const pad = { top: FRAME_TOP, bottom: Math.max(24, h - visibleBottom + 16), left: 24, right: FRAME_RIGHT };
+  const offset: [number, number] = [Math.round((pad.left - pad.right) / 2), Math.round((pad.top - pad.bottom) / 2)];
+  const duration = opts.animate === false ? 0 : 700;
+  const b = waterBounds(w);
+  let center: [number, number] | null = null;
+  let zoom: number | null = null;
+  if (b) {
+    const cam = map.cameraForBounds(b, { padding: pad, maxZoom: FRAME_MAX_ZOOM });
+    if (cam?.center && cam.zoom != null) {
+      const c = mapboxgl.LngLat.convert(cam.center);
+      center = [c.lng, c.lat];
+      zoom = cam.zoom;
+    }
   }
-  if (w.lat != null && w.lng != null) {
-    map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 12), offset: [0, Math.round((pad.top - pad.bottom) / 2)], duration: animate ? 700 : 0 });
+  if (!center && w.lat != null && w.lng != null) {
+    center = [w.lng, w.lat];
+    zoom = 13.5;              // no extent known: a lake-sized view (was "never zoom out")
   }
+  if (!center || zoom == null) return;
+  if (opts.onlyZoomIn && zoom <= map.getZoom() + 0.5) return;
+  map.easeTo({ center, zoom, offset, duration, essential: true });
 }
 
 /** A waypoint belongs to this water when it's inside the outline, else inside its box, else near its center. */
@@ -121,7 +158,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const navigate = useNavigate();
   const s = useMyWaters();
   const discovery = useDiscovery();
-  const { entries: catches } = useCatchLog(null, { disableListView: true });
+  const catchLog = useCatchLog(null, { disableListView: true });
+  const catches = catchLog.entries;
+  const layers = useFishLayers();   // the Catches layer is shared with Fish Mode
   const { status } = useMemberStatus();
   const pro = !!status?.is_member;
   const session = useSession();
@@ -145,6 +184,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const [notice, setNotice] = useState<string | null>(null);
   const [styleIdx, setStyleIdx] = useState(() => Math.max(0, STYLES.indexOf(localStorage.getItem(STYLE_KEY) || "")));
   const sheetTop = useRef<number | null>(null);
+  const userMoved = useRef(false);   // the angler panned or zoomed since choosing the lake
   const savedRef = useRef<Water[]>([]);
   savedRef.current = useMemo(() => [...s.saved, ...s.temporary.map((t) => t.water)], [s.saved, s.temporary]);
   const outlineRef = useRef<number[][] | null>(null);
@@ -168,16 +208,18 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     remember(w);
     showOutline(w.outline && w.outline.length >= 3 ? w.outline : null);
     const map = mapRef.current;
-    if (opts.frame && map) frame(map, w, (box.current?.clientHeight || 600) - (sheetTop.current ?? (box.current?.clientHeight || 600) - 200));
+    userMoved.current = false;
+    if (opts.frame && map) frame(map, w, sheetTop.current ?? (box.current?.clientHeight || 600) - 200);
     // Index lakes (search results, saved USGS waters) may have no outline in hand yet
     const gnis = w.lake_key?.startsWith("gnis:") ? w.lake_key.slice(5) : null;
     if (!(w.outline && w.outline.length >= 3) && gnis) {
       void fetchOfficialWaterById(gnis).then((o) => {
         if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
       });
-    } else if (opts.at && w.lake_type !== "usgs") {
-      // A catalog or custom lake matched by its traced outline: draw the official shoreline
-      // under the tap when there is one (hand traces are a few points); the lake stays the same.
+    } else if (opts.at && w.lake_type === "known" && !((w.outline?.length ?? 0) >= CURATED_MIN_POINTS)) {
+      // A catalog lake with a rough trace (a few points): draw the official shoreline under the
+      // tap when there is one; the lake stays the same. Your own lakes and detailed traces
+      // (60+ points, like a hand-drawn 500-point shoreline) are drawn as traced.
       void fetchOfficialWater(opts.at.lat, opts.at.lng).then((o) => {
         if (o && tok.current.current(t)) showOutline(o.anchors.map((a) => [a.lng, a.lat]));
       });
@@ -211,6 +253,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     mapRef.current = m;
     if (import.meta.env.DEV) (window as any).__xmap = m;     // dev: lets the browser harness tap real coordinates
     m.on("load", () => setReady(true));
+    const moved = (e: any) => { if (e?.originalEvent) userMoved.current = true; };   // gestures only
+    m.on("dragstart", moved);
+    m.on("zoomstart", moved);
     m.on("style.load", () => drawSelection(m, outlineRef.current));
     m.on("moveend", () => {
       const c = m.getCenter();
@@ -225,9 +270,15 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const m = mapRef.current;
     if (!m) return;
     const onClick = (e: mapboxgl.MapMouseEvent) => {
+      // A catch pin owns its tap (it opens the catch)
+      if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
-      if (local) { select(local, { at: p }); return; }
+      if (local) {
+        select(local, { at: p });
+        frame(m, local, sheetTop.current ?? m.getContainer().clientHeight - 200, { onlyZoomIn: true });
+        return;
+      }
       const feats = m.queryRenderedFeatures(e.point);
       const water = feats.find(isWaterFeature);
       if (!water) { clear(); return; }
@@ -242,6 +293,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           const w = officialToWater(o, savedRef.current);
           tok.current.next();          // select() takes a fresh token
           select(o.name ? w : { ...w, name: label || w.name });
+          frame(m, w, sheetTop.current ?? m.getContainer().clientHeight - 200, { onlyZoomIn: true });
         } else {
           setSel({ kind: "unknown", ...p, label });
         }
@@ -251,9 +303,46 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     return () => { m.off("click", onClick); };
   }, [ready, select, clear, showOutline]);
 
+  const started = useRef(false);    // the start water was chosen (or a catch focus replaced it)
+
+  // Catch pins: every catch with its own position (none for catches saved without one).
+  // Tap opens the catch. The Catches layer (Layers) hides them; nothing stored changes.
+  const pins = useRef<mapboxgl.Marker[]>([]);
+  useEffect(() => {
+    const m = mapRef.current;
+    if (!m || !ready) return;
+    removeCatchMarkers(pins.current);
+    pins.current = [];
+    if (!layers.catches) return;
+    const placed = catches.filter((c) => c.source !== "demo" && c.catchLat != null && c.catchLng != null &&
+      !(c.catchLat === 0 && c.catchLng === 0));
+    pins.current = createCatchMarkers(m, placed, (entry) => catchLog.showDetail(entry));
+    return () => { removeCatchMarkers(pins.current); pins.current = []; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, catches, layers.catches]);
+
+  // "View on Map" from a catch (Insights): open on its water, collapsed, at the catch
+  const location = useLocation();
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    const f = (location.state as any)?.focusCatch;
+    const m = mapRef.current;
+    if (!f || !m || !ready || !(s.loaded || s.offline)) return;
+    if (focused.current === location.key) return;                   // selecting below changes `s`: run once
+    focused.current = location.key;
+    navigate(location.pathname, { replace: true, state: null });
+    started.current = true;                                         // the catch wins over the start water
+    const name = String(f.lake || "").trim().toLowerCase();
+    const w = name ? carousel(s).find((x) => x.name.trim().toLowerCase() === name) : null;
+    if (w) {
+      firstDetent.current = "collapsed";
+      select(w);
+    }
+    m.flyTo({ center: [f.lng, f.lat], zoom: Math.max(m.getZoom(), 15.5), duration: 900, essential: true });
+  }, [location.state, location.key, ready, s, select, navigate, location.pathname]);
+
   // Start: the water Explore was last on (or Lake Builder just saved), else home — unless
   // the angler cleared the selection this session. Opens collapsed.
-  const started = useRef(false);
   useEffect(() => {
     if (started.current || !(s.loaded || s.offline)) return;
     started.current = true;
@@ -261,7 +350,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const w = findWater(s.currentKey, s) || homeWater(s);
     if (!w) return;
     select(w);
-    if (mapRef.current) frame(mapRef.current, w, 200, false);   // the collapsed drawer is ~200 px
+    if (mapRef.current) frame(mapRef.current, w, (box.current?.clientHeight || 600) - 200, { animate: false });   // collapsed drawer ~200 px; refined when it settles
   }, [s, select]);
 
   // Map style (Layers)
@@ -280,17 +369,17 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     }
   };
 
-  // Keep the selected lake in view above the drawer when it rises to the middle
+  // The sheet settled at a new height: keep the whole lake in view above it, unless the
+  // angler has moved the map since choosing the lake (then their view stays). Expanded
+  // covers the map, so nothing moves. (This used to re-center on the lake's point without a
+  // zoom, which cancelled the framing animation: picking a lake while zoomed in elsewhere
+  // left the map zoomed in on part of it.)
   const onVisibleTop = useCallback((y: number, d: Detent) => {
     sheetTop.current = y;
     setSheetY(y);
     const m = mapRef.current;
-    if (!m || d !== "middle" || sel?.kind !== "water") return;
-    const w = sel.water;
-    if (w.lat == null || w.lng == null) return;
-    const h = box.current?.clientHeight || 0;
-    // A one-off offset (not padding, which sticks to the camera and would skew Locate later)
-    m.easeTo({ center: [w.lng, w.lat], offset: [0, -Math.round((h - y) / 2) + 30], duration: 450 });
+    if (!m || d === "expanded" || sel?.kind !== "water" || userMoved.current) return;
+    frame(m, sel.water, y);
   }, [sel]);
 
   // ---- data for the drawer
@@ -300,7 +389,11 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const savedRec = water ? s.saved.find((x) => waterKey(x) === waterKey(water)) : undefined;
   const here = useMemo(() => (water ? waypoints.filter((p) => onWater(p, water)) : []), [waypoints, water]);
   const live = !!home.data && !home.error;
-  const fitLake = () => { if (water && mapRef.current) frame(mapRef.current, water, (box.current?.clientHeight || 600) - (sheetTop.current ?? 400)); };
+  const fitLake = () => {
+    if (!water || !mapRef.current) return;
+    userMoved.current = false;
+    frame(mapRef.current, water, sheetTop.current ?? (box.current?.clientHeight || 600) - 400);
+  };
   const viewCatches = () => navigate("/insights", { state: { lake: water?.name } });
   const openWaypoints = () => { if (item) { openWaypointList(); openMapAt(item as any, navigate); } };
   const isHome = !!savedRec?.is_home;
@@ -328,7 +421,6 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   }, [water]);
 
   // "Choose another lake" from the Fish sheet lands on Explore with search open
-  const location = useLocation();
   useEffect(() => {
     if ((location.state as any)?.openSearch) setPanel("search");
   }, [location.state]);
@@ -435,6 +527,8 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       {today && home.data && (home.data.hourly_locked || !home.data.hourly
         ? <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>
         : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
+      <CatchLogModal {...catchLog} disableListView
+        onFlyToLocation={(lat, lng) => { catchLog.close(); mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15.5), duration: 800 }); }} />
       {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
         onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}
       {panel === "layers" && (
@@ -445,6 +539,12 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
               <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
             ))}
           </div>
+          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: 10 }}
+            onClick={() => setFishLayer("catches", !layers.catches)}>
+            <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Catches</span>
+              <span className="c2-list-row__sub">Pins for your catches with a location</span></span>
+            <span className={`c2-switch${layers.catches ? " is-on" : ""}`} aria-hidden><span /></span>
+          </button>
           {discovery && water && savedRec && (
             <button className="c2-list-row" style={{ marginTop: 10 }} onClick={() => { setPanel(null); navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`); }}>
               <Sonar />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { mapHome } from "@/lib/shell-nav";
 import { useAuth, useUser, useSignUp } from "@clerk/clerk-react";
 import { Link, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
@@ -46,7 +47,7 @@ function NativeSubscribePage({ navigate }: { navigate: (path: string) => void })
   // Redirect if already signed in
   useEffect(() => {
     if (nativeAuth.isSignedIn) {
-      navigate("/members");
+      navigate(mapHome());
     }
   }, [nativeAuth.isSignedIn, navigate]);
 
@@ -68,7 +69,7 @@ function NativeSubscribePage({ navigate }: { navigate: (path: string) => void })
           response.familyName || ""
         );
         if (result.success) {
-          navigate("/members");
+          navigate(mapHome());
         } else {
           setError(result.error || "Sign in failed. Please try again.");
         }
@@ -873,7 +874,7 @@ function WebSubscribePage({ navigate }: { navigate: (path: string) => void }) {
                 Thank you for supporting Bass Clarity!
               </p>
 
-              <Link to="/members">
+              <Link to={mapHome()}>
                 <button
                   style={{
                     width: "100%",
@@ -947,7 +948,7 @@ function WebSubscribePage({ navigate }: { navigate: (path: string) => void }) {
                 {checkingStatus ? "Checking..." : loading ? "Preparing..." : "Support Bass Clarity - $9.99/month"}
               </button>
 
-              <Link to="/members">
+              <Link to={mapHome()}>
                 <button
                   style={{
                     width: "100%",

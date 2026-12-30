@@ -1,4 +1,5 @@
 // src/pages/VerifyEmail.tsx
+import { mapHome } from "@/lib/shell-nav";
 import React from "react";
 import { useClerk, useSignUp } from "@clerk/clerk-react";
 import { useNavigate } from "react-router-dom";
@@ -17,7 +18,7 @@ export function VerifyEmail() {
   // Redirect if already verified
   React.useEffect(() => {
     if (user?.emailAddresses[0]?.verification?.status === "verified") {
-      navigate("/members", { replace: true });
+      navigate(mapHome(), { replace: true });
     }
   }, [user, navigate]);
 
@@ -37,7 +38,7 @@ export function VerifyEmail() {
       if (completeSignUp.status === "complete") {
         // Set the session as active and redirect
         await setActive({ session: completeSignUp.createdSessionId });
-        navigate("/members");
+        navigate(mapHome());
       } else {
         console.error("Incomplete signup status:", completeSignUp.status);
       }
