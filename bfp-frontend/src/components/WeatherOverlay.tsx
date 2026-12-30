@@ -70,10 +70,10 @@ const WindCompassGauge = ({ direction, speed }: { direction: string; speed: numb
         textAlign: "center",
         marginTop: 2,
       }}>
-        <div style={{ fontSize: "1.5rem", fontWeight: 700, color: "#fff", lineHeight: 1 }}>
+        <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", lineHeight: 1 }}>
           {speed !== null ? Math.round(speed) : "--"}
         </div>
-        <div style={{ fontSize: "0.6rem", fontWeight: 600, color: "rgba(255,255,255,0.5)", textTransform: "uppercase" }}>
+        <div style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
           mph
         </div>
       </div>
@@ -160,10 +160,10 @@ const PressureArcGauge = ({ pressure }: { pressure: number | null }) => {
 
       {/* Center value display */}
       <div style={{ textAlign: "center", marginTop: 4 }}>
-        <span style={{ fontSize: "1.2rem", fontWeight: 700, color: "#fff" }}>
+        <span style={{ fontSize: 20, fontWeight: 700, color: "#fff" }}>
           {pressureInHg ? pressureInHg.toFixed(2) : "--"}
         </span>
-        <span style={{ fontSize: "0.6rem", fontWeight: 600, color: "rgba(255,255,255,0.5)", marginLeft: 3 }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.5)", marginLeft: 3 }}>
           inHg
         </span>
       </div>

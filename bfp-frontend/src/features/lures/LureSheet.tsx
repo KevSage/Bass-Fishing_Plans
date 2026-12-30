@@ -41,7 +41,7 @@ export function LureSheet({ lureId, onClose, onUse, onLibrary }: {
           {photo && <div className="c2-lure-sheet__img"><LureImage id={lureId} decorative={false} /></div>}
           <div className="c2-sheet__title" style={{ margin: "10px 0 2px" }}>{name}</div>
           <div className="c2-caption" style={{ marginBottom: 10 }}>{cap(lure.primary_category)}{lure.finesse ? " · Finesse" : ""}</div>
-          <p style={{ lineHeight: 1.55, marginBottom: 14 }}>{lure.description}</p>
+          <p style={{ lineHeight: 1.45, marginBottom: 14 }}>{lure.description}</p>
 
           {gear && (
             <div className="c2-lure-sheet__box">

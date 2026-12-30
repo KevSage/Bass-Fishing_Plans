@@ -660,7 +660,7 @@ function MyLakesPanel({ waters, current, onClose, onPick, onSearch }: {
     <Panel title="My Lakes" onClose={onClose}>
       {list.length === 0 ? (
         <div className="c2-stack" style={{ padding: "8px 0" }}>
-          <p className="c2-muted" style={{ lineHeight: 1.5, margin: 0 }}>No saved lakes yet. Search for one, or tap a lake on the map and save it.</p>
+          <p className="c2-muted" style={{ lineHeight: 1.45, margin: 0 }}>No saved lakes yet. Search for one, or tap a lake on the map and save it.</p>
           <button className="c2-btn c2-btn--primary" onClick={onSearch}><Search size={18} /> Search waters</button>
         </div>
       ) : list.map((w) => (

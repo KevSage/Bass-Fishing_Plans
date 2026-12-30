@@ -94,6 +94,6 @@ const st: Record<string, React.CSSProperties> = {
   stepUnit: { fontSize: 12, fontWeight: 600, color: "rgba(255,255,255,0.55)" },
   note: { fontSize: 11, color: "rgba(255,255,255,0.5)", marginTop: 10 },
   row: { display: "flex", gap: 8, marginTop: 10 },
-  primary: { flex: 1.4, background: "#ffb020", color: "#1a1204", border: "none", borderRadius: 12, padding: "10px", fontSize: 14, fontWeight: 800 },
-  secondary: { flex: 1, background: "rgba(255,255,255,0.07)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "10px", fontSize: 14, fontWeight: 600 },
+  primary: { flex: 1.4, background: "#ffb020", color: "#1a1204", border: "none", borderRadius: 12, padding: "10px", fontSize: 15, fontWeight: 800 },
+  secondary: { flex: 1, background: "rgba(255,255,255,0.07)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "10px", fontSize: 15, fontWeight: 600 },
 };

@@ -147,8 +147,8 @@ export function FishfinderImport() {
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
-              <div style={{ color: MUTED, fontSize: 12.5, textTransform: "uppercase", letterSpacing: "0.06em" }}>Lake</div>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>{lake?.name || "Choose a lake"}</div>
+              <div style={{ color: MUTED, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>Lake</div>
+              <div style={{ fontWeight: 800, fontSize: 17 }}>{lake?.name || "Choose a lake"}</div>
             </div>
             {(step === "choose" || step === "review") && (
               <button onClick={() => setPicker(true)} style={linkBtn}>{lake ? "Change" : "Choose"}</button>
@@ -178,7 +178,7 @@ export function FishfinderImport() {
               {step === "staging" ? "Reading your file…" : "Choose CSV file"}
             </button>
             <button onClick={() => setHelp((v) => !v)} style={linkBtn}>How to export from Deeper {help ? "▴" : "▾"}</button>
-            {help && <Card><div style={{ color: MUTED, lineHeight: 1.5 }}>{deeper?.help ||
+            {help && <Card><div style={{ color: MUTED, lineHeight: 1.45 }}>{deeper?.help ||
               "In the Fish Deeper app, open the scan in History and export it as CSV after it has synced. Only scans recorded in Boat or On-shore GPS mode include positions."}</div></Card>}
             <div style={{ color: MUTED, fontSize: 13, textAlign: "center" }}>🔒 Private to you</div>
           </>
@@ -189,7 +189,7 @@ export function FishfinderImport() {
             <PathPreview path={s.path} />
             <Card>
               <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{scan?.label || "Scan"}</div>
-              <div style={{ color: MUTED, fontSize: 13.5 }}>Deeper · CSV export</div>
+              <div style={{ color: MUTED, fontSize: 13 }}>Deeper · CSV export</div>
               <Rows rows={[
                 ["When", s.started_at ? `${lakeDate(s.started_at, zone)} · ${lakeTime(s.started_at, 0, zone)} – ${lakeTime(s.started_at, survey?.duration_s ?? s.duration_min * 60, zone, true)}` : "Unknown"],
                 ["Length", elapsed(survey?.duration_s ?? s.duration_min * 60)],
@@ -201,7 +201,7 @@ export function FishfinderImport() {
             </Card>
             <LakeCheck s={s} lakeName={lake?.name} />
             {survey?.flags.filter((f) => FLAG_TEXT[f]).map((f) => (
-              <div key={f} role="note" style={{ color: AMBER, fontSize: 14 }}>⚠︎ {FLAG_TEXT[f]}</div>
+              <div key={f} role="note" style={{ color: AMBER, fontSize: 15 }}>⚠︎ {FLAG_TEXT[f]}</div>
             ))}
             {s.already_added && <div style={{ color: AMBER }}>This file is already in your map. Adding it again changes nothing.</div>}
             {error && <div role="alert" style={{ color: AMBER }}>{error}</div>}
@@ -219,7 +219,7 @@ export function FishfinderImport() {
         {step === "done" && scan?.result && (
           <>
             <Card>
-              <div style={{ fontSize: 30, fontWeight: 800 }}>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>
                 {scan.result.area_measurable === false ? "Depth readings added"
                   : scan.result.newly_charted_acres.total > 0
                   ? `${scan.result.newly_charted_acres.total.toFixed(1)} acres newly charted`
@@ -267,8 +267,8 @@ export function FishfinderImport() {
 
       {proPrompt && (
         <Sheet onClose={() => setProPrompt(false)}>
-          <div style={{ fontWeight: 800, fontSize: 18 }}>Build your own depth map</div>
-          <p style={{ color: MUTED, lineHeight: 1.5 }}>Turning your fishfinder scans into a private depth map is part of Clarity Pro.</p>
+          <div style={{ fontWeight: 800, fontSize: 17 }}>Build your own depth map</div>
+          <p style={{ color: MUTED, lineHeight: 1.45 }}>Turning your fishfinder scans into a private depth map is part of Clarity Pro.</p>
           <button onClick={() => navigate("/upgrade")} style={primary(false)}>See Pro</button>
         </Sheet>
       )}
@@ -310,7 +310,7 @@ function Rows({ rows }: { rows: [string, string][] }) {
     <div style={{ marginTop: 8 }}>
       {rows.map(([k, v]) => (
         <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "7px 0",
-          borderTop: "1px solid rgba(238,242,247,0.06)", fontSize: 14.5 }}>
+          borderTop: "1px solid rgba(238,242,247,0.06)", fontSize: 15 }}>
           <span style={{ color: MUTED }}>{k}</span><span style={{ textAlign: "right" }}>{v}</span>
         </div>
       ))}
@@ -339,4 +339,4 @@ const secondary: CSSProperties = { width: "100%", minHeight: 48, borderRadius: 1
 const linkBtn: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 700, fontSize: 15,
   cursor: "pointer", minHeight: 44, padding: 0 };
 const rowBtn: CSSProperties = { width: "100%", minHeight: 50, background: "none", border: "none", color: "#eef2f7",
-  borderBottom: "1px solid rgba(238,242,247,0.06)", textAlign: "left", fontSize: 15.5, cursor: "pointer" };
+  borderBottom: "1px solid rgba(238,242,247,0.06)", textAlign: "left", fontSize: 15, cursor: "pointer" };

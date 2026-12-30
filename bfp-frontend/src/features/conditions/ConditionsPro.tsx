@@ -104,7 +104,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
         <header className="c2-cpro__head">
           <button className="c2-icon-btn" onClick={onClose} aria-label="Close conditions"><Close /></button>
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontWeight: 800, fontSize: 18 }}>Conditions</div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>Conditions</div>
             <div className="c2-caption">{lakeName}</div>
           </div>
           <span className="c2-pro-tag">PRO</span>
@@ -148,7 +148,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
             </div>
             <div>
               <div className="c2-micro" style={{ color: "var(--cyan)" }}>On the water</div>
-              <p style={{ margin: "4px 0 0", lineHeight: 1.5 }}>{a.meaning}</p>
+              <p style={{ margin: "4px 0 0", lineHeight: 1.45 }}>{a.meaning}</p>
             </div>
 
             <div>
@@ -165,7 +165,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                     {waterTrend(data.water_trend || []) ? ` · ${waterTrend(data.water_trend || [])!.text}` : ""}</span>
                 </span>
                 <Thermometer f={water} />
-                <span style={{ fontWeight: 800, fontSize: 18 }}>{measured ? "" : "~"}{Math.round(water)}°F</span>
+                <span style={{ fontWeight: 800, fontSize: 17 }}>{measured ? "" : "~"}{Math.round(water)}°F</span>
                 <Chevron color="var(--muted)" />
               </button>
             )}
@@ -200,9 +200,9 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
 
             <div className="c2-card">
               <div className="c2-micro" style={{ color: "var(--cyan)", marginBottom: 4 }}>What it means for bass</div>
-              <p style={{ margin: 0, lineHeight: 1.5 }}>{a.summary.split(" · ").slice(1).join(" · ") ? `${cap(a.summary.split(" · ").slice(1).join(" · "))}. ` : ""}{a.meaning}</p>
+              <p style={{ margin: 0, lineHeight: 1.45 }}>{a.summary.split(" · ").slice(1).join(" · ") ? `${cap(a.summary.split(" · ").slice(1).join(" · "))}. ` : ""}{a.meaning}</p>
               {a.factors && a.factors.length > 0 && (
-                <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7 }}>
+                <ul style={{ margin: "8px 0 0", paddingLeft: 18, color: "var(--muted)", lineHeight: 1.45 }}>
                   {a.factors.map((f) => <li key={f.factor}>{f.effect === "up" ? "▲" : f.effect === "down" ? "▼" : "■"} {f.factor}</li>)}
                 </ul>
               )}
@@ -227,12 +227,12 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                         <span className="c2-muted" style={{ flex: 1, textAlign: "left" }}>{d.description}</span>
                         <span style={{ width: 84, textAlign: "right", fontWeight: 600 }}>{d.low}° <span className="c2-muted">/</span> {d.high}°</span>
                         <span className={`c2-actdot c2-actdot--${(act || "").toLowerCase()}`} title={act || ""} />
-                        <span style={{ width: 104, textAlign: "left", fontSize: 14 }}>{act || "—"}</span>
+                        <span style={{ width: 104, textAlign: "left", fontSize: 15 }}>{act || "—"}</span>
                         {isOpen ? <ChevronDown size={16} color="var(--muted)" /> : <Chevron size={16} color="var(--muted)" />}
                       </button>
                       {bar && <span className="c2-cpro__range" aria-hidden><span style={{ left: `${bar.left * 100}%`, width: `${bar.width * 100}%` }} /></span>}
                       {isOpen && (
-                        <p className="c2-caption" style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
+                        <p className="c2-caption" style={{ margin: "0 0 10px", lineHeight: 1.45 }}>
                           {[d.wind != null ? `Wind ${d.wind} mph` : null, d.pop != null ? `${d.pop}% chance of rain` : null,
                             d.sunrise ? `Sunrise ${d.sunrise}` : null, d.sunset ? `sunset ${d.sunset}` : null].filter(Boolean).join(" · ")}.
                           {" "}{i === 0 ? "Today's activity is the live estimate." : "Activity is estimated from the forecast and season; water temperature isn't forecast."}
@@ -265,7 +265,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
               </p>
               {measured && (data.water_trend?.length ?? 0) >= 2 && <TrendChart readings={data.water_trend!} />}
               <div className="c2-micro" style={{ marginTop: 14 }}>What it means for bass</div>
-              <p style={{ margin: "4px 0 0", lineHeight: 1.5 }}>{waterMeaning(water, waterTrend(data.water_trend || [])?.delta ?? null)}</p>
+              <p style={{ margin: "4px 0 0", lineHeight: 1.45 }}>{waterMeaning(water, waterTrend(data.water_trend || [])?.delta ?? null)}</p>
             </div>
           </div>
         )}

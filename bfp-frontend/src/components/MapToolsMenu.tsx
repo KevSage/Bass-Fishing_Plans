@@ -125,7 +125,7 @@ const st: Record<string, React.CSSProperties> = {
     position: "fixed", left: 14, top: "40%", transform: "translateY(-50%)", zIndex: 22,
     display: "flex", alignItems: "center", gap: 7, padding: "10px 14px", borderRadius: 999,
     background: "rgba(20,24,32,0.94)", color: "#eef2f7", border: "1px solid rgba(255,255,255,0.18)",
-    fontSize: 14, fontWeight: 700, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
+    fontSize: 15, fontWeight: 700, boxShadow: "0 4px 14px rgba(0,0,0,0.35)",
   },
   fabOn: { border: `1px solid ${TEAL}` },
   dot: { width: 7, height: 7, borderRadius: 4, display: "inline-block" },

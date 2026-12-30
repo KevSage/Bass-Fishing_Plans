@@ -82,7 +82,7 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
       {statusLoading ? null : !pro ? (
         <div className="c2-card c2-stack">
           <strong>Plans are part of Clarity Pro</strong>
-          <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
+          <p className="c2-muted" style={{ margin: 0, lineHeight: 1.45 }}>
             Build a strategy for your exact trip: the targets to start on, what to throw, when to switch, inside the hours you have.
           </p>
           <button className="c2-btn c2-btn--outline" onClick={() => navigate("/upgrade")}>See Clarity Pro</button>
@@ -90,7 +90,7 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
       ) : err && !rows ? (
         <p className="c2-caption" style={{ color: "var(--amber)" }}>Couldn't load your plans. <button className="c2-link" onClick={load}>Try again</button></p>
       ) : rows && !rows.length ? (
-        <p className="c2-muted" style={{ lineHeight: 1.5 }}>No plans yet. Tap New plan, or Build a plan from any lake.</p>
+        <p className="c2-muted" style={{ lineHeight: 1.45 }}>No plans yet. Tap New plan, or Build a plan from any lake.</p>
       ) : (
         <>
           <Section title="Today" rows={groups.today} all={rows || []} onMenu={setMenu} />

@@ -132,9 +132,9 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
           <button className="c2-icon-btn" onClick={onClose} aria-label="Close conditions"><Close /></button>
         </div>
         <p className="c2-muted" style={{ marginBottom: 8 }}>{a.summary.split(" · ").slice(1).join(" · ")}</p>
-        <p style={{ lineHeight: 1.5, marginBottom: 10 }}>{a.meaning}</p>
+        <p style={{ lineHeight: 1.45, marginBottom: 10 }}>{a.meaning}</p>
         {a.factors ? (
-          <ul style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.7, margin: "0 0 10px" }}>
+          <ul style={{ paddingLeft: 18, color: "var(--muted)", lineHeight: 1.45, margin: "0 0 10px" }}>
             {a.factors.map((f) => <li key={f.factor}>{f.effect === "up" ? "▲" : f.effect === "down" ? "▼" : "■"} {f.factor}</li>)}
           </ul>
         ) : (
@@ -167,7 +167,7 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
               onClick={() => EXPLAIN[k] && setOpen(open === k ? null : k)} aria-expanded={EXPLAIN[k] ? open === k : undefined}>
               <span className="c2-muted">{k}</span><span style={{ fontWeight: 600, textAlign: "right" }}>{v}</span>
             </button>
-            {open === k && <p className="c2-caption" style={{ margin: "-2px 0 10px", lineHeight: 1.5 }}>{EXPLAIN[k]}</p>}
+            {open === k && <p className="c2-caption" style={{ margin: "-2px 0 10px", lineHeight: 1.45 }}>{EXPLAIN[k]}</p>}
           </div>
         ))}
         <p className="c2-caption" style={{ marginTop: 10 }}>Updated {age(data.as_of)}. Tap a reading for what it means. Weather: OpenWeather; measured water: USGS.</p>

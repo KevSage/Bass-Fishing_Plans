@@ -403,7 +403,7 @@ export function Account() {
           alignItems: "center",
           justifyContent: "center",
           color: "rgba(255,255,255,0.5)",
-          fontSize: "0.9rem",
+          fontSize: 15,
           letterSpacing: "0.05em",
         }}
       >
@@ -442,10 +442,10 @@ export function Account() {
         style={{
           padding: "4px 12px",
           borderRadius: "100px",
-          fontSize: "0.75rem",
+          fontSize: 12,
           fontWeight: 600,
           textTransform: "uppercase",
-          letterSpacing: "0.05em",
+          letterSpacing: "0.08em",
           border: `1px solid ${style.border}`,
           background: style.bg,
           color: style.text,

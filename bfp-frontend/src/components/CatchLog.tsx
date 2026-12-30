@@ -3548,10 +3548,10 @@ export function CatchFormView({
             >
               <LocationIcon size={30} />
             </div>
-            <h3 style={{ margin: "0 0 10px", fontSize: "1.25rem", fontWeight: 700, color: "#fff" }}>
+            <h3 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 700, color: "#fff" }}>
               {isPro ? "Add New Lake?" : "Pro Feature"}
             </h3>
-            <p style={{ margin: "0 0 24px", opacity: 0.7, lineHeight: 1.5, fontSize: "0.95rem", color: "#fff" }}>
+            <p style={{ margin: "0 0 24px", opacity: 0.7, lineHeight: 1.45, fontSize: 15, color: "#fff" }}>
               {isPro
                 ? `"${pendingLakeQuery}" isn't in our database. Add it from the map?`
                 : "Upgrade to Pro to log catches on any water body"}
@@ -3608,7 +3608,7 @@ export function CatchFormView({
                     borderRadius: 16,
                     color: "#fff",
                     fontWeight: 700,
-                    fontSize: "1rem",
+                    fontSize: 16,
                     cursor: "pointer",
                     boxShadow: "0 8px 20px rgba(74, 144, 226, 0.3)",
                   }}
@@ -3622,7 +3622,7 @@ export function CatchFormView({
                     border: "none",
                     color: "rgba(255,255,255,0.4)",
                     marginTop: 16,
-                    fontSize: "0.9rem",
+                    fontSize: 15,
                     cursor: "pointer",
                   }}
                 >
@@ -3644,7 +3644,7 @@ export function CatchFormView({
                     borderRadius: 16,
                     color: "#fff",
                     fontWeight: 700,
-                    fontSize: "1rem",
+                    fontSize: 16,
                     cursor: "pointer",
                     boxShadow: "0 8px 20px rgba(74, 144, 226, 0.3)",
                   }}
@@ -3658,7 +3658,7 @@ export function CatchFormView({
                     border: "none",
                     color: "rgba(255,255,255,0.4)",
                     marginTop: 16,
-                    fontSize: "0.9rem",
+                    fontSize: 15,
                     cursor: "pointer",
                   }}
                 >
