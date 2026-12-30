@@ -12,6 +12,10 @@ export type Pattern = {
   work_it_cards?: { name: string; definition?: string; how_to_fish?: string }[];
   soft_plastic?: string | null; soft_plastic_why?: string | null; trailer?: string | null; trailer_why?: string | null;
   gear?: { rod?: string; reel?: string; line?: string; note?: string };
+  /** Plans since Dec 30 2026: the first cast as a short cadence + one placement cue. */
+  first_cast?: { cadence: string; cue?: string | null };
+  /** Pivot only: the observable sign to switch ("if they follow but won't commit"). */
+  switch_signal?: string;
 };
 
 export type PlanStrategy = {

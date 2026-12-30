@@ -247,6 +247,15 @@ export function photoFor(name: string | null | undefined): TargetPhoto | null {
   return t.photo;
 }
 
+/** The target's contour icon (ChatGPT's 160×72 tiles, public/images/targets/icons): used wherever a
+ *  target is mentioned (plans, Timeline, lists); the full photo is on the target's Library entry. */
+export function iconFor(name: string | null | undefined): string | null {
+  const t = targetFor(name);
+  if (!t) return null;
+  const id = t.also && name && /secondary/i.test(name) ? "secondary_points" : t.id;
+  return `/images/targets/icons/${id}.svg`;
+}
+
 /** CSS background for a photo cropped around its subject. */
 export function photoStyle(p: TargetPhoto): CSSProperties {
   return { backgroundImage: `url(${p.src})`, backgroundSize: "cover", backgroundPosition: `${p.focus.x * 100}% ${p.focus.y * 100}%` };

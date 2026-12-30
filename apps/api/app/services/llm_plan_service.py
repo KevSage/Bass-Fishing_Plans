@@ -706,6 +706,7 @@ RETURN JSON ONLY:
     "pattern_summary":"2-3 sentences. Suggestive language only (may/might/can/suggests).",
     "strategy":"2-3 sentences explaining FISHING STYLE that matches your Day Lean (Section J). Connect Day Lean → approach. Examples: Power Search='adopt search-oriented approach, cover water to locate zones' | Finesse='fish with precision mindset, thorough coverage of fewer spots' | Control='penetrate cover, commit to heavy structure' | Reaction='target visible cover, work edges systematically'. Practical, calm tone.",
 
+    "first_cast":{"cadence":"2-5 words, imperative, ends with a period: the retrieve rhythm only (e.g. Twitch, twitch, pause. / Hold it still. / Slow roll it.)","cue":"One short sentence, max 14 words: where to cast and one placement detail."},
     "work_it":[
       "<Target 1>: <specific cadence using LURE_TIP_BANK>",
       "<Target 2>: <specific cadence using LURE_TIP_BANK>",
@@ -737,6 +738,8 @@ RETURN JSON ONLY:
     "pattern_summary":"2-3 sentences. Suggestive language only.",
     "strategy":"2-3 sentences explaining pivot APPROACH. Reference how this differs from primary pattern and what conditions/assumption justify this alternative. Use Day Lean language from Section J if applicable. Practical, calm tone.",
 
+    "first_cast":{"cadence":"2-5 words, imperative, ends with a period: the retrieve rhythm only (e.g. Twitch, twitch, pause. / Hold it still. / Slow roll it.)","cue":"One short sentence, max 14 words: where to cast and one placement detail."},
+    "switch_signal":"Max 6 words, lowercase start: the observable sign to switch to this pattern (e.g. if they follow but won't commit). Empty string if none.",
     "work_it":[
       "<Target 1>: <specific cadence using LURE_TIP_BANK>",
       "<Target 2>: <specific cadence using LURE_TIP_BANK>",
@@ -795,6 +798,7 @@ RETURN JSON ONLY:
   "pattern_summary":"Max 28–32 words. Suggestive language only (may/might/can/suggests).",
   "strategy":"Max 28–32 words. Practical, calm, no hype.",
 
+  "first_cast":{"cadence":"2-5 words, imperative, ends with a period: the retrieve rhythm only (e.g. Twitch, twitch, pause. / Hold it still. / Slow roll it.)","cue":"One short sentence, max 14 words: where to cast and one placement detail."},
   "work_it":[
     "<Target 1>: <specific cadence using LURE_TIP_BANK>",
     "<Target 2>: <specific cadence using LURE_TIP_BANK>",
@@ -2541,13 +2545,15 @@ async def generate_llm_plan_with_retries(
                         "limited_travel": engine_pick["limited_travel"], "notes": engine_pick["notes"],
                     }
             from app.services.display_names import scrub_plan_text
+            from app.services.plan_fields import tidy_plan_fields
             try:
                 plan = expand_plan_color_zones(plan, is_member=is_member)
             except Exception as e:
                 print("LLM_PLAN: Color zone expansion failed: " + str(e))
-                return scrub_plan_text(plan)  # return valid plan without enrichment
+                return scrub_plan_text(tidy_plan_fields(plan))  # return valid plan without enrichment
 
-            return scrub_plan_text(plan)   # generic lure names in prose (no trademarks)
+            # generic lure names in prose (no trademarks); only well-formed headline fields
+            return scrub_plan_text(tidy_plan_fields(plan))
 
         print("LLM_PLAN: Attempt " + str(attempt + 1) + " validation failed:")
         for err in errors[:6]:
