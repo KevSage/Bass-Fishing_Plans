@@ -103,6 +103,15 @@ def weather_for_window(snapshot: Dict[str, Any], start: datetime, end: datetime,
             "hourly_forecast": [],
             "forecast_window": {"start": start.isoformat(), "end": end.isoformat(), "basis": "daily forecast", "hours": None},
         })
+    # Light during the window, from that day's own sunrise and sunset (Dec 30 2026: a midnight
+    # trip was written as a daytime plan)
+    from app.services.window_light import light_for_window
+    day = start.astimezone(tz).date()
+    d_sun = next((d for d in (snapshot.get("daily_forecast") or [])
+                  if d.get("t") and datetime.fromtimestamp(d["t"], tz).date() == day), None) or {}
+    sunrise = d_sun.get("sunrise") or w.get("sunriseTime")
+    sunset = d_sun.get("sunset") or w.get("sunsetTime")
+    w["window_light"] = light_for_window(start.astimezone(tz), end.astimezone(tz), sunrise, sunset)
     # Never forecast water temperature: today's reading or estimate, labelled as such
     w["water_temp_is_today"] = True
     return w

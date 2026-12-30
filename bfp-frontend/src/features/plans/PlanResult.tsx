@@ -26,7 +26,9 @@ import {
 
 type Tab = "primary" | "pivot" | "timeline";
 
-export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: string; lakeName?: string }) {
+/** shared: opened from someone else's link. The page reads the same, but the owner's actions
+ *  (Back, Start fishing, saved in Plans) give way to an invitation to plan your own trip. */
+export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: Plan; planUrl?: string; lakeName?: string; shared?: boolean }) {
   const navigate = useNavigate();
   const session = useSession();
   const fishing = sessionRunning(session) && !session.preview;
@@ -59,7 +61,9 @@ export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: 
     <div className="c2 c2-plan">
       <header className="c2-plan__head">
         <div className="c2-row-between">
-          <button className="c2-link" onClick={() => navigate(-1)} aria-label="Back">‹ {name}</button>
+          {shared
+            ? <span className="c2-plan__sharedname">{name}</span>
+            : <button className="c2-link" onClick={() => navigate(-1)} aria-label="Back">‹ {name}</button>}
           {(planUrl || plan.plan_url) && <button className="c2-link" onClick={share}>Share</button>}
         </div>
         <div className="c2-caption">{windowLine(plan)}</div>
@@ -79,7 +83,9 @@ export function PlanResult({ plan, planUrl, lakeName }: { plan: Plan; planUrl?: 
       </main>
 
       <footer className="c2-plan__foot">
-        {today ? (
+        {shared ? (
+          <a className="c2-btn c2-btn--primary" href="/">Plan your own trip with Clarity <Arrow /></a>
+        ) : today ? (
           <button className="c2-btn c2-btn--primary" onClick={fish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>
         ) : (
           <button className="c2-btn c2-btn--outline" onClick={() => navigate("/plans")}>Done · saved in Plans</button>

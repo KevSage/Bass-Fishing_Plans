@@ -671,3 +671,7 @@ body.c2-fishing .mapboxgl-ctrl-top-right { display: none !important; }
 .c2-lakeid__content { position: relative; z-index: 1; }
 @container (max-width: 300px) { .c2-lakeart { display: none; } }
 @media (forced-colors: active), (prefers-contrast: more) { .c2-lakeart { display: none; } }
+
+/* A shared plan (someone else's link): the lake name is a title, not a Back link */
+.c2-plan__sharedname { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; font-size: 17px; color: var(--text); }
+a.c2-btn { text-decoration: none; }
