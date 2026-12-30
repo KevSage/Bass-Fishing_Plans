@@ -739,6 +739,24 @@ def health_check():
         }
     }
 
+# When this process started, for /version (a restart after an env change shows here too)
+_STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@app.get("/version")
+@app.head("/version")
+def version():
+    """Which code is running (Dec 30 2026), so a deploy can be confirmed from outside. Render sets
+    RENDER_GIT_COMMIT and RENDER_GIT_BRANCH on each deploy; locally they're absent. No secrets."""
+    commit = os.getenv("RENDER_GIT_COMMIT") or None
+    return {
+        "commit": commit[:12] if commit else None,
+        "branch": os.getenv("RENDER_GIT_BRANCH") or None,
+        "started_at": _STARTED_AT,
+        "engine_targets": os.getenv("ENGINE_TARGETS") == "1",
+    }
+
+
 @app.get("/")
 @app.head("/")
 def root():
