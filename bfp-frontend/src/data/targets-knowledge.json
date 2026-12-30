@@ -1,0 +1,727 @@
+{
+ "brush_piles": {
+  "depth_ft": [
+   6,
+   30
+  ],
+  "light": {},
+  "lures": [
+   "casting_jig",
+   "deep_crankbait",
+   "dropshot",
+   "jighead_minnow",
+   "shallow_crankbait",
+   "texas_rig"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "strong",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "mtb-cover-seasons",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons"
+   },
+   {
+    "id": "bassresource-wood",
+    "url": "https://bassresource.com/fishing/wood_bass_fishing.html"
+   },
+   {
+    "id": "gameandfish-spring-docks",
+    "url": "https://www.gameandfishmag.com/editorial/spring-bass-patterns-docks-boathouse-more/360773"
+   }
+  ],
+  "wind": {}
+ },
+ "channel_swings": {
+  "depth_ft": [
+   6,
+   25
+  ],
+  "light": {},
+  "lures": [
+   "blade_bait",
+   "jerkbait",
+   "mid_crankbait",
+   "paddle_tail_swimbait",
+   "underspin"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "bassmaster-channel-swings",
+    "url": "https://www.bassmaster.com/blog/fishing-channel-swings"
+   },
+   {
+    "id": "mtb-points-channels",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings"
+   },
+   {
+    "id": "bassmaster-migration",
+    "url": "https://www.bassmaster.com/tips/finding-bass-migration-routes"
+   }
+  ],
+  "wind": {}
+ },
+ "creek_channels": {
+  "depth_ft": [
+   4,
+   25
+  ],
+  "light": {},
+  "lures": [
+   "blade_bait",
+   "deep_crankbait",
+   "dropshot",
+   "jighead_minnow",
+   "underspin"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "strong",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "bassmaster-migration",
+    "url": "https://www.bassmaster.com/tips/finding-bass-migration-routes"
+   },
+   {
+    "id": "dobyns-postspawn-channels",
+    "url": "https://dobynsrods.com/blog/2018-6-12-finding-bass-post-spawnearly-summer-channels/"
+   },
+   {
+    "id": "bassresource-fall-migration",
+    "url": "https://bassresource.com/fishing/fall-migration-bass.html"
+   },
+   {
+    "id": "bassmaster-winter-patterns",
+    "url": "https://www.bassmaster.com/how-to/news/winter-patterns/"
+   }
+  ],
+  "wind": {}
+ },
+ "current_breaks": {
+  "depth_ft": [
+   1,
+   20
+  ],
+  "light": {},
+  "lures": [],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "strong",
+   "prespawn": "conditional",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "mlf-current",
+    "url": "https://majorleaguefishing.com/tips/2003-10-17-go-with-the-flow/"
+   },
+   {
+    "id": "bassresource-current-river",
+    "url": "https://bassresource.com/fishing/current-river-fishing.html"
+   }
+  ],
+  "wind": {}
+ },
+ "deep_offshore_structure": {
+  "depth_ft": [
+   12,
+   35
+  ],
+  "light": {},
+  "lures": [
+   "blade_bait",
+   "carolina_rig",
+   "deep_crankbait",
+   "dropshot",
+   "football_jig",
+   "jighead_minnow",
+   "underspin"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "avoid",
+   "spawn": "avoid",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "infisherman-ledges",
+    "url": "https://www.in-fisherman.com/editorial/ledge-fishing-secrets/154345"
+   },
+   {
+    "id": "gameandfish-offshore",
+    "url": "https://Gameandfishmag.Com/editorial/crash-course-offshore-bass-tactics-video/459631"
+   },
+   {
+    "id": "bassresource-summer-structure",
+    "url": "https://www.bassresource.com/fishing/summer-structure.html"
+   }
+  ],
+  "wind": {}
+ },
+ "depth_breaks": {
+  "depth_ft": [
+   4,
+   30
+  ],
+  "light": {},
+  "lures": [
+   "blade_bait",
+   "carolina_rig",
+   "deep_crankbait",
+   "dropshot",
+   "flat_sided_crankbait",
+   "football_jig",
+   "jerkbait",
+   "mid_crankbait",
+   "ned_rig",
+   "neko_rig",
+   "shaky_head"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "fieldandstream-prespawn",
+    "url": "https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn"
+   },
+   {
+    "id": "gameandfish-offshore",
+    "url": "https://Gameandfishmag.Com/editorial/crash-course-offshore-bass-tactics-video/459631"
+   },
+   {
+    "id": "bassresource-summer-structure",
+    "url": "https://www.bassresource.com/fishing/summer-structure.html"
+   }
+  ],
+  "wind": {}
+ },
+ "docks": {
+  "depth_ft": [
+   1,
+   15
+  ],
+  "light": {
+   "bright_sun": 2,
+   "low_light": 0
+  },
+  "lures": [
+   "casting_jig",
+   "chatterbait",
+   "hollow_body_frog",
+   "ned_rig",
+   "neko_rig",
+   "popper",
+   "popping_frog",
+   "shaky_head",
+   "shallow_crankbait",
+   "soft_jerkbait",
+   "spinnerbait",
+   "swim_jig",
+   "texas_rig",
+   "wacky_rig"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "strong",
+   "prespawn": "strong",
+   "spawn": "strong",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "gameandfish-spring-docks",
+    "url": "https://www.gameandfishmag.com/editorial/spring-bass-patterns-docks-boathouse-more/360773"
+   },
+   {
+    "id": "mtb-cover-seasons",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons"
+   },
+   {
+    "id": "wired2fish-read-cover",
+    "url": "https://wired2fish.com/fishing-tips/learn-to-read-cover-for-better-bass-fishing"
+   }
+  ],
+  "wind": {}
+ },
+ "flats": {
+  "depth_ft": [
+   1,
+   10
+  ],
+  "light": {
+   "bright_sun": 0,
+   "low_light": 1
+  },
+  "lures": [
+   "carolina_rig",
+   "lipless_crankbait",
+   "popper",
+   "soft_jerkbait",
+   "swim_jig",
+   "wake_bait",
+   "walking_bait",
+   "whopper_plopper"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "conditional",
+   "prespawn": "conditional",
+   "spawn": "strong",
+   "summer": "conditional",
+   "winter": "avoid"
+  },
+  "sources": [
+   {
+    "id": "humminbird-spawn-phases",
+    "url": "https://humminbird.johnsonoutdoors.com/us/blog/how-find-bass-during-pre-spawn-spawn-and-post-spawn"
+   },
+   {
+    "id": "fieldandstream-prespawn",
+    "url": "https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn"
+   },
+   {
+    "id": "bassresource-fall-migration",
+    "url": "https://bassresource.com/fishing/fall-migration-bass.html"
+   },
+   {
+    "id": "mtb-points-channels",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings"
+   }
+  ],
+  "wind": {}
+ },
+ "grass_edges": {
+  "depth_ft": [
+   2,
+   15
+  ],
+  "light": {
+   "bright_sun": 0,
+   "low_light": 1
+  },
+  "lures": [
+   "buzzbait",
+   "chatterbait",
+   "hollow_body_frog",
+   "lipless_crankbait",
+   "neko_rig",
+   "paddle_tail_swimbait",
+   "popping_frog",
+   "soft_jerkbait",
+   "spinnerbait",
+   "swim_jig",
+   "texas_rig",
+   "wake_bait",
+   "walking_bait",
+   "whopper_plopper"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "strong",
+   "prespawn": "conditional",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "bassmaster-grass-dropping",
+    "url": "https://bassmaster.com/news/summer-is-grass-dropping-time"
+   },
+   {
+    "id": "wired2fish-grass-lines",
+    "url": "https://wired2fish.com/summer-fishing/how-to-target-grass-lines-for-summer-bass"
+   },
+   {
+    "id": "bassresource-emergent-grass",
+    "url": "https://www.bassresource.com/fishing/emergent-grass.html"
+   }
+  ],
+  "wind": {}
+ },
+ "hard_bottom_transitions": {
+  "depth_ft": [
+   4,
+   25
+  ],
+  "light": {},
+  "lures": [
+   "carolina_rig",
+   "football_jig",
+   "ned_rig"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "conditional",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "mtb-bottom-composition",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/5-types-of-bottom-composition"
+   },
+   {
+    "id": "mlf-current",
+    "url": "https://majorleaguefishing.com/tips/2003-10-17-go-with-the-flow/"
+   },
+   {
+    "id": "infisherman-ledges",
+    "url": "https://www.in-fisherman.com/editorial/ledge-fishing-secrets/154345"
+   }
+  ],
+  "wind": {}
+ },
+ "isolated_cover": {
+  "depth_ft": [
+   1,
+   15
+  ],
+  "light": {},
+  "lures": [
+   "casting_jig",
+   "popper",
+   "shallow_crankbait",
+   "soft_jerkbait",
+   "texas_rig",
+   "wacky_rig"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "conditional",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "fieldandstream-prespawn",
+    "url": "https://fieldandstream.com/stories/fishing/freshwater-fishing/bass-fishing/how-to-fish-pre-spawn"
+   },
+   {
+    "id": "wired2fish-read-cover",
+    "url": "https://wired2fish.com/fishing-tips/learn-to-read-cover-for-better-bass-fishing"
+   }
+  ],
+  "wind": {}
+ },
+ "laydowns": {
+  "depth_ft": [
+   0,
+   8
+  ],
+  "light": {
+   "bright_sun": 1,
+   "low_light": 0
+  },
+  "lures": [
+   "buzzbait",
+   "casting_jig",
+   "chatterbait",
+   "flat_sided_crankbait",
+   "popping_frog",
+   "shallow_crankbait",
+   "spinnerbait",
+   "swim_jig",
+   "texas_rig",
+   "wacky_rig",
+   "wake_bait"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "strong",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "bassresource-wood",
+    "url": "https://bassresource.com/fishing/wood_bass_fishing.html"
+   },
+   {
+    "id": "mtb-cover-seasons",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons"
+   },
+   {
+    "id": "wired2fish-read-cover",
+    "url": "https://wired2fish.com/fishing-tips/learn-to-read-cover-for-better-bass-fishing"
+   }
+  ],
+  "wind": {}
+ },
+ "offshore_points": {
+  "depth_ft": [
+   8,
+   28
+  ],
+  "light": {},
+  "lures": [
+   "carolina_rig",
+   "deep_crankbait",
+   "dropshot",
+   "football_jig",
+   "jerkbait",
+   "mid_crankbait",
+   "ned_rig",
+   "neko_rig",
+   "paddle_tail_swimbait",
+   "shaky_head",
+   "wake_bait",
+   "walking_bait",
+   "whopper_plopper"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "strong",
+   "prespawn": "conditional",
+   "spawn": "avoid",
+   "summer": "strong",
+   "winter": "strong"
+  },
+  "sources": [
+   {
+    "id": "mtb-points-channels",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/points-channels-swings"
+   },
+   {
+    "id": "bassmaster-winter-patterns",
+    "url": "https://www.bassmaster.com/how-to/news/winter-patterns/"
+   },
+   {
+    "id": "dobyns-postspawn-channels",
+    "url": "https://dobynsrods.com/blog/2018-6-12-finding-bass-post-spawnearly-summer-channels/"
+   },
+   {
+    "id": "bassresource-fall-migration",
+    "url": "https://bassresource.com/fishing/fall-migration-bass.html"
+   }
+  ],
+  "wind": {}
+ },
+ "riprap": {
+  "depth_ft": [
+   1,
+   12
+  ],
+  "light": {
+   "bright_sun": 1,
+   "low_light": 0
+  },
+  "lures": [
+   "buzzbait",
+   "chatterbait",
+   "flat_sided_crankbait",
+   "football_jig",
+   "jerkbait",
+   "lipless_crankbait",
+   "ned_rig",
+   "shaky_head",
+   "shallow_crankbait",
+   "spinnerbait"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "conditional",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "bassmaster-brauer-riprap",
+    "url": "https://www.bassmaster.com/tips/brauer-fish-riprap-now"
+   },
+   {
+    "id": "wired2fish-riprap",
+    "url": "https://www.wired2fish.com/fishing-tips/6-easy-ways-to-catch-more-riprap-bass/"
+   },
+   {
+    "id": "bassresource-roumbanis-wind",
+    "url": "https://www.bassresource.com/fishing/fishing-wind-roumbanis.html"
+   }
+  ],
+  "wind": {
+   "breezy": 1,
+   "calm": 0,
+   "windy": 1
+  }
+ },
+ "shaded_banks": {
+  "depth_ft": [
+   0,
+   8
+  ],
+  "light": {
+   "bright_sun": 2,
+   "low_light": -1
+  },
+  "lures": [
+   "buzzbait",
+   "casting_jig",
+   "hollow_body_frog",
+   "popper",
+   "popping_frog",
+   "wacky_rig"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "strong",
+   "prespawn": "avoid",
+   "spawn": "conditional",
+   "summer": "strong",
+   "winter": "avoid"
+  },
+  "sources": [
+   {
+    "id": "mtb-cover-seasons",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons"
+   },
+   {
+    "id": "bassresource-wood",
+    "url": "https://bassresource.com/fishing/wood_bass_fishing.html"
+   }
+  ],
+  "wind": {}
+ },
+ "standing_timber": {
+  "depth_ft": [
+   8,
+   40
+  ],
+  "light": {},
+  "lures": [
+   "jighead_minnow",
+   "underspin"
+  ],
+  "seasons": {
+   "fall": "conditional",
+   "postspawn": "conditional",
+   "prespawn": "conditional",
+   "spawn": "avoid",
+   "summer": "strong",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "bassresource-wood",
+    "url": "https://bassresource.com/fishing/wood_bass_fishing.html"
+   },
+   {
+    "id": "mtb-cover-seasons",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-cover-hiding-throughout-seasons"
+   }
+  ],
+  "wind": {}
+ },
+ "transitions": {
+  "depth_ft": [
+   2,
+   20
+  ],
+  "light": {},
+  "lures": [
+   "flat_sided_crankbait",
+   "lipless_crankbait",
+   "mid_crankbait",
+   "neko_rig",
+   "paddle_tail_swimbait",
+   "shaky_head",
+   "walking_bait"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "conditional",
+   "summer": "conditional",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "bassresource-transition-banks",
+    "url": "https://www.bassresource.com/fishing/transition-banks.html"
+   },
+   {
+    "id": "bassmaster-migration",
+    "url": "https://www.bassmaster.com/tips/finding-bass-migration-routes"
+   }
+  ],
+  "wind": {}
+ },
+ "wind_blown_banks": {
+  "depth_ft": [
+   1,
+   10
+  ],
+  "light": {},
+  "lures": [
+   "buzzbait",
+   "chatterbait",
+   "spinnerbait",
+   "whopper_plopper"
+  ],
+  "seasons": {
+   "fall": "strong",
+   "postspawn": "conditional",
+   "prespawn": "strong",
+   "spawn": "avoid",
+   "summer": "conditional",
+   "winter": "conditional"
+  },
+  "sources": [
+   {
+    "id": "gameandfish-wind",
+    "url": "https://www.gameandfishmag.com/editorial/breezy-bass-fishing-tips-for-windy-day-success/192716"
+   },
+   {
+    "id": "bassresource-roumbanis-wind",
+    "url": "https://www.bassresource.com/fishing/fishing-wind-roumbanis.html"
+   },
+   {
+    "id": "mtb-wind",
+    "url": "https://mysterytacklebox.com/blogs/fish-tales/bass-fishing-wind"
+   }
+  ],
+  "wind": {
+   "breezy": 2,
+   "calm": -2,
+   "windy": 1
+  }
+ }
+}

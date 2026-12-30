@@ -11,7 +11,7 @@
 export type PlanRow = {
   id: string; lake_name: string; lake_key?: string | null; generation_date: string; plan_url?: string;
   planned_start?: string | null; planned_end?: string | null;
-  inputs?: { access?: string; clarity?: string; mode?: string; result?: { primary?: string | null; pivot?: string | null } };
+  inputs?: { access?: string; clarity?: string; mode?: string; result?: { primary?: string | null; pivot?: string | null; target?: string | null } };
 };
 
 export type Groups = { today: PlanRow[]; upcoming: PlanRow[]; previous: PlanRow[] };

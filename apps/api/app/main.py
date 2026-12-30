@@ -572,6 +572,14 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     # ✅ Add plan_url to the plan object itself for frontend Share/Copy functionality
     plan["plan_url"] = plan_url
     
+    def _lead_target(p: dict):
+        """The target the plan starts on (strategy first, else the primary pattern's), for the Plans list photo."""
+        st = (p.get("strategy") or {}).get("targets") or []
+        if st and st[0].get("target"):
+            return st[0]["target"]
+        t = (p.get("primary") or {}).get("targets") or []
+        return t[0] if t else None
+
     plan_history_store.add_plan(
         user_email=email,
         plan_link_id=token,
@@ -585,7 +593,8 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
                 "primary": body.user_primary_lure, "pivot": body.user_secondary_lure,
                 # what the plan came out as, for the Plans list
                 "result": {"primary": (plan.get("primary") or {}).get("base_lure"),
-                           "pivot": (plan.get("secondary") or {}).get("base_lure")}},
+                           "pivot": (plan.get("secondary") or {}).get("base_lure"),
+                           "target": _lead_target(plan)}},
     )
     
     if is_member:

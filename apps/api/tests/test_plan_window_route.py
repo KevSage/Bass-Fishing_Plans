@@ -77,7 +77,7 @@ class PlanWindowRouteTests(unittest.TestCase):
         self.assertEqual(kw["strategy_inputs"]["window"].minutes, 240)
         h = self.history[0]
         self.assertEqual(h["inputs"], {"access": "kayak", "clarity": "stained", "mode": "lures", "primary": "jerkbait", "pivot": None,
-                                       "result": {"primary": None, "pivot": None}})
+                                       "result": {"primary": None, "pivot": None, "target": None}})
         self.assertTrue(h["planned_start"].startswith(self.start.isoformat()[:16]))
         plan = r.json()["plan"]
         self.assertEqual(plan["conditions"]["access_type"], "kayak")
@@ -90,6 +90,20 @@ class PlanWindowRouteTests(unittest.TestCase):
         self.assertEqual(self.calls[0]["weather"]["wind_mph"], 3)
         self.assertEqual(self.history[0]["inputs"]["mode"], "recommended")      # the list still learns the lures
         self.assertIsNone(self.history[0]["planned_start"])
+
+    def test_the_list_learns_the_lead_target(self):
+        async def with_targets(**kw):
+            self.calls.append(kw)
+            return {"primary": {"base_lure": "jig", "targets": ["laydowns", "docks"]}, "secondary": {},
+                    "strategy": {"targets": [{"target": "channel swings"}]}}
+        self.main.generate_llm_plan_with_retries = with_targets
+        self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(self.history[0]["inputs"]["result"]["target"], "channel swings")   # the strategy's lead
+        async def no_strategy(**kw):
+            return {"primary": {"targets": ["laydowns"]}, "secondary": {}}
+        self.main.generate_llm_plan_with_retries = no_strategy
+        self.assertEqual(self.post().status_code, 200)
+        self.assertEqual(self.history[1]["inputs"]["result"]["target"], "laydowns")          # else the pattern's first
 
     def test_bad_windows_and_inputs_are_explained(self):
         e = self.start + timedelta(hours=1)
