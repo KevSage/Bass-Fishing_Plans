@@ -186,12 +186,12 @@
 @media (prefers-reduced-motion: reduce) { .c2-activity__orb::after { animation: none; } }
 
 /* ---- Explore, map first (features/explore/ExploreMap.tsx) ---------------------- */
-.c2-xmap { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 56px);
+.c2-xmap { position: fixed; left: 0; right: 0; top: 0;   /* no header on Explore: the map runs under the status bar */
   bottom: var(--shell-tabbar, 0px); overflow: hidden; min-height: 0; }
 .c2-xmap__map { position: absolute; inset: 0; }
 .c2-glass { background: rgba(8, 15, 23, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(238, 242, 247, 0.14); }
-.c2-xmap__top { position: absolute; top: 12px; left: var(--gutter); right: var(--gutter); z-index: 5; }
+.c2-xmap__top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: var(--gutter); right: var(--gutter); z-index: 5; }
 .c2-xmap__search { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 16px;
   border-radius: 25px; font-size: 17px; color: var(--muted); text-align: left;
   background: rgba(8, 15, 23, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -201,8 +201,22 @@
   font-weight: 700; font-size: 15px; color: var(--text);
   background: rgba(8, 15, 23, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(238, 242, 247, 0.14); }
-.c2-xmap__badge { position: absolute; top: 12px; right: var(--gutter); z-index: 5; }
-.c2-xmap__controls { position: absolute; right: var(--gutter); bottom: 20px; z-index: 5; }
+.c2-xmap__badge { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: var(--gutter); z-index: 5; }
+.c2-xmap__controls { position: absolute; right: var(--gutter); bottom: 20px; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.c2-xmap__scrim { position: absolute; left: 0; right: 0; top: 0; z-index: 4; pointer-events: none;
+  height: calc(env(safe-area-inset-top, 0px) + 44px); background: linear-gradient(180deg, rgba(8, 15, 23, 0.6), rgba(8, 15, 23, 0)); }
+.c2-xmap__acct { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center;
+  color: var(--text); font-weight: 700; font-size: 16px; }
+.c2-xmap__acct:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.c2-xmap__accttop { position: absolute; z-index: 5; right: calc(var(--gutter) + 7px); top: calc(env(safe-area-inset-top, 0px) + 72px); }
+/* Narrow phones: Activity goes compact (value only; its label stays in the accessible name) so it
+   fits beside Saved, and the account button sits under Saved on the left, away from the rail */
+@media (max-width: 359px) {
+  .c2-xmap__badge .c2-activity { gap: 7px; padding: 6px 10px 6px 8px; min-height: 36px; }
+  .c2-xmap__badge .c2-activity__label { display: none; }
+  .c2-xmap__badge .c2-activity__value { font-size: 11.5px; }
+  .c2-xmap__accttop { top: calc(env(safe-area-inset-top, 0px) + 56px); right: auto; left: var(--gutter); }
+}
 .c2-xmap__notice { position: absolute; left: var(--gutter); right: 92px; bottom: 24px; z-index: 5; padding: 10px 14px;
   border-radius: var(--r-md); font-size: 14px; color: var(--amber); background: rgba(8, 15, 23, 0.85); }
 .c2-xmap .mapboxgl-ctrl-logo { opacity: 0.6; }
@@ -229,7 +243,7 @@
 
 /* Lake drawer */
 .c2-sheet2-box { position: absolute; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; }
-.c2-sheet2 { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - 8px); pointer-events: auto;
+.c2-sheet2 { position: absolute; left: 0; right: 0; top: 0; height: calc(100% - 8px - env(safe-area-inset-top, 0px)); pointer-events: auto;
   padding: 0 var(--gutter); color: var(--text); will-change: transform;
   background: linear-gradient(to bottom, rgba(8, 15, 23, 0) 0, rgba(8, 15, 23, 0.82) 30px, var(--ink) 96px); }
 .c2-sheet2__handle { display: block; width: 72px; height: 24px; margin: 0 auto; position: relative; }
@@ -271,7 +285,7 @@
 .c2-lure-sheet__box { padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); }
 .c2-tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 14px; font-size: 13px;
   color: var(--text); background: var(--surface-2); border: 1px solid var(--line); }
-.c2-xmap__save { position: absolute; top: 12px; left: var(--gutter); z-index: 5; }
+.c2-xmap__save { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); left: var(--gutter); z-index: 5; }
 .c2-xmap__save .c2-chip { min-height: 36px; padding: 0 12px; font-weight: 700; }
 .c2-live { color: var(--green); font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
 .c2-tie__note { color: var(--cyan); margin-top: -4px; }
@@ -644,3 +658,16 @@ body.c2-fishing .mapboxgl-ctrl-top-right { display: none !important; }
 .c2-tag--link { color: var(--blue); font-weight: 600; }
 .c2-target-sources { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
 .c2-target-sources a { color: var(--muted); }
+
+/* ---------------------------------------------------------------- Lake panel contours (Dec 30 2026)
+   Decorative rings behind the lake's name (Kevin picked the right-hand lake panel). Not depth data:
+   kept on a dark backing, never on the map, intercepting no taps, hidden when space is tight. */
+.c2-lakeid { position: relative; isolation: isolate; container-type: inline-size; }
+.c2-lakeart { position: absolute; inset: -6px calc(-1 * var(--gutter)) -2px 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.c2-lakeart::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 70%;
+  background: radial-gradient(ellipse 70% 80% at 62% 62%, rgba(8, 15, 23, 0.78), rgba(8, 15, 23, 0) 72%); }
+.c2-lakeart img { position: absolute; width: min(62%, 280px); height: auto; right: -3%; top: 58%; transform: translateY(-50%); opacity: 0.66;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30%); mask-image: linear-gradient(90deg, transparent 0, #000 30%); }
+.c2-lakeid__content { position: relative; z-index: 1; }
+@container (max-width: 300px) { .c2-lakeart { display: none; } }
+@media (forced-colors: active), (prefers-contrast: more) { .c2-lakeart { display: none; } }

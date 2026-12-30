@@ -6,6 +6,7 @@
 // at full height, handing a pull-down at its top back to the drawer. The map stays
 // live wherever the drawer doesn't cover it. Rules: lib/sheet-snap.ts.
 
+import { safeTop } from "@/lib/safe-area";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { dragOwner, follow, snap, stops, type Detent, type Stops } from "@/lib/sheet-snap";
 
@@ -38,7 +39,7 @@ export function LakeSheet({ detent, onDetent, header, children, label, onVisible
       const h = box.current?.clientHeight || 0;
       const hh = head.current?.offsetHeight || 0;
       if (!h || !hh) return;
-      const st = stops(h, hh + 24 + ORB_CLEARANCE, { top: 8 });
+      const st = stops(h, hh + 24 + ORB_CLEARANCE, { top: safeTop() + 8 });   // expanded stops below the status bar
       // Middle: just tall enough to show everything up to the marked element (the fishing
       // actions); the rest of the screen goes to the map.
       const end = scroller.current?.querySelector<HTMLElement>("[data-sheet-middle-end]");

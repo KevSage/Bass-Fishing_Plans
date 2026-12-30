@@ -361,6 +361,9 @@ export function Navigation() {
   // Fish Mode (Clarity 2.0) owns the whole screen while a session runs: the lake name and
   // timer sit where this header was, and ••• there leads to the rest of the app.
   if (((shell && isMapPage) || (import.meta.env.DEV && location.pathname === "/dev/fish")) && sessionRunning(fishSession)) return null;
+  // Explore (Clarity 2.0) has no header: the map runs to the top edge and the account
+  // button sits on the map (ExploreMap, Dec 30 2026). Every other page keeps this header.
+  if (shellLook && isExplore) return null;
 
   return (
     <>

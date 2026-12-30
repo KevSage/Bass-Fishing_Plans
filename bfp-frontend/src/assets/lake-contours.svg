@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="80" viewBox="0 0 260 80" fill="none">
+ <defs>
+  <linearGradient id="ice" x1="0" y1="0" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+   <stop stop-color="#349ce0" stop-opacity="0"/>
+   <stop offset=".32" stop-color="#31a5e8" stop-opacity=".52"/>
+   <stop offset=".59" stop-color="#8ad6ff"/>
+   <stop offset=".81" stop-color="#45bafe" stop-opacity=".68"/>
+   <stop offset="1" stop-color="#289ce2" stop-opacity=".08"/>
+  </linearGradient>
+ </defs>
+ <g stroke="url(#ice)" stroke-width=".75" stroke-linecap="round" transform="translate(0 0)">
+  <path opacity=".32" d="M-3 46C43 58 36 33 72 33S107 5 150 10S189 0 211 -3"/>
+  <path opacity=".62" d="M0 57C43 66 44 41 82 38S108 13 153 15S190 6 215 10"/>
+  <path opacity=".86" d="M0 69C39 76 47 47 85 43Q99 41 108 34M108 34C126 18 153 17 173 19C216 21 181 49 153 53S88 55 108 34"/>
+  <path d="M128 34C146 20 190 19 178 34S137 54 126 46Q120 41 128 34Z"/>
+  <path d="M141 34C150 27 173 28 164 36S132 44 141 34Z"/>
+  <path d="M149 35C155 31 160 34 154 36S145 38 149 35Z"/>
+  <path opacity=".94" d="M10 84Q60 39 101 53C144 68 166 65 193 45S236 36 266 11"/>
+  <path opacity=".52" d="M32 85Q60 49 102 60C163 76 169 70 200 48S238 43 267 27"/>
+  <path opacity=".28" d="M49 84Q66 60 101 67C177 83 179 74 205 54S254 48 266 38"/>
+ </g>
+</svg>
