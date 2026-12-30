@@ -208,9 +208,9 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget, onConditions 
       <div>
         <Row title="Why this works" on={!!open[k("why")]} onClick={() => toggle(k("why"))}>
           {[p.why_this_works, p.pattern_summary, p.strategy].filter(Boolean).map((t, i) => (
-            <p key={i} style={{ lineHeight: 1.55, margin: "0 0 10px" }}>{t}</p>
+            <p key={i} style={{ lineHeight: 1.45, margin: "0 0 10px" }}>{t}</p>
           ))}
-          {cast && p.first_cast?.cadence && <p style={{ lineHeight: 1.55, margin: "0 0 10px" }}>{cast}</p>}
+          {cast && p.first_cast?.cadence && <p style={{ lineHeight: 1.45, margin: "0 0 10px" }}>{cast}</p>}
           {(p.color_recommendations?.length ?? 0) > 2 && (
             <div className="c2-plan__swatches" style={{ padding: 0 }}>{p.color_recommendations!.slice(2).map((c) => <Swatch key={c} color={c} />)}</div>
           )}
@@ -221,7 +221,7 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget, onConditions 
           ))}
           {p.soft_plastic && <p style={{ margin: "8px 0 0" }}><strong>Plastic:</strong> {p.soft_plastic}{p.soft_plastic_why ? ` · ${p.soft_plastic_why}` : ""}</p>}
           {p.trailer && <p style={{ margin: "8px 0 0" }}><strong>Trailer:</strong> {p.trailer}{p.trailer_why ? ` · ${p.trailer_why}` : ""}</p>}
-          {p.gear?.note && <p className="c2-caption" style={{ marginTop: 8, lineHeight: 1.5 }}>{p.gear.note}</p>}
+          {p.gear?.note && <p className="c2-caption" style={{ marginTop: 8, lineHeight: 1.45 }}>{p.gear.note}</p>}
         </Row>
       </div>
     </div>
@@ -292,7 +292,7 @@ function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) =>
             <li key={i}>
               <span className="c2-timeline__dot" />
               <div className="c2-timeline__when">{l.when}</div>
-              <p style={{ lineHeight: 1.5, margin: "2px 0 0" }}>{l.text}</p>
+              <p style={{ lineHeight: 1.45, margin: "2px 0 0" }}>{l.text}</p>
               {(id || (te && icon)) && (
                 <div className="c2-timeline__media">
                   {te && icon && (
@@ -310,7 +310,7 @@ function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) =>
           <li><span className="c2-timeline__dot" /><div className="c2-timeline__when">{end.label} · Wrap up</div></li>
         )}
       </ol>
-      <p className="c2-caption" style={{ lineHeight: 1.5 }}>Times are checkpoints, not orders. If a pattern is producing, keep fishing it.</p>
+      <p className="c2-caption" style={{ lineHeight: 1.45 }}>Times are checkpoints, not orders. If a pattern is producing, keep fishing it.</p>
     </div>
   );
 }

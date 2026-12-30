@@ -244,14 +244,14 @@ export function ScanReview() {
         <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0 }}>Review passes</h1>
         <span style={{ color: MUTED, fontSize: 13 }}>{lakeDate(t0, zone)}</span>
       </div>
-      <div style={{ color: MUTED, fontSize: 14 }}>
+      <div style={{ color: MUTED, fontSize: 15 }}>
         {survey.lake_name || "Your lake"} · Deeper · CSV export · {elapsed(survey.duration_s)} ·{" "}
         <b style={{ color: BLUE }}>{cands.length} {cands.length === 1 ? "pass" : "passes"}</b>
       </div>
       <button onClick={() => setShowSource((v) => !v)} style={link}>Source and coverage {showSource ? "▴" : "▾"}</button>
       {showSource && (
         <Card>
-          <div style={{ color: MUTED, fontSize: 13.5, lineHeight: 1.6 }}>
+          <div style={{ color: MUTED, fontSize: 13, lineHeight: 1.45 }}>
             {survey.counts.raw_rows?.toLocaleString()} rows in the file, {survey.counts.duplicate_rows?.toLocaleString()} exact duplicates
             dropped. {survey.counts.depth_seconds?.toLocaleString()} seconds with depth, {survey.counts.paired_seconds?.toLocaleString()} with
             a GPS position, {survey.counts.seconds_without_depth?.toLocaleString()} without depth (shown as gaps). Depth and temperature are
@@ -278,12 +278,12 @@ export function ScanReview() {
       <Card style={{ border: `1px solid ${cand ? "rgba(251,191,36,0.35)" : "rgba(238,242,247,0.08)"}` }}>
         {cand ? (
           <>
-            <div style={{ display: "flex", justifyContent: "space-between", color: AMBER, fontSize: 12.5, fontWeight: 800, letterSpacing: "0.08em" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", color: AMBER, fontSize: 12, fontWeight: 800, letterSpacing: "0.08em" }}>
               <span>PASS {String(sel + 1).padStart(2, "0")} / {String(cands.length).padStart(2, "0")}</span>
               <span style={{ color: MUTED, fontWeight: 600, letterSpacing: 0 }}>{elapsed(cand.focus_s)} elapsed</span>
             </div>
             <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{cand.label}</div>
-            <div style={{ color: MUTED, fontSize: 14 }}>
+            <div style={{ color: MUTED, fontSize: 15 }}>
               {fmtFt(cand.depth_m.first)} → {fmtFt(cand.depth_m.focus)} → {fmtFt(cand.depth_m.last)} smoothed · {cand.net_displacement_m} m between endpoints
             </div>
           </>
@@ -307,13 +307,13 @@ export function ScanReview() {
           <path d={prof.line} fill="none" stroke="#7dd3fc" strokeWidth={1.6} />
           <line x1={px} x2={px} y1={0} y2={PROFILE_H} stroke={AMBER} strokeWidth={2} />
         </svg>
-        <div style={{ display: "flex", justifyContent: "space-between", color: MUTED, fontSize: 12.5 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", color: MUTED, fontSize: 12 }}>
           <span>{lakeTime(t0, win.from, zone)}</span><span>{lakeTime(t0, win.to, zone)}</span>
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10 }}>
           <span style={{ fontSize: 34, fontWeight: 800, color: "#7dd3fc" }}>{cur?.[1] != null ? fmtFt(cur[1]) : "No reading"}</span>
-          <span style={{ fontSize: 18, fontWeight: 700 }}>{lakeTime(t0, Math.round(sec), zone, true)}</span>
+          <span style={{ fontSize: 17, fontWeight: 700 }}>{lakeTime(t0, Math.round(sec), zone, true)}</span>
         </div>
         <div style={{ color: MUTED, fontSize: 13 }}>
           Water {fmtTemp(cur?.[2])} · {elapsed(sec)} elapsed · {cur?.[3] != null ? "Sonar position recorded" : "No GPS this second"}
@@ -331,7 +331,7 @@ export function ScanReview() {
 
         {cand && (
           <>
-            <p style={{ color: MUTED, fontSize: 14, lineHeight: 1.5 }}>{cand.reason}</p>
+            <p style={{ color: MUTED, fontSize: 15, lineHeight: 1.45 }}>{cand.reason}</p>
             {cand.quality_flags.includes("short_displacement") && (
               <p style={{ color: AMBER, fontSize: 13 }}>Positions repeat here, so where this change happened is uncertain.</p>
             )}
@@ -380,7 +380,7 @@ export function ScanReview() {
         )}
       </div>
 
-      <details style={{ color: MUTED, fontSize: 14, lineHeight: 1.5 }}>
+      <details style={{ color: MUTED, fontSize: 15, lineHeight: 1.45 }}>
         <summary style={{ cursor: "pointer", color: "#eef2f7" }}>How to read these results</summary>
         <p>Each pass is a stretch where your sonar crossed a depth change, a high or low point, or a long flat while the boat moved
           fairly straight. They're places to look at again, not confirmed structure. One crossing can't show slope, exact edges, hardness
@@ -460,7 +460,7 @@ function WaypointSheet({ survey, sec, label, onJump, onClose, onSaved }: {
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Waypoint name" maxLength={80}
             style={{ width: "100%", boxSizing: "border-box", minHeight: 46, borderRadius: 10, padding: "0 12px", marginTop: 10,
               background: "rgba(238,242,247,0.06)", border: "1px solid rgba(238,242,247,0.18)", color: "#fff", fontSize: 16 }} />
-          <div style={{ color: MUTED, fontSize: 14, lineHeight: 1.6, marginTop: 10 }}>
+          <div style={{ color: MUTED, fontSize: 15, lineHeight: 1.45, marginTop: 10 }}>
             Depth {fmtFt(row![1])} (sonar, one-second median) · {lakeTime(survey.t0_utc, sec, survey.zone, true)}<br />
             Position: the recorded sonar position at that second (not your phone's location).
           </div>
@@ -493,8 +493,8 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
   );
 }
 
-const link: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 700, fontSize: 14.5, cursor: "pointer", minHeight: 44, padding: 0, textAlign: "left" };
-const btnPrimary: CSSProperties = { minHeight: 50, borderRadius: 12, border: "none", background: BLUE, color: "#fff", fontWeight: 700, fontSize: 16, cursor: "pointer" };
+const link: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 700, fontSize: 15, cursor: "pointer", minHeight: 44, padding: 0, textAlign: "left" };
+const btnPrimary: CSSProperties = { minHeight: 50, borderRadius: 12, border: "none", background: BLUE, color: "#fff", fontWeight: 700, fontSize: 17, cursor: "pointer" };
 const btnDark: CSSProperties = { minHeight: 50, minWidth: 64, borderRadius: 12, border: "none", background: "rgba(238,242,247,0.08)", color: "#eef2f7", fontWeight: 700, fontSize: 15, cursor: "pointer", padding: "0 14px" };
-const btnSoft: CSSProperties = { width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "rgba(50,139,220,0.16)", color: "#9cc9f5", fontWeight: 700, fontSize: 15.5, cursor: "pointer" };
+const btnSoft: CSSProperties = { width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "rgba(50,139,220,0.16)", color: "#9cc9f5", fontWeight: 700, fontSize: 15, cursor: "pointer" };
 const rowBtn: CSSProperties = { width: "100%", minHeight: 52, background: "none", border: "none", color: "#eef2f7", borderBottom: "1px solid rgba(238,242,247,0.06)", textAlign: "left", fontSize: 15, cursor: "pointer", padding: "8px 0" };

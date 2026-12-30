@@ -132,7 +132,7 @@ function UpgradeModal({
         <h3
           style={{
             margin: "0 0 10px 0",
-            fontSize: "1.25rem",
+            fontSize: 20,
             fontWeight: 700,
             color: "#fff",
           }}
@@ -143,8 +143,8 @@ function UpgradeModal({
           style={{
             margin: "0 0 24px 0",
             opacity: 0.7,
-            lineHeight: 1.5,
-            fontSize: "0.95rem",
+            lineHeight: 1.45,
+            fontSize: 15,
             color: "#fff",
           }}
         >
@@ -161,7 +161,7 @@ function UpgradeModal({
             borderRadius: 16,
             color: "#fff",
             fontWeight: 700,
-            fontSize: "1rem",
+            fontSize: 16,
             cursor: "pointer",
             boxShadow: "0 8px 20px rgba(74, 144, 226, 0.3)",
           }}
@@ -176,7 +176,7 @@ function UpgradeModal({
             border: "none",
             color: "rgba(255,255,255,0.4)",
             marginTop: 16,
-            fontSize: "0.9rem",
+            fontSize: 15,
             cursor: "pointer",
           }}
         >

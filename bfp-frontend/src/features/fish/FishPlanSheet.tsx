@@ -108,7 +108,7 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
 
           {statusLoading && !pro ? null : !pro ? (
             <div className="c2-stack">
-              <p className="c2-muted" style={{ lineHeight: 1.5 }}>
+              <p className="c2-muted" style={{ lineHeight: 1.45 }}>
                 Plans are part of Clarity Pro: the targets to start on, what to throw and when to switch, for the hours you're fishing.
               </p>
               <button className="c2-btn c2-btn--outline" onClick={() => navigate("/upgrade")}>See Clarity Pro</button>
@@ -136,7 +136,7 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
             </div>
           ) : !row ? (
             <div className="c2-stack">
-              <p className="c2-muted" style={{ lineHeight: 1.5 }}>No plan for {lakeName || "this water"} yet. Fishing doesn't need one.</p>
+              <p className="c2-muted" style={{ lineHeight: 1.45 }}>No plan for {lakeName || "this water"} yet. Fishing doesn't need one.</p>
             </div>
           ) : (
             <>

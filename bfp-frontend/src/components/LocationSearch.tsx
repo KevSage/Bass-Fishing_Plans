@@ -141,7 +141,7 @@ export function LocationSearch({
           width: "100%",
           padding: "14px 16px",
           borderRadius: "12px",
-          fontSize: "1rem",
+          fontSize: 16,
           background: "rgba(0,0,0,0.4)",
           border: "1px solid rgba(255,255,255,0.08)",
           color: "#fff",
@@ -218,7 +218,7 @@ export function LocationSearch({
                 e.currentTarget.style.background = "transparent";
               }}
             >
-              <div style={{ fontWeight: 600, fontSize: "0.95rem" }}>
+              <div style={{ fontWeight: 600, fontSize: 15 }}>
                 {feature.text}
               </div>
               <div style={{ fontSize: "0.85em", opacity: 0.5, marginTop: 4 }}>
@@ -247,7 +247,7 @@ export function LocationSearch({
             textAlign: "center",
           }}
         >
-          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: "0.9rem", margin: "0 0 12px" }}>
+          <p style={{ color: "rgba(255,255,255,0.6)", fontSize: 15, margin: "0 0 12px" }}>
             No lakes found matching "{inputValue}"
           </p>
           <button
@@ -262,7 +262,7 @@ export function LocationSearch({
               color: "#fff",
               padding: "10px 20px",
               fontWeight: 600,
-              fontSize: "0.9rem",
+              fontSize: 15,
               cursor: "pointer",
             }}
           >
