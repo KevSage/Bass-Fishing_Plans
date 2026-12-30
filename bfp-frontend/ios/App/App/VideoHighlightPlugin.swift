@@ -1,0 +1,249 @@
+import Foundation
+import Capacitor
+import PhotosUI
+import UniformTypeIdentifiers
+import AVFoundation
+import Network
+
+/// Catch Highlights on iOS: pick a video already on the phone, make timeline frames, trim and
+/// compress a clip (ClipExporter), and upload it straight to storage. Video bytes stay native;
+/// the web view only gets file paths (and capacitor file URLs to play them).
+///
+/// Files: picked sources live in Caches/highlight-src (removed after export or cancel); saved
+/// clips and posters live in Application Support/highlights until their upload is confirmed,
+/// so an upload interrupted by no signal can resume after the app restarts.
+@objc(VideoHighlightPlugin)
+public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerDelegate {
+    public let identifier = "VideoHighlightPlugin"
+    public let jsName = "VideoHighlight"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "pickVideo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "thumbnails", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "exportClip", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelExport", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "upload", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "network", returnType: CAPPluginReturnPromise),
+    ]
+
+    private var pendingPick: CAPPluginCall?
+    private var exporters: [String: ClipExporter] = [:]
+    private let monitor = NWPathMonitor()
+    private var path: NWPath?
+
+    override public func load() {
+        monitor.pathUpdateHandler = { [weak self] p in self?.path = p }
+        monitor.start(queue: DispatchQueue(label: "highlight.network"))
+    }
+
+    // MARK: - Folders
+
+    private static func folder(_ base: FileManager.SearchPathDirectory, _ name: String) -> URL {
+        let url = FileManager.default.urls(for: base, in: .userDomainMask)[0].appendingPathComponent(name, isDirectory: true)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+    private static var sources: URL { folder(.cachesDirectory, "highlight-src") }
+    private static var clips: URL { folder(.applicationSupportDirectory, "highlights") }
+
+    /// Only files in our own folders can be read, uploaded or removed.
+    private static func ownFile(_ path: String?) -> URL? {
+        guard let path, !path.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: path).standardizedFileURL
+        let ok = [sources, clips].contains { url.path.hasPrefix($0.standardizedFileURL.path + "/") }
+        return ok && FileManager.default.fileExists(atPath: url.path) ? url : nil
+    }
+
+    private func web(_ url: URL) -> String? {
+        bridge?.portablePath(fromLocalURL: url)?.absoluteString
+    }
+
+    // MARK: - Pick
+
+    /// Resolves { cancelled: true } or { path, webPath, duration, width, height, capturedAt? }.
+    @objc func pickVideo(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController else { call.reject("No view controller available"); return }
+            var config = PHPickerConfiguration()      // no photo-library permission needed
+            config.filter = .videos
+            config.selectionLimit = 1
+            config.preferredAssetRepresentationMode = .current
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            self.pendingPick = call
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        guard let call = pendingPick else { return }
+        pendingPick = nil
+        guard let provider = results.first?.itemProvider else { call.resolve(["cancelled": true]); return }
+        let type = provider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .movie) == true } ?? UTType.movie.identifier
+        // iCloud originals are downloaded by the system here
+        provider.loadFileRepresentation(forTypeIdentifier: type) { [weak self] url, error in
+            guard let self else { return }
+            guard let url else {
+                call.reject("The video couldn't be loaded: \(error?.localizedDescription ?? "unknown error")")
+                return
+            }
+            // One edit at a time: earlier picks and timeline frames aren't needed any more
+            if let old = try? FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil) {
+                old.forEach { try? FileManager.default.removeItem(at: $0) }
+            }
+            let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension
+            let dest = Self.sources.appendingPathComponent("src_\(UUID().uuidString).\(ext)")
+            do {
+                try FileManager.default.copyItem(at: url, to: dest)   // `url` is gone when this block returns
+            } catch {
+                call.reject(Self.diskMessage(error))
+                return
+            }
+            Task {
+                do {
+                    let asset = AVURLAsset(url: dest)
+                    let duration = try await asset.load(.duration).seconds
+                    guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                        try? FileManager.default.removeItem(at: dest)
+                        call.reject("This file has no video.")
+                        return
+                    }
+                    let (natural, transform) = try await track.load(.naturalSize, .preferredTransform)
+                    let size = ClipExporter.displaySize(natural: natural, transform: transform)
+                    var result: [String: Any] = [
+                        "path": dest.path, "duration": duration,
+                        "width": Int(size.width), "height": Int(size.height),
+                    ]
+                    result["webPath"] = self.web(dest)
+                    if let item = try? await asset.load(.creationDate),
+                       let date = try? await item.load(.dateValue) {
+                        result["capturedAt"] = ISO8601DateFormatter().string(from: date)
+                    }
+                    call.resolve(result)
+                } catch {
+                    try? FileManager.default.removeItem(at: dest)
+                    call.reject("This video can't be read (\(error.localizedDescription)).")
+                }
+            }
+        }
+    }
+
+    // MARK: - Timeline frames
+
+    /// { path, count, height } → { webPaths: [...] }
+    @objc func thumbnails(_ call: CAPPluginCall) {
+        guard let src = Self.ownFile(call.getString("path")) else { call.reject("Video not found"); return }
+        let count = min(max(call.getInt("count") ?? 10, 1), 24)
+        let height = Double(call.getInt("height") ?? 64)
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let urls = try ClipExporter.thumbnails(source: src, count: count, height: height, dir: Self.sources)
+                call.resolve(["webPaths": urls.compactMap { self.web($0) }])
+            } catch {
+                call.reject("Couldn't make timeline frames: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // MARK: - Export
+
+    /// { id, path, start, end, audio, cover } → { path, webPath, posterPath, posterWebPath, bytes, duration, width, height }.
+    /// Emits "exportProgress" { id, progress }.
+    @objc func exportClip(_ call: CAPPluginCall) {
+        guard let src = Self.ownFile(call.getString("path")) else { call.reject("Video not found"); return }
+        guard let id = call.getString("id"), id.range(of: "^med_[A-Za-z0-9]{12,40}$", options: .regularExpression) != nil else {
+            call.reject("Bad clip id"); return
+        }
+        let start = call.getDouble("start") ?? 0, end = call.getDouble("end") ?? 15
+        let audio = call.getBool("audio") ?? true
+        let cover = call.getDouble("cover") ?? start
+        let out = Self.clips.appendingPathComponent("\(id).mp4")
+        let poster = Self.clips.appendingPathComponent("\(id).jpg")
+        let exporter = ClipExporter()
+        exporters[id] = exporter
+        Task {
+            defer { self.exporters[id] = nil }
+            do {
+                let r = try await exporter.export(source: src, start: start, end: end, audio: audio, to: out) { p in
+                    self.notifyListeners("exportProgress", data: ["id": id, "progress": p])
+                }
+                try? ClipExporter.poster(source: src, at: min(max(cover, start), end), to: poster)
+                var result: [String: Any] = [
+                    "path": r.url.path, "bytes": r.bytes, "duration": r.duration, "width": r.width, "height": r.height,
+                ]
+                result["webPath"] = self.web(r.url)
+                if FileManager.default.fileExists(atPath: poster.path) {
+                    result["posterPath"] = poster.path
+                    result["posterWebPath"] = self.web(poster)
+                }
+                call.resolve(result)
+            } catch {
+                try? FileManager.default.removeItem(at: out)
+                call.reject(Self.diskMessage(error))
+            }
+        }
+    }
+
+    @objc func cancelExport(_ call: CAPPluginCall) {
+        if let id = call.getString("id") { exporters[id]?.cancel() }
+        call.resolve()
+    }
+
+    // MARK: - Upload
+
+    /// { id, path, url, contentType } → { status }. PUT straight to storage (presigned URL).
+    /// Emits "uploadProgress" { id, progress }. Asks iOS for extra time if the app is backgrounded.
+    @objc func upload(_ call: CAPPluginCall) {
+        guard let file = Self.ownFile(call.getString("path")) else { call.reject("File not found"); return }
+        guard let urlString = call.getString("url"), let url = URL(string: urlString), url.scheme == "https" else {
+            call.reject("Bad upload address"); return
+        }
+        let id = call.getString("id") ?? ""
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue(call.getString("contentType") ?? "application/octet-stream", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 120
+        // beginBackgroundTask is safe from any thread
+        var bgTask: UIBackgroundTaskIdentifier = .invalid
+        bgTask = UIApplication.shared.beginBackgroundTask(withName: "highlight-upload") {
+            UIApplication.shared.endBackgroundTask(bgTask); bgTask = .invalid
+        }
+        let task = URLSession.shared.uploadTask(with: request, fromFile: file) { _, response, error in
+            DispatchQueue.main.async { if bgTask != .invalid { UIApplication.shared.endBackgroundTask(bgTask) } }
+            if let error { call.reject("Upload failed: \(error.localizedDescription)"); return }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if (200..<300).contains(status) { call.resolve(["status": status]) }
+            else { call.reject("Upload failed (HTTP \(status))") }
+        }
+        let observation = task.progress.observe(\.fractionCompleted) { [weak self] p, _ in
+            self?.notifyListeners("uploadProgress", data: ["id": id, "progress": p.fractionCompleted])
+        }
+        objc_setAssociatedObject(task, "obs", observation, .OBJC_ASSOCIATION_RETAIN)
+        task.resume()
+    }
+
+    // MARK: - Housekeeping
+
+    /// { paths: [...] } removes our own files; missing ones are ignored.
+    @objc func remove(_ call: CAPPluginCall) {
+        for p in call.getArray("paths", String.self) ?? [] {
+            if let u = Self.ownFile(p) { try? FileManager.default.removeItem(at: u) }
+        }
+        call.resolve()
+    }
+
+    /// { expensive, constrained }: cellular/hotspot, and Low Data Mode. Autoplay only when both are false.
+    @objc func network(_ call: CAPPluginCall) {
+        let p = path ?? monitor.currentPath
+        call.resolve(["expensive": p.isExpensive, "constrained": p.isConstrained, "online": p.status == .satisfied])
+    }
+
+    private static func diskMessage(_ error: Error) -> String {
+        let ns = error as NSError
+        if ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError {
+            return "Your phone is out of space. Free some up and try again."
+        }
+        return error.localizedDescription
+    }
+}

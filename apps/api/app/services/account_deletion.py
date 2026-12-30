@@ -39,6 +39,7 @@ from typing import Any, Dict, List, Optional, Tuple
 # there are no foreign keys. subscribers last.
 TABLES: List[Tuple[str, str, str]] = [
     ("catches", "email", "catches.sqlite3"),
+    ("catch_media", "email", "catch_media.sqlite3"),
     ("user_custom_lakes", "email", "custom_lakes.sqlite3"),
     ("user_favorite_lakes", "email", "user_lakes.sqlite3"),
     ("session_events", "email", "fishing_sessions.sqlite3"),
@@ -133,6 +134,14 @@ class _Db:
                 rows = conn.execute(sql, (email,)).fetchall()
         return [r[0] for r in rows if r[0]]
 
+    def media_keys(self, email: str) -> List[str]:
+        """Storage keys of the account's highlight clips and posters."""
+        if not self._exists("catch_media", "catch_media.sqlite3"):
+            return []
+        rows = self.select("catch_media", "catch_media.sqlite3", "email", email)
+        return [str(r[k]) for r in rows for k in ("storage_key", "poster_key")
+                if r.get(k) and str(r[k]).startswith("media/")]
+
     def commit(self):
         if self.conn:
             self.conn.commit()
@@ -147,9 +156,10 @@ class _Db:
 
 
 # ---------------------------------------------------------------- outside services
-def _delete_photos(urls: List[str]) -> Dict[str, Any]:
+def _delete_photos(urls: List[str], extra_keys: Optional[List[str]] = None) -> Dict[str, Any]:
     from app.services.storage import PUBLIC_DOMAIN, StorageService
     keys = [u[len(PUBLIC_DOMAIN) + 1:] for u in urls if u.startswith(PUBLIC_DOMAIN + "/catches/")]
+    keys += list(extra_keys or [])   # highlight clips and their posters
     if not keys:
         return {"photos": 0, "ok": True}
     svc = StorageService()
@@ -224,6 +234,7 @@ async def delete_account(email: str, dry_run: bool = True, data_dir: Optional[st
     rows: Dict[str, int] = {}
     try:
         photos = db.photo_urls(email)
+        media = db.media_keys(email)
         if dry_run:
             for table, col, f in TABLES + ANONYMIZE:
                 rows[table] = db.run(table, f, f"SELECT COUNT(*) FROM {table} WHERE {col} = ?", (email,))
@@ -252,7 +263,7 @@ async def delete_account(email: str, dry_run: bool = True, data_dir: Optional[st
         return result
 
     try:
-        steps["photos"] = _delete_photos(photos)
+        steps["photos"] = _delete_photos(photos, media)
     except Exception as e:
         steps["photos"] = {"ok": False, "error": f"{type(e).__name__}: {e}"}
     try:

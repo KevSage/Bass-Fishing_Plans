@@ -153,6 +153,8 @@ Created {created} (UTC)
 catches.csv     Every catch you logged, one per row. photo_file is the catch's
                 photo in photos/ (photo_url is a private link that expires).
 photos/         Your catch photos.
+videos/         Your Catch Highlights clips (data/catch_media.json names each
+                clip's file in video_file).
 waypoints.gpx   Your waypoints. Import into Garmin, Lowrance, Humminbird,
                 Navionics or Google Earth.
 sessions.gpx    GPS tracks recorded during Finder sessions.
@@ -171,30 +173,37 @@ of fishfinder files you uploaded (each is listed in data/sonar_scans.json).
 def _fetch_photos(catches: List[Dict[str, Any]]) -> Dict[str, bytes]:
     """{zip path: bytes} for the account's catch photos (best effort); sets photo_file on
     each catch whose photo was copied."""
-    from app.services.storage import StorageService, photo_key
+    from app.services.storage import photo_key
     keyed = [(c, k) for c in catches if (k := photo_key(c.get("photo_url")))]
+    return _copy_objects(keyed, "photo_file", "photos/")
+
+
+def _copy_objects(keyed, field: str, folder: str, budget: Optional[List[int]] = None) -> Dict[str, bytes]:
+    """{zip path: bytes} for (row, storage key) pairs, setting row[field] to the path of each
+    copied file. budget = [bytes used] shared across calls, capped at MAX_PHOTO_BYTES."""
+    from app.services.storage import StorageService
     if not keyed:
         return {}
     svc = StorageService()
     if not svc.s3:
         return {}
     out: Dict[str, bytes] = {}
-    total = 0
+    used = budget if budget is not None else [0]
     for c, key in keyed:
-        path = "photos/" + key.rsplit("/", 1)[-1]
+        path = folder + key.rsplit("/", 1)[-1]
         if path in out:
-            c["photo_file"] = path
+            c[field] = path
             continue
         try:
             body = svc.s3.get_object(Bucket=svc.bucket_name, Key=key)["Body"].read()
         except Exception as e:  # a missing photo must not fail the export
-            print(f"[export] photo {key} skipped: {type(e).__name__}")
+            print(f"[export] {key} skipped: {type(e).__name__}")
             continue
-        if total + len(body) > MAX_PHOTO_BYTES:
+        if used[0] + len(body) > MAX_PHOTO_BYTES:
             break
-        total += len(body)
+        used[0] += len(body)
         out[path] = body
-        c["photo_file"] = path
+        c[field] = path
     return out
 
 
@@ -202,6 +211,10 @@ def build_zip(email: str, data_dir: Optional[str] = None) -> bytes:
     data = collect(email, data_dir)
     from app.services.storage import sign_media
     photos = _fetch_photos(data.get("catches", []))
+    # Highlight clips (up to the same size limit; beyond it, the files list them)
+    clips = data.get("catch_media", [])
+    photos.update(_copy_objects([(m, m["storage_key"]) for m in clips if m.get("storage_key") and m.get("status") == "ready"],
+                                "video_file", "videos/", [sum(len(b) for b in photos.values())]))
     data = sign_media(data)   # any photo link left in the files is a private, expiring one
     from app.services.trips import build_trips
     try:

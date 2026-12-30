@@ -8,6 +8,7 @@ class CustomViewController: CAPBridgeViewController {
         // App-local plugins aren't auto-discovered; register them here.
         bridge?.registerPluginInstance(PhotoPickerPlugin())
         bridge?.registerPluginInstance(SessionLocationPlugin())
+        bridge?.registerPluginInstance(VideoHighlightPlugin())
     }
 
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {

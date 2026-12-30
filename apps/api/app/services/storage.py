@@ -174,19 +174,35 @@ def presign_get(account: str, bucket: str, key: str, access_key: str, secret: st
     return f"https://{host}{uri}?{qs}&X-Amz-Signature={sig}"
 
 
+def signed_key_url(key: str, now: Optional[datetime] = None) -> Optional[str]:
+    """Private, expiring link for an object key (same link all UTC day); None without
+    storage credentials (local development)."""
+    account, access, secret = os.getenv("R2_ACCOUNT_ID"), os.getenv("R2_ACCESS_KEY_ID"), os.getenv("R2_SECRET_ACCESS_KEY")
+    bucket = os.getenv("R2_BUCKET_NAME")
+    if not key or not all([account, access, secret, bucket]):
+        return None
+    t = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    day_start = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    return presign_get(account, bucket, key, access, secret, day_start)
+
+
 def signed_media_url(url: Any, now: Optional[datetime] = None) -> Any:
     """A private, expiring link for our photo (same link all UTC day). Anything else, or no
     storage credentials (local development), comes back unchanged."""
     key = photo_key(url)
     if not key:
         return url
-    account, access, secret = os.getenv("R2_ACCOUNT_ID"), os.getenv("R2_ACCESS_KEY_ID"), os.getenv("R2_SECRET_ACCESS_KEY")
-    bucket = os.getenv("R2_BUCKET_NAME")
-    if not all([account, access, secret, bucket]):
-        return url
-    t = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    day_start = t.replace(hour=0, minute=0, second=0, microsecond=0)
-    return presign_get(account, bucket, key, access, secret, day_start)
+    return signed_key_url(key, now) or url
+
+
+def presign_put(key: str, content_type: str, expires: int = 3600) -> Optional[str]:
+    """Presigned PUT for an object key (uploads go straight from the phone to storage)."""
+    svc = StorageService()
+    if not svc.s3:
+        return None
+    return svc.s3.generate_presigned_url("put_object", Params={
+        "Bucket": svc.bucket_name, "Key": key, "ContentType": content_type,
+    }, ExpiresIn=expires)
 
 
 def with_signed_photo(d: Dict[str, Any], *fields: str) -> Dict[str, Any]:

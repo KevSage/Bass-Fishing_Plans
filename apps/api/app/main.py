@@ -60,6 +60,7 @@ from app.routes.account import router as account_router
 from app.routes.trips import router as trips_router
 from app.routes.my_waters import router as my_waters_router
 from app.routes.sonar import router as sonar_router
+from app.routes.media import router as media_router
 
 # ----------------------------------------
 # FREE MODE CONFIGURATION
@@ -93,6 +94,7 @@ app.include_router(account_router)
 app.include_router(trips_router)
 app.include_router(my_waters_router)
 app.include_router(sonar_router)
+app.include_router(media_router)   # Catch Highlights
 
 # [DELETED] The premature app.include_router(billing.router) was here. GONE.
 
