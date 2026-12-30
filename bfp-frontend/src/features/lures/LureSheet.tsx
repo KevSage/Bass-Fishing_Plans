@@ -5,8 +5,8 @@
 // reuse it. Closing returns to the same place: nothing behind it navigates or changes.
 // With `onUse` (the lure picker) it offers "Use this lure"; it never selects on its own.
 
+import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LURE_CATALOG } from "@/data/lures";
-import { darkLurePhoto } from "@/data/lure-photos";
 import { getGearForLure } from "@/data/lure-gear";
 import { Close } from "@/design/icons";
 
@@ -22,7 +22,7 @@ export function LureSheet({ lureId, onClose, onUse, onLibrary }: {
   const lure = LURE_CATALOG[lureId];
   if (!lure) return null;
   const name = lure.display_name.split(" (")[0];
-  const photo = darkLurePhoto(lureId) || lure.image;
+  const photo = useLureImage(lureId).src;
   const gear = getGearForLure(lureId);
   const groups: [string, string[]][] = [
     ["Seasons", lure.season_affinity],
@@ -38,7 +38,7 @@ export function LureSheet({ lureId, onClose, onUse, onLibrary }: {
             <span className="c2-micro">Lure Library</span>
             <button className="c2-icon-btn" onClick={onClose} aria-label="Close lure details"><Close /></button>
           </div>
-          {photo && <div className="c2-lure-sheet__img"><img src={photo} alt={name} /></div>}
+          {photo && <div className="c2-lure-sheet__img"><LureImage id={lureId} decorative={false} /></div>}
           <div className="c2-sheet__title" style={{ margin: "10px 0 2px" }}>{name}</div>
           <div className="c2-caption" style={{ marginBottom: 10 }}>{cap(lure.primary_category)}{lure.finesse ? " · Finesse" : ""}</div>
           <p style={{ lineHeight: 1.55, marginBottom: 14 }}>{lure.description}</p>

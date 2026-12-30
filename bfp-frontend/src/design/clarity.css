@@ -675,3 +675,14 @@ body.c2-fishing .mapboxgl-ctrl-top-right { display: none !important; }
 /* A shared plan (someone else's link): the lake name is a title, not a Back link */
 .c2-plan__sharedname { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; font-size: 17px; color: var(--text); }
 a.c2-btn { text-decoration: none; }
+
+/* ---------------------------------------------------------------- Lure images (Dec 30 2026)
+   ChatGPT's versioned lure sets (features/lures/LureImage.tsx). "Example finish" marks a picture
+   that isn't the colour the plan asked for; the real colour is the swatch beside it. */
+.c2-plan__lure, .c2-lure-sheet__img, .lure-card-image, .lure-modal-image { position: relative; }
+.c2-lure-example { position: absolute; left: 8px; top: 8px; z-index: 2; padding: 3px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  color: rgba(238, 242, 247, 0.9); background: rgba(4, 8, 14, 0.66); pointer-events: none; }
+.c2-lure-example--tie { left: auto; right: 10px; top: 10px; }
+.c2-lurestack { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; isolation: isolate; overflow: hidden; }
+.c2-lurestack > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.c2-lurestack__shadow { mix-blend-mode: multiply; }

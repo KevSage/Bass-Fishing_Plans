@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "surface": {
+      "type": "string",
+      "pattern": "^[a-z0-9_/-]+[.]webp$"
+    },
+    "finishDefinitions": {
+      "type": "string"
+    },
+    "masters": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z_]+__[a-z0-9-]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "lure": {
+            "enum": [
+              "shallow_crankbait",
+              "mid_crankbait",
+              "deep_crankbait",
+              "lipless_crankbait",
+              "flat_sided_crankbait",
+              "chatterbait",
+              "swim_jig",
+              "spinnerbait",
+              "underspin",
+              "paddle_tail_swimbait",
+              "jerkbait",
+              "blade_bait",
+              "jighead_minnow",
+              "texas_rig",
+              "carolina_rig",
+              "football_jig",
+              "casting_jig",
+              "shaky_head",
+              "ned_rig",
+              "neko_rig",
+              "wacky_rig",
+              "soft_jerkbait",
+              "dropshot",
+              "walking_bait",
+              "buzzbait",
+              "whopper_plopper",
+              "wake_bait",
+              "hollow_body_frog",
+              "popping_frog",
+              "popper"
+            ]
+          },
+          "finish": {
+            "enum": [
+              "sexy shad",
+              "chartreuse/black",
+              "red craw",
+              "craw",
+              "bluegill",
+              "ghost shad",
+              "citrus shad",
+              "firetiger",
+              "black/blue",
+              "chrome",
+              "gold",
+              "chartreuse shad",
+              "white",
+              "shad",
+              "chartreuse/white",
+              "chartreuse",
+              "green pumpkin",
+              "junebug",
+              "peanut butter & jelly",
+              "black",
+              "brown",
+              "green pumpkin orange",
+              "pearl",
+              "smoke",
+              "tennessee shad",
+              "electric shad",
+              "pro blue",
+              "table rock",
+              "ghost minnow",
+              "transparent",
+              "bone",
+              "natural shad",
+              "baby bass",
+              "watermelon red",
+              "watermelon",
+              "morning dawn",
+              "motor oil",
+              "translucent",
+              "green",
+              "yellow"
+            ]
+          },
+          "finishRef": {
+            "enum": [
+              "sexy-shad",
+              "chartreuse-black",
+              "red-craw",
+              "craw",
+              "bluegill",
+              "ghost-shad",
+              "citrus-shad",
+              "firetiger",
+              "black-blue",
+              "chrome",
+              "gold",
+              "chartreuse-shad",
+              "white",
+              "shad",
+              "chartreuse-white",
+              "chartreuse",
+              "green-pumpkin",
+              "junebug",
+              "peanut-butter-jelly",
+              "black",
+              "brown",
+              "green-pumpkin-orange",
+              "pearl",
+              "smoke",
+              "tennessee-shad",
+              "electric-shad",
+              "pro-blue",
+              "table-rock",
+              "ghost-minnow",
+              "transparent",
+              "bone",
+              "natural-shad",
+              "baby-bass",
+              "watermelon-red",
+              "watermelon",
+              "morning-dawn",
+              "motor-oil",
+              "translucent",
+              "green",
+              "yellow"
+            ]
+          },
+          "file": {
+            "type": "string",
+            "pattern": "^[a-z0-9_/-]+[.]webp$"
+          },
+          "cutout": {
+            "type": "string",
+            "pattern": "^[a-z0-9_/-]+[.]webp$"
+          },
+          "shadow": {
+            "type": "string",
+            "pattern": "^[a-z0-9_/-]+[.]webp$"
+          },
+          "bbox": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "y": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "w": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "h": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "w",
+              "h"
+            ],
+            "additionalProperties": false
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "phase": {
+            "const": 1
+          },
+          "regions": {
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 8,
+            "items": {
+              "enum": [
+                "base",
+                "back",
+                "belly",
+                "lateral",
+                "fins",
+                "accent",
+                "flake",
+                "translucent",
+                "eye",
+                "hardware"
+              ]
+            }
+          },
+          "status": {
+            "enum": [
+              "review",
+              "approved"
+            ]
+          },
+          "approvedRecolors": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "sexy-shad",
+                "chartreuse-black",
+                "red-craw",
+                "craw",
+                "bluegill",
+                "ghost-shad",
+                "citrus-shad",
+                "firetiger",
+                "black-blue",
+                "chrome",
+                "gold",
+                "chartreuse-shad",
+                "white",
+                "shad",
+                "chartreuse-white",
+                "chartreuse",
+                "green-pumpkin",
+                "junebug",
+                "peanut-butter-jelly",
+                "black",
+                "brown",
+                "green-pumpkin-orange",
+                "pearl",
+                "smoke",
+                "tennessee-shad",
+                "electric-shad",
+                "pro-blue",
+                "table-rock",
+                "ghost-minnow",
+                "transparent",
+                "bone",
+                "natural-shad",
+                "baby-bass",
+                "watermelon-red",
+                "watermelon",
+                "morning-dawn",
+                "motor-oil",
+                "translucent",
+                "green",
+                "yellow"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lure",
+          "finish",
+          "finishRef",
+          "file",
+          "cutout",
+          "shadow",
+          "bbox",
+          "alt",
+          "phase",
+          "regions",
+          "status",
+          "approvedRecolors"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "version",
+    "surface",
+    "finishDefinitions",
+    "masters"
+  ],
+  "additionalProperties": false
+}

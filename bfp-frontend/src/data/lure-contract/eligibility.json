@@ -1,0 +1,517 @@
+{
+  "shallow_crankbait": {
+    "master": "red craw",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "mid_crankbait": {
+    "master": "chartreuse shad",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "deep_crankbait": {
+    "master": "sexy shad",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "lipless_crankbait": {
+    "master": "red craw",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "flat_sided_crankbait": {
+    "master": "chartreuse/black",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "chatterbait": {
+    "master": "green pumpkin",
+    "pool": "BLADED_SKIRTED_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "chartreuse-white",
+      "chartreuse",
+      "black-blue",
+      "green-pumpkin",
+      "red-craw",
+      "bluegill",
+      "junebug",
+      "peanut-butter-jelly",
+      "black",
+      "brown",
+      "sexy-shad",
+      "green-pumpkin-orange"
+    ]
+  },
+  "swim_jig": {
+    "master": "black/blue",
+    "pool": "BLADED_SKIRTED_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "chartreuse-white",
+      "chartreuse",
+      "black-blue",
+      "green-pumpkin",
+      "red-craw",
+      "bluegill",
+      "junebug",
+      "peanut-butter-jelly",
+      "black",
+      "brown",
+      "sexy-shad",
+      "green-pumpkin-orange"
+    ]
+  },
+  "spinnerbait": {
+    "master": "chartreuse/white",
+    "pool": "BLADED_SKIRTED_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "chartreuse-white",
+      "chartreuse",
+      "black-blue",
+      "green-pumpkin",
+      "red-craw",
+      "bluegill",
+      "junebug",
+      "peanut-butter-jelly",
+      "black",
+      "brown",
+      "sexy-shad",
+      "green-pumpkin-orange"
+    ]
+  },
+  "underspin": {
+    "master": "ghost shad",
+    "pool": "SOFT_SWIMBAIT_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "pearl",
+      "bluegill",
+      "green-pumpkin",
+      "smoke",
+      "ghost-shad",
+      "tennessee-shad",
+      "electric-shad"
+    ]
+  },
+  "paddle_tail_swimbait": {
+    "master": "tennessee shad",
+    "pool": "SOFT_SWIMBAIT_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "pearl",
+      "bluegill",
+      "green-pumpkin",
+      "smoke",
+      "ghost-shad",
+      "tennessee-shad",
+      "electric-shad"
+    ]
+  },
+  "jerkbait": {
+    "master": "pro blue",
+    "pool": "JERKBAIT_COLORS",
+    "finishes": [
+      "pro-blue",
+      "table-rock",
+      "ghost-minnow",
+      "transparent",
+      "bone",
+      "natural-shad",
+      "chrome",
+      "gold",
+      "white",
+      "red-craw"
+    ]
+  },
+  "blade_bait": {
+    "master": "chrome",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "jighead_minnow": {
+    "master": "smoke",
+    "pool": "SOFT_SWIMBAIT_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "pearl",
+      "bluegill",
+      "green-pumpkin",
+      "smoke",
+      "ghost-shad",
+      "tennessee-shad",
+      "electric-shad"
+    ]
+  },
+  "texas_rig": {
+    "master": "green pumpkin",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "carolina_rig": {
+    "master": "watermelon red",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "football_jig": {
+    "master": "green pumpkin orange",
+    "pool": "JIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "peanut-butter-jelly",
+      "green-pumpkin-orange",
+      "brown",
+      "watermelon"
+    ]
+  },
+  "casting_jig": {
+    "master": "black/blue",
+    "pool": "JIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "peanut-butter-jelly",
+      "green-pumpkin-orange",
+      "brown",
+      "watermelon"
+    ]
+  },
+  "shaky_head": {
+    "master": "morning dawn",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "ned_rig": {
+    "master": "green pumpkin",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "neko_rig": {
+    "master": "watermelon",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "wacky_rig": {
+    "master": "junebug",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ]
+  },
+  "soft_jerkbait": {
+    "master": "pearl",
+    "pool": "SOFT_SWIMBAIT_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "pearl",
+      "bluegill",
+      "green-pumpkin",
+      "smoke",
+      "ghost-shad",
+      "tennessee-shad",
+      "electric-shad"
+    ]
+  },
+  "dropshot": {
+    "master": "smoke",
+    "pool": "RIG_COLORS",
+    "finishes": [
+      "green-pumpkin",
+      "black-blue",
+      "junebug",
+      "baby-bass",
+      "watermelon-red",
+      "red-craw",
+      "black",
+      "green-pumpkin-orange",
+      "peanut-butter-jelly",
+      "watermelon",
+      "morning-dawn",
+      "smoke",
+      "motor-oil"
+    ],
+    "minnow": {
+      "pool": "SOFT_SWIMBAIT_COLORS",
+      "finishes": [
+        "white",
+        "shad",
+        "pearl",
+        "bluegill",
+        "green-pumpkin",
+        "smoke",
+        "ghost-shad",
+        "tennessee-shad",
+        "electric-shad"
+      ],
+      "available": false,
+      "folder": "variants/minnow/"
+    }
+  },
+  "walking_bait": {
+    "master": "bone",
+    "pool": "TOPWATER_COLORS",
+    "finishes": [
+      "bone",
+      "chrome",
+      "black",
+      "shad",
+      "bluegill",
+      "translucent"
+    ]
+  },
+  "buzzbait": {
+    "master": "white",
+    "pool": "BLADED_SKIRTED_COLORS",
+    "finishes": [
+      "white",
+      "shad",
+      "chartreuse-white",
+      "chartreuse",
+      "black-blue",
+      "green-pumpkin",
+      "red-craw",
+      "bluegill",
+      "junebug",
+      "peanut-butter-jelly",
+      "black",
+      "brown",
+      "sexy-shad",
+      "green-pumpkin-orange"
+    ]
+  },
+  "whopper_plopper": {
+    "master": "black",
+    "pool": "TOPWATER_COLORS",
+    "finishes": [
+      "bone",
+      "chrome",
+      "black",
+      "shad",
+      "bluegill",
+      "translucent"
+    ]
+  },
+  "wake_bait": {
+    "master": "citrus shad",
+    "pool": "CRANKBAIT_COLORS",
+    "finishes": [
+      "sexy-shad",
+      "chartreuse-black",
+      "red-craw",
+      "craw",
+      "bluegill",
+      "ghost-shad",
+      "citrus-shad",
+      "firetiger",
+      "black-blue",
+      "chrome",
+      "gold",
+      "chartreuse-shad"
+    ]
+  },
+  "hollow_body_frog": {
+    "master": "black",
+    "pool": "FROG_COLORS",
+    "finishes": [
+      "green",
+      "brown",
+      "yellow",
+      "black",
+      "white",
+      "bluegill"
+    ]
+  },
+  "popping_frog": {
+    "master": "white",
+    "pool": "FROG_COLORS",
+    "finishes": [
+      "green",
+      "brown",
+      "yellow",
+      "black",
+      "white",
+      "bluegill"
+    ]
+  },
+  "popper": {
+    "master": "shad",
+    "pool": "TOPWATER_COLORS",
+    "finishes": [
+      "bone",
+      "chrome",
+      "black",
+      "shad",
+      "bluegill",
+      "translucent"
+    ]
+  }
+}

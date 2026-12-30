@@ -5,10 +5,10 @@
 // active slot; the ⓘ opens that lure's Library sheet without selecting it, and its "Use this
 // lure" fills the slot. Use selection commits to the builder; Back discards changes.
 
+import { LureImage } from "@/features/lures/LureImage";
 import { useMemo, useState } from "react";
 import { LURE_CATEGORIES } from "@/data/lure-categories";
 import { LURE_CATALOG } from "@/data/lures";
-import { darkLurePhoto } from "@/data/lure-photos";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { Chevron, Search } from "@/design/icons";
 
@@ -76,12 +76,11 @@ export function LurePicker({ initial, onUse, onBack }: { initial: LureChoice; on
             <div className="c2-lurepick__grid">
               {g.ids.map((id) => {
                 const picked = draft.primary === id ? "Primary" : draft.pivot === id ? "Pivot" : null;
-                const img = darkLurePhoto(id) || LURE_CATALOG[id]?.image;
                 return (
                   <div key={id} className={`c2-lurecard${picked ? " is-picked" : ""}`}>
                     <button className="c2-lurecard__pick" onClick={() => choose(id)} aria-pressed={!!picked}
                       aria-label={`${nameOf(id)}${picked ? `, ${picked}` : ""}. Select for ${slot}`}>
-                      {img && <img src={img} alt="" loading="lazy" />}
+                      <LureImage id={id} loading="lazy" />
                       <span className="c2-lurecard__name">{nameOf(id)}</span>
                       {picked && <span className="c2-lurecard__tag">{picked}</span>}
                     </button>

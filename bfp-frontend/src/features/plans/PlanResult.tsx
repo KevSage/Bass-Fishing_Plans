@@ -6,10 +6,10 @@
 // line) opens in place. No weather dashboard: conditions live in Conditions; the reasoning
 // that ties conditions to tactics stays in Why this works.
 
+import { LureImage } from "@/features/lures/LureImage";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
-import { darkLurePhoto } from "@/data/lure-photos";
 import { getSwatchBackground } from "@/data/lure-colors";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { TargetSheet } from "@/features/targets/TargetSheet";
@@ -106,7 +106,6 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget }: {
   const p: Pattern = plan[which] || {};
   const target = leadTarget(plan, which);
   const id = lureId(p.base_lure);
-  const photo = darkLurePhoto(id) || LURE_CATALOG[id]?.image;
   const lureName = (LURE_CATALOG[id]?.display_name || p.base_lure || "").split(" (")[0];
   const color = p.color_recommendations?.[0];
   const ev = plan.strategy?.targets?.find((t) => t.target === target);
@@ -149,7 +148,7 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget }: {
       </div>
 
       <button className="c2-plan__lure" onClick={() => onLure(id)} aria-label={`${lureName}. Lure details`}>
-        {photo && <img src={photo} alt="" />}
+        <LureImage id={id} finish={color} plastic={p.soft_plastic} />
         <span className="c2-plan__lurename">{lureName} <Chevron size={20} /></span>
         {color && (
           <span className="c2-plan__color"><span className="c2-dot" style={{ background: getSwatchBackground(color) }} />{cap(color)}</span>
@@ -235,7 +234,6 @@ function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) =>
       <ol className="c2-timeline">
         {lines.map((l, i) => {
           const id = lureAt(l.when) ? lureId(lureAt(l.when)!) : null;
-          const img = id ? darkLurePhoto(id) || LURE_CATALOG[id]?.image : null;
           const tName = targetAt(l.when);
           const te = targetFor(tName);
           const tp = photoFor(tName);
@@ -244,14 +242,14 @@ function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) =>
               <span className="c2-timeline__dot" />
               <div className="c2-timeline__when">{l.when}</div>
               <p style={{ lineHeight: 1.5, margin: "2px 0 0" }}>{l.text}</p>
-              {(img || (te && tp)) && (
+              {(id || (te && tp)) && (
                 <div className="c2-timeline__media">
                   {te && tp && (
                     <button className="c2-timeline__target" onClick={() => onTarget(te.id)} aria-label={`${cap(tName)}. Target details`}>
                       <span style={photoStyle(tp)} /><em>{cap(tName)}</em>
                     </button>
                   )}
-                  {img && <img className="c2-timeline__lure" src={img} alt="" />}
+                  {id && <LureImage id={id} className="c2-timeline__lure" />}
                 </div>
               )}
             </li>

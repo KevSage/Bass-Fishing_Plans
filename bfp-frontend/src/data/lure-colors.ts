@@ -47,6 +47,13 @@ export function getColorHex(colorName: string): string {
     translucent: "rgba(255,255,255,0.18)",
     green: "#3f7a3a",
     yellow: "#d9c300",
+    // Proposed by ChatGPT with the lure contract (images/lures/v2-b1/finishes.json, Dec 30 2026):
+    // these five plan finishes had no swatch and fell back to the default blue
+    "chartreuse shad": "#D8F44E",
+    "electric shad": "#91BBDA",
+    "morning dawn": "#EA92B7",
+    "motor oil": "#856021",
+    "tennessee shad": "#ADA480",
     default: "#4A90E2",
   };
   const normalized = colorName.toLowerCase().replace(/\s+/g, " ");
