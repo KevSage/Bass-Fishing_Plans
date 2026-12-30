@@ -1,7 +1,8 @@
 // src/components/waypoints/waypoint-layers.ts
 //
 // Waypoints and the Cast Guide overlay on the Mapbox map:
-//   - waypoint dots (colour by category) + name labels; the target is larger
+//   - waypoint pins (a symbol per category, ring in its colour: pin-glyphs.tsx) + name
+//     labels; the target is larger with an amber ring
 //   - target line (you -> target) and the casting-range ring around you
 // Drawn on top of everything else. Never throws: if the style is reloading,
 // the caller redraws on "style.load".
@@ -9,6 +10,7 @@
 import type mapboxgl from "mapbox-gl";
 import type { Waypoint } from "@/lib/waypoints";
 import { circleRing, type LatLng } from "@/lib/geo";
+import { ensurePinImages, pinImageId } from "./pin-glyphs";
 
 const SRC_WP = "waypoints";
 const SRC_GUIDE = "cast-guide";
@@ -27,7 +29,8 @@ const L_HL_LABEL = "wp-highlight-label";
 const L_HL_ME = "wp-highlight-me";
 
 export const CATEGORY_COLOR: Record<string, string> = {
-  dock: "#4fb3ff", laydown: "#c08457", brush: "#7bd88f", grass: "#3ecf8e", rock: "#b8c2cc", other: "#f5d76e",
+  // brush was #7bd88f, too close to grass: the pins made the two hard to tell apart (Dec 30 2026)
+  dock: "#4fb3ff", laydown: "#c08457", brush: "#fb7185", grass: "#3ecf8e", rock: "#b8c2cc", other: "#f5d76e",
 };
 
 function wpData(list: Waypoint[], targetId: string | null): GeoJSON.FeatureCollection {
@@ -36,7 +39,8 @@ function wpData(list: Waypoint[], targetId: string | null): GeoJSON.FeatureColle
     features: list.map((w) => ({
       type: "Feature",
       geometry: { type: "Point", coordinates: [w.lng, w.lat] },
-      properties: { id: w.id, name: w.name, color: CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other, target: w.id === targetId },
+      properties: { id: w.id, name: w.name, color: CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other, target: w.id === targetId,
+        pin: pinImageId(CATEGORY_COLOR[w.category] ? w.category : "other") },
     })),
   };
 }
@@ -56,21 +60,23 @@ export function drawWaypoints(map: mapboxgl.Map, list: Waypoint[], targetId: str
   try {
     const src = map.getSource(SRC_WP) as mapboxgl.GeoJSONSource | undefined;
     if (src) {
+      ensurePinImages(map, CATEGORY_COLOR);   // a style change drops images but not always the source
       src.setData(wpData(list, targetId));
       return;
     }
+    ensurePinImages(map, CATEGORY_COLOR);
     map.addSource(SRC_WP, { type: "geojson", data: wpData(list, targetId) });
     map.addLayer({ id: L_TARGET, type: "circle", source: SRC_WP, filter: ["get", "target"],
-      paint: { "circle-radius": 15, "circle-color": "rgba(255,176,32,0.18)", "circle-stroke-color": "#ffb020", "circle-stroke-width": 2.5 } });
-    map.addLayer({ id: L_DOT, type: "circle", source: SRC_WP,
-      paint: {
-        "circle-radius": ["case", ["get", "target"], 8, 6.5],
-        "circle-color": ["get", "color"],
-        "circle-stroke-color": "#0b0f16", "circle-stroke-width": 2,
+      paint: { "circle-radius": 21, "circle-color": "rgba(255,176,32,0.18)", "circle-stroke-color": "#ffb020", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: L_DOT, type: "symbol", source: SRC_WP,
+      layout: {
+        "icon-image": ["get", "pin"],
+        "icon-size": ["case", ["get", "target"], 1.15, 1],
+        "icon-allow-overlap": true, "icon-ignore-placement": true,
       } });
     try {
       map.addLayer({ id: L_LABEL, type: "symbol", source: SRC_WP, minzoom: 13,
-        layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-optional": true },
+        layout: { "text-field": ["get", "name"], "text-size": 12, "text-offset": [0, 1.6], "text-anchor": "top", "text-optional": true },
         paint: { "text-color": "#ffffff", "text-halo-color": "rgba(0,0,0,0.85)", "text-halo-width": 1.4 } });
     } catch {
       /* style without glyphs (offline chart): dots only */
