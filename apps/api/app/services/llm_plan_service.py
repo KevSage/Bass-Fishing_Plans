@@ -1813,6 +1813,10 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
         user_input["user_selected_primary_lure"] = user_primary_lure
         user_input["user_selected_secondary_lure"] = user_secondary_lure
 
+    # Every plan with a fishing window: its light (dark, daylight, sunrise/sunset inside it) and,
+    # without the target-first engine, the window and its timed lines (Dec 30 2026)
+    from app.services.window_light import window_prompt_note
+    window_note = window_prompt_note(weather if isinstance(weather, dict) else {}, bool(engine_pick and engine_pick.get("timeline")))
     engine_note = ""
     if engine_pick:
         engine_note = _engine_selection_note(engine_pick)
@@ -1849,6 +1853,7 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
         "\n" +
         user_lure_override_note +  # User-selected lures (if any) - highest priority
         engine_note +  # Decision Engine 2.0 picks (ENGINE_V2=1)
+        window_note +  # the trip's window and light
         regeneration_note  # Burn list enforcement (if no user override)
     )
     system_prompt = build_system_prompt(include_pattern_2=True, engine_mode=bool(engine_pick))
@@ -2486,6 +2491,11 @@ async def generate_llm_plan_with_retries(
         if engine_pick and engine_pick.get("timeline"):
             from app.engine.strategy import progression_labels
             window_labels = progression_labels(engine_pick)
+        elif strategy_inputs and strategy_inputs.get("window") is not None:
+            # A window without the engine still gets timed lines, never Morning/Midday/Evening
+            from app.services.window_light import window_checkpoints
+            _w = strategy_inputs["window"]
+            window_labels = window_checkpoints(_w.start, _w.end)
         is_valid, errors = validate_llm_plan(
             plan, is_member=is_member,
             user_primary_lure=v_user_p, user_secondary_lure=v_user_s,

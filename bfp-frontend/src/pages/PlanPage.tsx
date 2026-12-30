@@ -183,8 +183,12 @@ export function PlanPage() {
     );
   }
 
-  if (shell && plan?.plan) {
-    return <PlanResult plan={plan.plan as any} planUrl={plan.plan_url} lakeName={lakeName} />;
+  // A shared link (opened by someone else, so no owner=1 and no fresh generation) always gets
+  // the Clarity 2.0 plan, whatever this browser's layout setting (Dec 30 2026: shared links
+  // opened the 1.0 page on the web, where the new layout is off by default).
+  const shared = !!token && !isOwner && !planResponse;
+  if ((shell || shared) && plan?.plan) {
+    return <PlanResult plan={plan.plan as any} planUrl={plan.plan_url} lakeName={lakeName} shared={shared} />;
   }
 
   return (
