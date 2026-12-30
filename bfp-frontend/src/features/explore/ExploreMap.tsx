@@ -8,6 +8,9 @@
 // Fish session or a catch draft. Selection answers are tokened, so a late answer
 // for lake A can't land under lake B. Deselecting sticks while browsing.
 
+import { safeTop } from "@/lib/safe-area";
+import { AccountButton } from "@/components/shell/AccountButton";
+import contoursUrl from "@/assets/lake-contours.svg";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import mapboxgl from "mapbox-gl";
@@ -108,9 +111,10 @@ function waterBounds(w: Water): [[number, number], [number, number]] | null {
   return [[W, S], [E, N]];
 }
 
-const FRAME_TOP = 100;     // the selected lake's title row
+const FRAME_TOP = 100;     // below Saved / Activity, from the top of the screen's safe area
 const FRAME_RIGHT = 84;    // the zoom pill
 const FRAME_MAX_ZOOM = 15;
+const RAIL_H = 220;        // the zoom rail's height
 
 /**
  * Fit the water inside the visible map: below the title row, above the sheet (whose top is
@@ -121,7 +125,7 @@ const FRAME_MAX_ZOOM = 15;
  */
 function frame(map: mapboxgl.Map, w: Water, visibleBottom: number, opts: { animate?: boolean; onlyZoomIn?: boolean } = {}) {
   const h = map.getContainer().clientHeight;
-  const pad = { top: FRAME_TOP, bottom: Math.max(24, h - visibleBottom + 16), left: 24, right: FRAME_RIGHT };
+  const pad = { top: safeTop() + FRAME_TOP, bottom: Math.max(24, h - visibleBottom + 16), left: 24, right: FRAME_RIGHT };
   const offset: [number, number] = [Math.round((pad.left - pad.right) / 2), Math.round((pad.top - pad.bottom) / 2)];
   const duration = opts.animate === false ? 0 : 700;
   const b = waterBounds(w);
@@ -392,6 +396,10 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const savedRec = water ? s.saved.find((x) => waterKey(x) === waterKey(water)) : undefined;
   const here = useMemo(() => (water ? waypoints.filter((p) => onWater(p, water)) : []), [waypoints, water]);
   const live = !!home.data && !home.error;
+  // The account button rides above the zoom rail when there's room between the rail and the
+  // top controls (short screens: it moves under Activity instead).
+  const railBottom = sel && sheetY != null ? sheetY - 12 : (box.current?.clientHeight || 0) - 20;
+  const acctOnRail = railBottom - RAIL_H - 54 >= safeTop() + 108;
   const fitLake = () => {
     if (!water || !mapRef.current) return;
     userMoved.current = false;
@@ -433,7 +441,10 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
 
   return (
     <div className="c2 c2-xmap" ref={box}>
+      <h1 className="c2-visually-hidden">Explore</h1>
       <div ref={el} className="c2-xmap__map" />
+      {/* No header on Explore: a short fade keeps the system status icons readable */}
+      <div className="c2-xmap__scrim" aria-hidden />
       {!TOKEN && <div className="c2-page c2-muted" style={{ paddingTop: 40 }}>The map needs a Mapbox token.</div>}
 
       {/* No selection: search and the two shortcuts */}
@@ -464,10 +475,15 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         <div className="c2-xmap__badge"><ActivityBadge label={home.data.activity.label} onClick={() => setToday(true)} /></div>
       )}
 
-      {(!sel || detent === "collapsed") && (
+      {(!sel || detent === "collapsed") ? (
         <div className="c2-xmap__controls" style={sel && sheetY != null ? { bottom: (box.current?.clientHeight || 0) - sheetY + 12 } : undefined}>
+          {acctOnRail && <AccountButton className="c2-xmap__acct c2-glass" />}
           <ZoomPill map={mapRef.current} onLayers={() => setPanel("layers")} onLocate={locate} onFit={water ? fitLake : undefined} />
         </div>
+      ) : null}
+      {detent !== "expanded" && !((!sel || detent === "collapsed") && acctOnRail) && (
+        // Rail hidden (sheet up) or no room above it: the account button sits under Activity
+        <div className="c2-xmap__accttop"><AccountButton className="c2-xmap__acct c2-glass" /></div>
       )}
       {notice && (!sel || detent === "collapsed") && <div role="status" className="c2-xmap__notice">{notice}</div>}
 
@@ -480,16 +496,22 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           header={
             sel.kind === "water" ? (
               <div className="c2-sheet2__header">
-                <div className="c2-row-between" style={{ alignItems: "flex-start", gap: 10 }}>
-                  <button className="c2-sheet2__name" onClick={() => setPanel("lakes")} aria-haspopup="dialog"
-                    aria-label={`${sel.water.name}. Open My Lakes`}>
-                    {sel.water.name}<Chevron size={20} />
-                  </button>
-                  <button className="c2-icon-btn" onClick={clear} aria-label="Close lake"><Close /></button>
-                </div>
-                <div className="c2-sheet2__place">
-                  <span>{place(sel.water) || (sel.water.acres ? `${Math.round(sel.water.acres).toLocaleString()} acres` : "")}</span>
-                  {live && <span className="c2-live" aria-label="Live conditions">● LIVE</span>}
+                {/* The lake's identity, with decorative contour rings behind it (not depth data) */}
+                <div className="c2-lakeid">
+                  <div className="c2-lakeart" aria-hidden><img src={contoursUrl} alt="" draggable={false} /></div>
+                  <div className="c2-lakeid__content">
+                    <div className="c2-row-between" style={{ alignItems: "flex-start", gap: 10 }}>
+                      <button className="c2-sheet2__name" onClick={() => setPanel("lakes")} aria-haspopup="dialog"
+                        aria-label={`${sel.water.name}. Open My Lakes`}>
+                        {sel.water.name}<Chevron size={20} />
+                      </button>
+                      <button className="c2-icon-btn" onClick={clear} aria-label="Close lake"><Close /></button>
+                    </div>
+                    <div className="c2-sheet2__place">
+                      <span>{place(sel.water) || (sel.water.acres ? `${Math.round(sel.water.acres).toLocaleString()} acres` : "")}</span>
+                      {live && <span className="c2-live" aria-label="Live conditions">● LIVE</span>}
+                    </div>
+                  </div>
                 </div>
                 <ConditionsStrip data={home.data} loading={home.loading} error={home.error} onMore={() => setToday(true)} />
               </div>
