@@ -1,5 +1,6 @@
 // src/pages/LureLibrary.tsx
 
+import { LureImage } from "@/features/lures/LureImage";
 import React, { useState, useMemo, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { LURES_ARRAY, FILTER_OPTIONS, LURE_CATALOG, type LureData } from "@/data/lures";
@@ -47,7 +48,7 @@ function LureCard({
   return (
     <div className="lure-card" onClick={onClick}>
       <div className="lure-card-image">
-        <img src={lure.image} alt={lure.display_name} loading="lazy" />
+        <LureImage id={lure.id} decorative={false} loading="lazy" />
       </div>
       <div className="lure-card-info">
         <div className="lure-card-name">{lure.display_name}</div>
@@ -81,7 +82,7 @@ function LureDetailModal({
         </div>
 
         <div className="lure-modal-image">
-          <img src={lure.image} alt={lure.display_name} />
+          <LureImage id={lure.id} decorative={false} />
         </div>
 
         <div className="lure-modal-header">

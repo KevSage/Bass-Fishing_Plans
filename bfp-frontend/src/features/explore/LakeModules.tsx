@@ -11,10 +11,10 @@
 //                 few came on (Pro: analysis), recent catch photos.
 // Counts describe what was logged, never catch rates or effectiveness.
 
+import { LureImage } from "@/features/lures/LureImage";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
-import { darkLurePhoto } from "@/data/lure-photos";
 import { rememberPick } from "@/lib/pick-memory";
 import type { LakeHomeData, QuickPick } from "@/lib/lake-home-api";
 import type { CatchEntry } from "@/components/CatchLog";
@@ -202,13 +202,12 @@ export function TieThisOnBlock({ data, onOpen, lakeKey }: { data: LakeHomeData |
   const p = picks[i % picks.length];
   const lure = LURE_CATALOG[p.lure_id];
   const name = lure?.display_name?.split(" (")[0] || sentenceCase(p.lure);
-  const photo = darkLurePhoto(p.lure_id) || lure?.image;
   const open = () => onOpen(p.lure_id);
   return (
     <section aria-label="Tie this on" className="c2-stack" style={{ gap: 8 }}>
       <div className="c2-tie">
         <button className="c2-tie__open" onClick={open} aria-label={`Tie this on: ${name}. ${pickLine(p)}. ${p.retrieve || ""}. Lure details`}>
-          {photo && <img key={`${p.lure_id}-img`} className="c2-tie__img" src={photo} alt="" />}
+          <LureImage key={`${p.lure_id}-img`} id={p.lure_id} finish={p.colors?.[0]} className="c2-tie__img" tagClassName="c2-lure-example c2-lure-example--tie" />
           <span className="c2-tie__fade" />
           <span key={`${p.lure_id}-body`} className="c2-tie__body">
             <span className="c2-tie__eyebrow">Tie this on</span>
