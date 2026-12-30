@@ -19,6 +19,7 @@
 // Map taps on a waypoint belong to this panel: Members, DepthPanel and
 // FinderOverlay call waypointAt() and step aside.
 
+import { PinIcon as WaypointPin } from "./pin-glyphs";
 import { useEffect, useMemo, useState } from "react";
 import type mapboxgl from "mapbox-gl";
 import {
@@ -413,7 +414,7 @@ function CastGuideCard(p: {
     <div style={{ ...st.card, ...pos }} role="status" aria-label="Cast Guide">
       <div style={st.cardTop}>
         <button style={st.cardName} onClick={p.onOpen}>
-          <span style={{ ...st.dot, background: CATEGORY_COLOR[p.target.category] }} />{p.target.name}
+          <WaypointPin category={p.target.category} color={CATEGORY_COLOR[p.target.category] || CATEGORY_COLOR.other} size={20} />{p.target.name}
         </button>
         <button style={st.expand} onClick={p.onFocus} aria-label="Full screen">⤢ Full screen</button>
         <button style={{ ...st.stop, marginLeft: 0 }} onClick={p.onStop}>Stop</button>
@@ -598,7 +599,7 @@ function ListSheet(p: {
       <div style={st.list}>
         {rows.map(({ w, d }) => (
           <button key={w.id} style={st.item} onClick={() => p.onPick(w)}>
-            <span style={{ ...st.dot, background: CATEGORY_COLOR[w.category] }} />
+            <WaypointPin category={w.category} color={CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other} size={24} />
             <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
               <span style={st.itemName}>{w.name}</span>
               <span style={st.itemSub}>{[catLabel(w.category), w.lake_name, w.rejected ? "not backed up" : null].filter(Boolean).join(" · ")}</span>
@@ -632,7 +633,7 @@ function DetailSheet(p: {
     <div style={{ ...st.sheet, bottom: ABOVE_DOCK }} role="dialog" aria-label={w.name}>
       <div style={st.head}>
         <div style={{ minWidth: 0 }}>
-          <div style={st.title}><span style={{ ...st.dot, background: CATEGORY_COLOR[w.category], marginRight: 8 }} />{w.name}</div>
+          <div style={{ ...st.title, display: "flex", alignItems: "center", gap: 8 }}><WaypointPin category={w.category} color={CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other} size={24} />{w.name}</div>
           <div style={st.sub}>{facts.join(" · ")}</div>
           <div style={st.sub}>{[w.lake_name, savedLabel(w)].filter(Boolean).join(" · ")}</div>
         </div>
@@ -685,7 +686,7 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSav
             setCategory(c.id);
             if (!nameTouched) setName(suggestName(c.id, p.w.id));   // "Laydown 3" until you type a name
           }}>
-            <span style={{ ...st.dot, width: 8, height: 8, background: CATEGORY_COLOR[c.id], marginRight: 6 }} />{c.label}
+            <span style={{ marginRight: 6, display: "inline-flex" }}><WaypointPin category={c.id} color={CATEGORY_COLOR[c.id]} size={18} /></span>{c.label}
           </button>
         ))}
       </div>

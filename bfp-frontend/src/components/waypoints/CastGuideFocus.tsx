@@ -8,6 +8,7 @@
 // Same numbers as the Cast Guide card (lib/cast-guide); the dial is a picture of
 // them, never a route.
 
+import { PinIcon } from "./pin-glyphs";
 import { useMemo, useState } from "react";
 import type { Waypoint } from "@/lib/waypoints";
 import type { DepthModel } from "@/lib/depth-maps";
@@ -84,7 +85,7 @@ export default function CastGuideFocus(p: Props) {
       <div style={st.head}>
         <button style={st.headBtn} onClick={p.onClose} aria-label="Back to map">‹ Map</button>
         <div style={st.headTitle}>
-          <span style={{ ...st.dot, background: CATEGORY_COLOR[p.target.category] }} />
+          <PinIcon category={p.target.category} color={CATEGORY_COLOR[p.target.category] || CATEGORY_COLOR.other} size={20} />
           <span style={st.ellipsis}>{p.target.name}</span>
         </div>
         <button style={st.headBtn} onClick={p.onStop}>Stop</button>
