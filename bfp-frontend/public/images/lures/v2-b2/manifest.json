@@ -1,0 +1,577 @@
+{
+  "version": "v2-b2",
+  "surface": "surface/slate.webp",
+  "finishDefinitions": "finishes.json",
+  "masters": {
+    "shallow_crankbait__red-craw": {
+      "lure": "shallow_crankbait",
+      "finish": "red craw",
+      "file": "full/shallow_crankbait__red-craw.webp",
+      "cutout": "cutout/shallow_crankbait__red-craw.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.175,
+        "w": 0.82,
+        "h": 0.65
+      },
+      "alt": "Red craw squarebill with a short clear lip and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/shallow_crankbait__red-craw.webp",
+      "finishRef": "red-craw",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "mid_crankbait__chartreuse-shad": {
+      "lure": "mid_crankbait",
+      "finish": "chartreuse shad",
+      "file": "full/mid_crankbait__chartreuse-shad.webp",
+      "cutout": "cutout/mid_crankbait__chartreuse-shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.23875,
+        "w": 0.82,
+        "h": 0.5225
+      },
+      "alt": "Chartreuse shad crankbait with a rounded diving lip and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/mid_crankbait__chartreuse-shad.webp",
+      "finishRef": "chartreuse-shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "deep_crankbait__sexy-shad": {
+      "lure": "deep_crankbait",
+      "finish": "sexy shad",
+      "file": "full/deep_crankbait__sexy-shad.webp",
+      "cutout": "cutout/deep_crankbait__sexy-shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.28625,
+        "w": 0.82,
+        "h": 0.426875
+      },
+      "alt": "A sexy shad deep diver with a long, nearly horizontal bill and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/deep_crankbait__sexy-shad.webp",
+      "finishRef": "sexy-shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "lipless_crankbait__red-craw": {
+      "lure": "lipless_crankbait",
+      "finish": "red craw",
+      "file": "full/lipless_crankbait__red-craw.webp",
+      "cutout": "cutout/lipless_crankbait__red-craw.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.170625,
+        "w": 0.82,
+        "h": 0.658125
+      },
+      "alt": "Red craw lipless crankbait with a dorsal line tie and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/lipless_crankbait__red-craw.webp",
+      "finishRef": "red-craw",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "flat_sided_crankbait__chartreuse-black": {
+      "lure": "flat_sided_crankbait",
+      "finish": "chartreuse/black",
+      "file": "full/flat_sided_crankbait__chartreuse-black.webp",
+      "cutout": "cutout/flat_sided_crankbait__chartreuse-black.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.2125,
+        "w": 0.82,
+        "h": 0.574375
+      },
+      "alt": "A chartreuse and black flat-sided crankbait with a short lip and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/flat_sided_crankbait__chartreuse-black.webp",
+      "finishRef": "chartreuse-black",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "blade_bait__chrome": {
+      "lure": "blade_bait",
+      "finish": "chrome",
+      "file": "full/blade_bait__chrome.webp",
+      "cutout": "cutout/blade_bait__chrome.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.203125,
+        "w": 0.82,
+        "h": 0.593125
+      },
+      "alt": "A chrome blade bait with a weighted nose, dorsal snap and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/blade_bait__chrome.webp",
+      "finishRef": "chrome",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "wake_bait__citrus-shad": {
+      "lure": "wake_bait",
+      "finish": "citrus shad",
+      "file": "full/wake_bait__citrus-shad.webp",
+      "cutout": "cutout/wake_bait__citrus-shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.185,
+        "w": 0.82,
+        "h": 0.629375
+      },
+      "alt": "Citrus shad wake bait with a steep near-vertical bill and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/wake_bait__citrus-shad.webp",
+      "finishRef": "citrus-shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "whopper_plopper__black": {
+      "lure": "whopper_plopper",
+      "finish": "black",
+      "file": "full/whopper_plopper__black.webp",
+      "cutout": "cutout/whopper_plopper__black.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.2275,
+        "w": 0.82,
+        "h": 0.545
+      },
+      "alt": "A black topwater with a separate rotating tail, single paddle and two trebles.",
+      "phase": 1,
+      "shadow": "shadow/whopper_plopper__black.webp",
+      "finishRef": "black",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "popper__shad": {
+      "lure": "popper",
+      "finish": "shad",
+      "file": "full/popper__shad.webp",
+      "cutout": "cutout/popper__shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.235,
+        "w": 0.82,
+        "h": 0.529375
+      },
+      "alt": "A shad popper with a cupped mouth, belly treble and feathered rear treble.",
+      "phase": 1,
+      "shadow": "shadow/popper__shad.webp",
+      "finishRef": "shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "jerkbait__pro-blue": {
+      "lure": "jerkbait",
+      "finish": "pro blue",
+      "file": "full/jerkbait__pro-blue.webp",
+      "cutout": "cutout/jerkbait__pro-blue.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.32125,
+        "w": 0.82,
+        "h": 0.3575
+      },
+      "alt": "A pro blue minnow jerkbait with a clear diving lip and three treble hooks.",
+      "phase": 1,
+      "shadow": "shadow/jerkbait__pro-blue.webp",
+      "finishRef": "pro-blue",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "walking_bait__bone": {
+      "lure": "walking_bait",
+      "finish": "bone",
+      "file": "full/walking_bait__bone.webp",
+      "cutout": "cutout/walking_bait__bone.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.299375,
+        "w": 0.82,
+        "h": 0.40125
+      },
+      "alt": "A bone walking bait with a rounded nose, tapered tail and two treble hooks.",
+      "phase": 1,
+      "shadow": "shadow/walking_bait__bone.webp",
+      "finishRef": "bone",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "spinnerbait__chartreuse-white": {
+      "lure": "spinnerbait",
+      "finish": "chartreuse/white",
+      "file": "full/spinnerbait__chartreuse-white.webp",
+      "cutout": "cutout/spinnerbait__chartreuse-white.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.211875,
+        "w": 0.82,
+        "h": 0.57625
+      },
+      "alt": "A chartreuse and white tandem spinnerbait with a gold Colorado and silver willow blade.",
+      "phase": 1,
+      "shadow": "shadow/spinnerbait__chartreuse-white.webp",
+      "finishRef": "chartreuse-white",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "buzzbait__white": {
+      "lure": "buzzbait",
+      "finish": "white",
+      "file": "full/buzzbait__white.webp",
+      "cutout": "cutout/buzzbait__white.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.194375,
+        "w": 0.82,
+        "h": 0.61125
+      },
+      "alt": "A white buzzbait with an R-bend, folded aluminum blade, rear stop and flared silicone skirt.",
+      "phase": 1,
+      "shadow": "shadow/buzzbait__white.webp",
+      "finishRef": "white",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "swim_jig__black-blue": {
+      "lure": "swim_jig",
+      "finish": "black/blue",
+      "file": "full/swim_jig__black-blue.webp",
+      "cutout": "cutout/swim_jig__black-blue.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.204375,
+        "w": 0.82,
+        "h": 0.590625
+      },
+      "alt": "A pointed black and blue swim jig with a paddle tail and an angled weedguard.",
+      "phase": 1,
+      "shadow": "shadow/swim_jig__black-blue.webp",
+      "finishRef": "black-blue",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "football_jig__green-pumpkin-orange": {
+      "lure": "football_jig",
+      "finish": "green pumpkin orange",
+      "file": "full/football_jig__green-pumpkin-orange.webp",
+      "cutout": "cutout/football_jig__green-pumpkin-orange.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.19625,
+        "w": 0.82,
+        "h": 0.606875
+      },
+      "alt": "A broad football head, brown-green and orange skirt, and twin claw trailer.",
+      "phase": 1,
+      "shadow": "shadow/football_jig__green-pumpkin-orange.webp",
+      "finishRef": "green-pumpkin-orange",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "casting_jig__black-blue": {
+      "lure": "casting_jig",
+      "finish": "black/blue",
+      "file": "full/casting_jig__black-blue.webp",
+      "cutout": "cutout/casting_jig__black-blue.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.201875,
+        "w": 0.82,
+        "h": 0.59625
+      },
+      "alt": "A black and blue casting jig with a fiber weedguard and twin claw trailer.",
+      "phase": 1,
+      "shadow": "shadow/casting_jig__black-blue.webp",
+      "finishRef": "black-blue",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "underspin__ghost-shad": {
+      "lure": "underspin",
+      "finish": "ghost shad",
+      "file": "full/underspin__ghost-shad.webp",
+      "cutout": "cutout/underspin__ghost-shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.273125,
+        "w": 0.82,
+        "h": 0.453125
+      },
+      "alt": "A ghost shad paddle tail on a jighead with a silver blade suspended below.",
+      "phase": 1,
+      "shadow": "shadow/underspin__ghost-shad.webp",
+      "finishRef": "ghost-shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "chatterbait__green-pumpkin": {
+      "lure": "chatterbait",
+      "finish": "green pumpkin",
+      "file": "full/chatterbait__green-pumpkin.webp",
+      "cutout": "cutout/chatterbait__green-pumpkin.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.276875,
+        "w": 0.82,
+        "h": 0.44625
+      },
+      "alt": "Green pumpkin bladed jig with an independent line snap, a single upward hook and a ribbed paddle-tail trailer.",
+      "phase": 1,
+      "shadow": "shadow/chatterbait__green-pumpkin.webp",
+      "finishRef": "green-pumpkin",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "carolina_rig__watermelon-red": {
+      "lure": "carolina_rig",
+      "finish": "watermelon red",
+      "file": "full/carolina_rig__watermelon-red.webp",
+      "cutout": "cutout/carolina_rig__watermelon-red.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.41375,
+        "w": 0.82,
+        "h": 0.1725
+      },
+      "alt": "A Carolina rig with bead, swivel, shortened leader marked by slashes and a watermelon red worm.",
+      "phase": 1,
+      "shadow": "shadow/carolina_rig__watermelon-red.webp",
+      "finishRef": "watermelon-red",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "shaky_head__morning-dawn": {
+      "lure": "shaky_head",
+      "finish": "morning dawn",
+      "file": "full/shaky_head__morning-dawn.webp",
+      "cutout": "cutout/shaky_head__morning-dawn.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.221875,
+        "w": 0.82,
+        "h": 0.55625
+      },
+      "alt": "A morning dawn finesse worm rises from a screw-lock shaky head with the hook point skin-hooked against its back.",
+      "phase": 1,
+      "shadow": "shadow/shaky_head__morning-dawn.webp",
+      "finishRef": "morning-dawn",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "ned_rig__green-pumpkin": {
+      "lure": "ned_rig",
+      "finish": "green pumpkin",
+      "file": "full/ned_rig__green-pumpkin.webp",
+      "cutout": "cutout/ned_rig__green-pumpkin.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.309375,
+        "w": 0.82,
+        "h": 0.380625
+      },
+      "alt": "A short green pumpkin stick bait with black flake on a mushroom jighead.",
+      "phase": 1,
+      "shadow": "shadow/ned_rig__green-pumpkin.webp",
+      "finishRef": "green-pumpkin",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "neko_rig__watermelon": {
+      "lure": "neko_rig",
+      "finish": "watermelon",
+      "file": "full/neko_rig__watermelon.webp",
+      "cutout": "cutout/neko_rig__watermelon.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.368125,
+        "w": 0.82,
+        "h": 0.263125
+      },
+      "alt": "A nail-weighted watermelon worm with an off-center O-ring and hook point facing toward the tail.",
+      "phase": 1,
+      "shadow": "shadow/neko_rig__watermelon.webp",
+      "finishRef": "watermelon",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "wacky_rig__junebug": {
+      "lure": "wacky_rig",
+      "finish": "junebug",
+      "file": "full/wacky_rig__junebug.webp",
+      "cutout": "cutout/wacky_rig__junebug.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.261875,
+        "w": 0.82,
+        "h": 0.47625
+      },
+      "alt": "The bend of a short wide-gap hook supports a junebug stick worm at the central O-ring.",
+      "phase": 1,
+      "shadow": "shadow/wacky_rig__junebug.webp",
+      "finishRef": "junebug",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "dropshot__smoke": {
+      "lure": "dropshot",
+      "finish": "smoke",
+      "file": "full/dropshot__smoke.webp",
+      "cutout": "cutout/dropshot__smoke.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.2025,
+        "w": 0.82,
+        "h": 0.594375
+      },
+      "alt": "An upward-pointing hook passes through the nose of a smoke worm above a cylinder sinker. The tag end is shortened for display.",
+      "phase": 1,
+      "shadow": "shadow/dropshot__smoke.webp",
+      "finishRef": "smoke",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "paddle_tail_swimbait__tennessee-shad": {
+      "lure": "paddle_tail_swimbait",
+      "finish": "tennessee shad",
+      "file": "full/paddle_tail_swimbait__tennessee-shad.webp",
+      "cutout": "cutout/paddle_tail_swimbait__tennessee-shad.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.293125,
+        "w": 0.82,
+        "h": 0.413125
+      },
+      "alt": "A Tennessee shad paddle tail with a separate olive jighead and an exposed dorsal hook.",
+      "phase": 1,
+      "shadow": "shadow/paddle_tail_swimbait__tennessee-shad.webp",
+      "finishRef": "tennessee-shad",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "soft_jerkbait__pearl": {
+      "lure": "soft_jerkbait",
+      "finish": "pearl",
+      "file": "full/soft_jerkbait__pearl.webp",
+      "cutout": "cutout/soft_jerkbait__pearl.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.375,
+        "w": 0.82,
+        "h": 0.25
+      },
+      "alt": "A pearl fork-tailed soft jerkbait skin-hooked on a weightless offset wide-gap hook.",
+      "phase": 1,
+      "shadow": "shadow/soft_jerkbait__pearl.webp",
+      "finishRef": "pearl",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "jighead_minnow__smoke": {
+      "lure": "jighead_minnow",
+      "finish": "smoke",
+      "file": "full/jighead_minnow__smoke.webp",
+      "cutout": "cutout/jighead_minnow__smoke.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.32625,
+        "w": 0.82,
+        "h": 0.3475
+      },
+      "alt": "A smoke finesse minnow on a round jighead with a single exposed hook.",
+      "phase": 1,
+      "shadow": "shadow/jighead_minnow__smoke.webp",
+      "finishRef": "smoke",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "hollow_body_frog__black": {
+      "lure": "hollow_body_frog",
+      "finish": "black",
+      "file": "full/hollow_body_frog__black.webp",
+      "cutout": "cutout/hollow_body_frog__black.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.301875,
+        "w": 0.82,
+        "h": 0.395625
+      },
+      "alt": "A black hollow-body frog with paired close-fitting hook points and two leg bundles.",
+      "phase": 1,
+      "shadow": "shadow/hollow_body_frog__black.webp",
+      "finishRef": "black",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "popping_frog__white": {
+      "lure": "popping_frog",
+      "finish": "white",
+      "file": "full/popping_frog__white.webp",
+      "cutout": "cutout/popping_frog__white.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.2875,
+        "w": 0.82,
+        "h": 0.425
+      },
+      "alt": "A pearl popping frog with a recessed line eye, double hook and cupped face.",
+      "phase": 1,
+      "shadow": "shadow/popping_frog__white.webp",
+      "finishRef": "white",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    },
+    "texas_rig__green-pumpkin": {
+      "lure": "texas_rig",
+      "finish": "green pumpkin",
+      "file": "full/texas_rig__green-pumpkin.webp",
+      "cutout": "cutout/texas_rig__green-pumpkin.webp",
+      "bbox": {
+        "x": 0.09,
+        "y": 0.395625,
+        "w": 0.82,
+        "h": 0.20875
+      },
+      "alt": "A green pumpkin worm on an offset Texas rig with a bullet weight and a skin-hooked tip.",
+      "phase": 1,
+      "shadow": "shadow/texas_rig__green-pumpkin.webp",
+      "finishRef": "green-pumpkin",
+      "regions": [],
+      "status": "approved",
+      "approvedRecolors": []
+    }
+  }
+}

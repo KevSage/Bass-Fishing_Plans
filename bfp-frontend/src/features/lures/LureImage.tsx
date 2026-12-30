@@ -13,7 +13,7 @@ import { darkLurePhoto } from "@/data/lure-photos";
 import { resolveLureArt, type LureArt, type LureManifest } from "@/lib/lure-art";
 
 /** The lure set the app uses. A new delivery gets a new folder and this changes with it. */
-export const CURRENT_LURE_SET = "v2-b1";
+export const CURRENT_LURE_SET = "v2-b2";
 
 let manifest: LureManifest | null = null;
 let loading: Promise<void> | null = null;
