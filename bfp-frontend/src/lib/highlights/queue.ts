@@ -33,6 +33,7 @@ let items: QueuedClip[] = load();
 const listeners = new Set<() => void>();
 const doneListeners = new Set<(item: ClipItem, q: QueuedClip) => void>();
 let running = false;
+let rerun = false;
 
 function load(): QueuedClip[] {
   try {
@@ -124,14 +125,20 @@ async function sendOne(it: QueuedClip): Promise<void> {
 
 /** Send whatever is waiting, one clip at a time. Safe to call often. */
 export async function processQueue(): Promise<void> {
-  if (running || !canAddClips()) return;
+  if (!canAddClips()) return;
+  // A call during a pass (e.g. the catch just saved while its clip was being refused as
+  // "catch not saved yet") runs one more pass, so the clip doesn't wait for the next wake-up.
+  if (running) { rerun = true; return; }
   running = true;
   try {
-    for (const it of [...items]) {
-      if (it.state === "failed") continue;
-      if (!items.some((x) => x.mediaId === it.mediaId)) continue;
-      await sendOne(it);
-    }
+    do {
+      rerun = false;
+      for (const it of [...items]) {
+        if (it.state === "failed") continue;
+        if (!items.some((x) => x.mediaId === it.mediaId)) continue;
+        await sendOne(it);
+      }
+    } while (rerun);
   } finally {
     running = false;
   }

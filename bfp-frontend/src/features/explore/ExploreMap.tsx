@@ -32,6 +32,8 @@ import { getCurrentPosition } from "@/lib/platform";
 import { heroImageUrl } from "@/lib/static-map";
 import { ActivityBadge } from "@/design/ActivityBadge";
 import { Arrow, Chevron, Close, Layers, Locate, Pin, Plus, Search, Sonar, Star } from "@/design/icons";
+import { HighlightsGallery, HighlightsTile } from "@/features/highlights/Highlights";
+import type { ClipItem } from "@/lib/highlights/api";
 import { catchesForWater, CatchesBlock, ConditionsStrip, InsightRow, TieThisOnBlock, TodaySheet, WaypointsRow } from "@/features/explore/LakeModules";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
@@ -172,6 +174,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const tok = useRef(tokens());
   const firstDetent = useRef<Detent>((ss.get(DETENT_KEY) as Detent | null) || initialDetent);
   const [ready, setReady] = useState(false);
+  const [gallery, setGallery] = useState<ClipItem[] | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
   const [detent, setDetentState] = useState<Detent>(firstDetent.current);
   const setDetent = useCallback((d: Detent) => { setDetentState(d); ss.set(DETENT_KEY, d); }, []);
@@ -517,6 +520,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
               </div>
               <InsightRow catches={mine} pro={pro} onOpen={viewCatches} />
               <CatchesBlock catches={mine} onViewAll={viewCatches} onImport={() => openCapture("library")} />
+              <HighlightsTile lakeKey={waterKey(water)} onSeeAll={setGallery} />
               <WaypointsRow count={here.length} onOpen={openWaypoints} onSave={openWaypoints} />
             </div>
           )}
@@ -529,6 +533,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
       <CatchLogModal {...catchLog} disableListView
         onFlyToLocation={(lat, lng) => { catchLog.close(); mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15.5), duration: 800 }); }} />
+      {gallery && <HighlightsGallery items={gallery} title={`${water?.name || "Lake"} highlights`} onClose={() => setGallery(null)} />}
       {lureId && <Overlay><LureSheet lureId={lureId} onClose={() => setLureId(null)}
         onLibrary={() => { setLureId(null); navigate("/lure-library"); }} /></Overlay>}
       {panel === "layers" && (

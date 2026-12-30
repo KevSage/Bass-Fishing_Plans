@@ -62,6 +62,9 @@ import { getAccount, onAccountChange, queueKey, readScoped, removeScoped, writeS
 // IMPORT COMPRESSION UTILITY
 import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
+import { canAddClips } from "@/lib/highlights/native";
+import { CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
+import type { EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
   capturePhoto,
@@ -2006,6 +2009,15 @@ export function CatchDetailView({
         </button>
       </div>
 
+      {/* Catch Highlights: clips for this catch (outside the share card) */}
+      {entry.source !== "demo" && (
+        <div style={{ padding: "0 16px 20px" }}>
+          <CatchHighlights catchId={entry.id} clientId={entry.clientId}
+            context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
+            photoTime={entry.caughtAt} />
+        </div>
+      )}
+
       <style>{`
         /* BRANDED CATCH CARD STYLES */
         .catch-detail-container { position: relative; display: flex; flex-direction: column; height: 100%; background: #0a0a0a; overflow-y: auto; }
@@ -2202,6 +2214,20 @@ export function CatchFormView({
   const [weight, setWeight] = useState(entry?.weight ? entry.weight.toString() : "");
   const [length, setLength] = useState(entry?.length ? entry.length.toString() : "");
   const [notes, setNotes] = useState(entry?.notes || "");
+  // Catch Highlights trimmed in this form: queued on save, deleted on cancel. A new catch
+  // gets its client id now, so its clips can find it even if it saves offline.
+  const formClientId = useRef(entry?.clientId || newClientId()).current;
+  const [clips, setClips] = useState<EditedClip[]>([]);
+  const queueFormClips = () => {
+    const saved = entry?.id && !entry.id.startsWith("offline-") ? entry.id : null;
+    for (const c of clips) queueClip(c, { catchId: saved, catchClientId: entry?.clientId || (entry?.id ? null : formClientId) });
+    setClips([]);
+  };
+  const cancelForm = () => {
+    clips.forEach(discardClip);
+    setClips([]);
+    onCancel();
+  };
   const [source, setSource] = useState<"camera" | "library" | "manual">(
     // Demo entries default to "manual" in the form
     entry?.source === "demo" ? "manual" : (entry?.source || initialSource),
@@ -2953,6 +2979,7 @@ export function CatchFormView({
         pressure: pressure ? parseFloat(pressure) : undefined,
         skyCondition: sky || undefined,
         weatherSource: weatherEdited ? "manual" : undefined,
+        ...(entry?.id ? {} : { clientId: formClientId }),
       };
       // DEBUG: Log exact coordinates being saved
       console.log('[CatchForm] SAVING with coordinates:', {
@@ -2969,6 +2996,7 @@ export function CatchFormView({
       }
       // Await the actual save - this is the key fix!
       const result = await onSave(data);
+      queueFormClips();
       console.log('[CatchForm] Save completed:', result ? 'success' : 'offline');
     } catch (e) {
       console.error('[CatchForm] Save error, using fallback:', e);
@@ -2994,12 +3022,14 @@ export function CatchFormView({
         source,
         lakeId: activeLake.id,
         lakeType: "unresolved",
+        ...(entry?.id ? {} : { clientId: formClientId }),
       };
       // Save last used lure/color/species for next catch auto-population
       if (lure || color || species) {
         saveLastCatchDefaults(lure, color, species);
       }
       await onSave(fallbackData);
+      queueFormClips();
     } finally {
       // Always reset saving state
       isSavingRef.current = false;
@@ -3008,11 +3038,12 @@ export function CatchFormView({
   };
 
   const canSubmit = lure && activeLake && !isResolving && !isUploading;
+  const canAddClipsHere = canAddClips();
 
   return (
     <>
       <div className="catch-form-header">
-        <button onClick={onCancel} className="catch-cancel-btn">
+        <button onClick={cancelForm} className="catch-cancel-btn">
           Cancel
         </button>
         <span className="catch-form-title">
@@ -3106,6 +3137,18 @@ export function CatchFormView({
             </button>
           )}
         </div>
+
+        {/* CATCH HIGHLIGHTS - videos (Pro, iOS app); queued when the catch saves */}
+        {canAddClipsHere && (
+          <div className="catch-form-field">
+            <label className="catch-form-label">Videos</label>
+            <FormClips clips={clips}
+              onAdd={(c) => setClips((l) => [...l, c])}
+              onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
+              context={catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) })}
+              photoTime={caughtAt} />
+          </div>
+        )}
 
         {/* DATE/TIME PICKERS - Show when no EXIF time data */}
         {showManualDateTime && (

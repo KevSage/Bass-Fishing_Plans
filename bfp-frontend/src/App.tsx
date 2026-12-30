@@ -17,6 +17,7 @@ import { Plans } from "./pages/Plans";
 import { ExploreMap } from "./features/explore/ExploreMap";
 import { newShellEnabled, applyDiscoveryParam } from "./lib/rollout";
 import { useDiscovery } from "./hooks/useDiscovery";
+import { startHighlightQueue } from "./lib/highlights/queue";
 import { FishfinderImport } from "./features/depth/FishfinderImport";
 import { ScanReview } from "./features/depth/ScanReview";
 const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellPreview")) : null;
@@ -27,6 +28,7 @@ const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapC
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 const ReviewPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ReviewPreview")) : null;
 const FishPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/FishPreview")) : null;
+const HighlightsPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/HighlightsPreview")) : null;
 import { Navigation } from "./components/Navigation";
 import { Landing } from "./pages/Landing";
 import { About } from "./pages/About";
@@ -173,6 +175,11 @@ export default function App() {
     configureStatusBar();
   }, []);
 
+  // Catch Highlights waiting on the phone upload when the signal returns (iOS app only)
+  React.useEffect(() => {
+    startHighlightQueue();
+  }, []);
+
   return (
     <>
       <Navigation />
@@ -285,6 +292,9 @@ export default function App() {
         )}
         {PlanPreview && (
           <Route path="/dev/plan" element={<React.Suspense fallback={null}><PlanPreview /></React.Suspense>} />
+        )}
+        {HighlightsPreview && (
+          <Route path="/dev/highlights" element={<React.Suspense fallback={null}><HighlightsPreview /></React.Suspense>} />
         )}
         {FishPreview && (
           <Route path="/dev/fish" element={<React.Suspense fallback={null}><FishPreview /></React.Suspense>} />

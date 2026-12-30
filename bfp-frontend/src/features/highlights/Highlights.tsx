@@ -73,6 +73,37 @@ export function queueClip(clip: EditedClip, target: { catchId?: string | null; c
   });
 }
 
+/** Delete a trimmed clip that never got queued (the form was cancelled, or it was removed). */
+export function discardClip(clip: EditedClip) {
+  void VideoHighlight.remove({ paths: [clip.exported.path, clip.exported.posterPath].filter(Boolean) as string[] }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- catch form
+/** The catch form's Videos: clips trimmed here wait in the form and are queued when the
+ *  catch is saved (so cancelling the form never leaves a clip waiting for a catch). */
+export function FormClips({ clips, onAdd, onRemove, context, photoTime }: {
+  clips: EditedClip[]; onAdd: (c: EditedClip) => void; onRemove: (c: EditedClip) => void;
+  context?: string | null; photoTime?: string | null;
+}) {
+  if (!canAddClips()) return null;
+  return (
+    <div className="c2 c2-hl-form">
+      {clips.length > 0 && (
+        <div className="c2-cliprow">
+          {clips.map((c) => (
+            <div key={c.mediaId} className="c2-clipthumb-wrap">
+              <ClipThumb poster={c.exported.posterWebPath} duration={c.meta.duration} label={`${clock(c.meta.duration)} clip`} />
+              <button type="button" className="c2-link" onClick={() => onRemove(c)}>Remove</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <AddVideoButton context={context} photoTime={photoTime} onClip={onAdd} />
+      {clips.length > 0 && <p className="c2-caption">Uploads after you save the catch, when you have signal.</p>}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- thumbs + player
 export function ClipThumb({ poster, duration, state, note, progress, onClick, label }: {
   poster?: string | null; duration?: number | null; state?: QueuedClip["state"] | "ready"; note?: string | null;
@@ -216,7 +247,7 @@ export function HighlightsTile({ lakeKey, onSeeAll }: { lakeKey: string | null; 
         <div className="c2-micro">Catch Highlights</div>
         {onSeeAll && items && items.length > 1 && <button className="c2-link" onClick={() => onSeeAll(items)}>See all</button>}
       </div>
-      <button className="c2-hltile__media" onClick={() => setOpen(clip)} aria-label={`Play highlight: ${catchLine(c)}`}>
+      <button className={`c2-hltile__media${clip.height && clip.width && clip.height > clip.width ? " is-portrait" : ""}`} onClick={() => setOpen(clip)} aria-label={`Play highlight: ${catchLine(c)}`}>
         {auto
           ? <video ref={vid} src={clip.url!} poster={clip.poster_url || undefined} muted playsInline loop preload="metadata" />
           : clip.poster_url ? <img src={clip.poster_url} alt="" /> : <span className="c2-clipthumb__blank" />}
