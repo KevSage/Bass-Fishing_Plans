@@ -7,7 +7,8 @@
     "dev": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "capacitor:copy:after": "node scripts/prune-native-assets.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

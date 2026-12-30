@@ -1,5 +1,6 @@
 // src/pages/Insights.tsx
 
+import { lureDisplayName } from "@/data/lures";
 import { mapHome } from "@/lib/shell-nav";
 import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -608,7 +609,7 @@ const FullPBCard = ({
           </div>
           <div className="pb-detail-item">
             <FishIcon size={14} />
-            <span style={{ textTransform: "capitalize" }}>{entry.lure}</span>
+            <span>{lureDisplayName(entry.lure)}</span>
           </div>
         </div>
       </div>
@@ -1241,7 +1242,7 @@ export function Insights() {
                     <option value="">All</option>
                     {filteredDistribution.options[key].map((o) => (
                       <option key={o.value} value={o.value}>
-                        {key === "lure" ? capitalize(o.value) : o.value} ({o.count})
+                        {key === "lure" ? lureDisplayName(o.value) : o.value} ({o.count})
                       </option>
                     ))}
                   </select>
@@ -1332,7 +1333,7 @@ export function Insights() {
                 >
                   <div className="bar-label">
                     <span>
-                      {i + 1}. {label}
+                      {i + 1}. {type === "lure" ? lureDisplayName(label) : label}
                     </span>
                     <span className="bar-count">{item.count}</span>
                   </div>

@@ -1816,6 +1816,7 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
     # Every plan with a fishing window: its light (dark, daylight, sunrise/sunset inside it) and,
     # without the target-first engine, the window and its timed lines (Dec 30 2026)
     from app.services.window_light import window_prompt_note
+    from app.services.display_names import PROMPT_NOTE as _NAMES_NOTE
     window_note = window_prompt_note(weather if isinstance(weather, dict) else {}, bool(engine_pick and engine_pick.get("timeline")))
     engine_note = ""
     if engine_pick:
@@ -1854,6 +1855,7 @@ Avoid: Selecting only shoreline cover (banks, docks, laydowns) when boat access 
         user_lure_override_note +  # User-selected lures (if any) - highest priority
         engine_note +  # Decision Engine 2.0 picks (ENGINE_V2=1)
         window_note +  # the trip's window and light
+        _NAMES_NOTE +  # generic lure names, never trademarks
         regeneration_note  # Burn list enforcement (if no user override)
     )
     system_prompt = build_system_prompt(include_pattern_2=True, engine_mode=bool(engine_pick))
@@ -2538,13 +2540,14 @@ async def generate_llm_plan_with_retries(
                         "window": engine_pick["window"], "timeline": engine_pick["timeline"],
                         "limited_travel": engine_pick["limited_travel"], "notes": engine_pick["notes"],
                     }
+            from app.services.display_names import scrub_plan_text
             try:
                 plan = expand_plan_color_zones(plan, is_member=is_member)
             except Exception as e:
                 print("LLM_PLAN: Color zone expansion failed: " + str(e))
-                return plan  # return valid plan without enrichment
+                return scrub_plan_text(plan)  # return valid plan without enrichment
 
-            return plan
+            return scrub_plan_text(plan)   # generic lure names in prose (no trademarks)
 
         print("LLM_PLAN: Attempt " + str(attempt + 1) + " validation failed:")
         for err in errors[:6]:

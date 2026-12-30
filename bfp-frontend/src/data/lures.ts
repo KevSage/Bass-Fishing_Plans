@@ -39,7 +39,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Rock", "Riprap", "Brush"],
     finesse: false,
     temp_range: { min: 55, max: 72 },
-    image: "/images/lures/shallow_crankbait.png",
+    image: "/images/lures/shallow_crankbait.webp",
   },
   mid_crankbait: {
     id: "mid_crankbait",
@@ -54,7 +54,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Rock", "Wood", "Grass", "Points"],
     finesse: false,
     temp_range: { min: 58, max: 75 },
-    image: "/images/lures/mid_crankbait.png",
+    image: "/images/lures/mid_crankbait.webp",
   },
   deep_crankbait: {
     id: "deep_crankbait",
@@ -69,7 +69,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Rock", "Open Water", "Brush"],
     finesse: false,
     temp_range: { min: 60, max: 75 },
-    image: "/images/lures/deep_crankbait.png",
+    image: "/images/lures/deep_crankbait.webp",
   },
   lipless_crankbait: {
     id: "lipless_crankbait",
@@ -84,7 +84,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Flats", "Open Water"],
     finesse: false,
     temp_range: { min: 50, max: 68 },
-    image: "/images/lures/lipless_crankbait.png",
+    image: "/images/lures/lipless_crankbait.webp",
   },
   flat_sided_crankbait: {
     id: "flat_sided_crankbait",
@@ -99,7 +99,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Rock", "Riprap", "Points"],
     finesse: true,
     temp_range: { min: 48, max: 60 },
-    image: "/images/lures/flat-sided_crankbait.png",
+    image: "/images/lures/flat_sided_crankbait.webp",
   },
   chatterbait: {
     id: "chatterbait",
@@ -114,7 +114,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Wood", "Flats", "Brush"],
     finesse: false,
     temp_range: { min: 55, max: 75 },
-    image: "/images/lures/chatterbait.png",
+    image: "/images/lures/chatterbait.webp",
   },
   swim_jig: {
     id: "swim_jig",
@@ -129,7 +129,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Wood"],
     finesse: false,
     temp_range: { min: 55, max: 75 },
-    image: "/images/lures/swim_jig.png",
+    image: "/images/lures/swim_jig.webp",
   },
   spinnerbait: {
     id: "spinnerbait",
@@ -144,7 +144,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Rock", "Grass", "Flats", "Riprap", "Brush"],
     finesse: false,
     temp_range: { min: 50, max: 70 },
-    image: "/images/lures/spinnerbait.png",
+    image: "/images/lures/spinnerbait.webp",
   },
   underspin: {
     id: "underspin",
@@ -159,7 +159,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Open Water", "Deep Structure", "Points"],
     finesse: true,
     temp_range: { min: 50, max: 65 },
-    image: "/images/lures/underspin.png",
+    image: "/images/lures/underspin.webp",
   },
   paddle_tail_swimbait: {
     id: "paddle_tail_swimbait",
@@ -174,7 +174,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Open Water", "Points"],
     finesse: false,
     temp_range: { min: 50, max: 75 },
-    image: "/images/lures/paddle_tail_swimbait.png",
+    image: "/images/lures/paddle_tail_swimbait.webp",
   },
   jerkbait: {
     id: "jerkbait",
@@ -189,7 +189,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Points", "Rock", "Open Water", "Brush"],
     finesse: false,
     temp_range: { min: 45, max: 65 },
-    image: "/images/lures/jerkbait.png",
+    image: "/images/lures/jerkbait.webp",
   },
   blade_bait: {
     id: "blade_bait",
@@ -204,7 +204,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Open Water", "Rock"],
     finesse: false,
     temp_range: { min: 40, max: 55 },
-    image: "/images/lures/blade_bait.png",
+    image: "/images/lures/blade_bait.webp",
   },
   jighead_minnow: {
     id: "jighead_minnow",
@@ -219,7 +219,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Open Water"],
     finesse: true,
     temp_range: { min: 45, max: 65 },
-    image: "/images/lures/jighead_minnow.png",
+    image: "/images/lures/jighead_minnow.webp",
   },
   texas_rig: {
     id: "texas_rig",
@@ -234,7 +234,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Grass", "Rock", "Brush"],
     finesse: false,
     temp_range: { min: 50, max: 80 },
-    image: "/images/lures/texas_rig.png",
+    image: "/images/lures/texas_rig.webp",
   },
   carolina_rig: {
     id: "carolina_rig",
@@ -249,7 +249,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Points", "Open Water", "Rock"],
     finesse: false,
     temp_range: { min: 55, max: 80 },
-    image: "/images/lures/carolina_rig.png",
+    image: "/images/lures/carolina_rig.webp",
   },
   football_jig: {
     id: "football_jig",
@@ -264,7 +264,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Rock", "Deep Structure", "Points", "Riprap", "Brush"],
     finesse: false,
     temp_range: { min: 50, max: 75 },
-    image: "/images/lures/football_jig.png",
+    image: "/images/lures/football_jig.webp",
   },
   casting_jig: {
     id: "casting_jig",
@@ -279,7 +279,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Rock", "Brush", "Riprap"],
     finesse: false,
     temp_range: { min: 50, max: 75 },
-    image: "/images/lures/casting_jig.png",
+    image: "/images/lures/casting_jig.webp",
   },
   shaky_head: {
     id: "shaky_head",
@@ -294,7 +294,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Rock", "Deep Structure"],
     finesse: true,
     temp_range: { min: 48, max: 70 },
-    image: "/images/lures/shaky_head.png",
+    image: "/images/lures/shaky_head.webp",
   },
   ned_rig: {
     id: "ned_rig",
@@ -309,7 +309,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Rock", "Open Water"],
     finesse: true,
     temp_range: { min: 40, max: 65 },
-    image: "/images/lures/ned_rig.png",
+    image: "/images/lures/ned_rig.webp",
   },
   neko_rig: {
     id: "neko_rig",
@@ -324,7 +324,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Points", "Brush"],
     finesse: true,
     temp_range: { min: 50, max: 75 },
-    image: "/images/lures/neko_rig.png",
+    image: "/images/lures/neko_rig.webp",
   },
   wacky_rig: {
     id: "wacky_rig",
@@ -339,7 +339,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Flats"],
     finesse: true,
     temp_range: { min: 55, max: 75 },
-    image: "/images/lures/wacky_rig.png",
+    image: "/images/lures/wacky_rig.webp",
   },
   soft_jerkbait: {
     id: "soft_jerkbait",
@@ -354,7 +354,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Open Water", "Flats"],
     finesse: true,
     temp_range: { min: 55, max: 75 },
-    image: "/images/lures/soft_jerkbait.png",
+    image: "/images/lures/soft_jerkbait.webp",
   },
   dropshot: {
     id: "dropshot",
@@ -369,7 +369,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Deep Structure", "Brush", "Open Water"],
     finesse: true,
     temp_range: { min: 45, max: 75 },
-    image: "/images/lures/dropshot.png",
+    image: "/images/lures/dropshot.webp",
   },
   walking_bait: {
     id: "walking_bait",
@@ -384,7 +384,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Points", "Open Water", "Flats"],
     finesse: false,
     temp_range: { min: 60, max: 80 },
-    image: "/images/lures/walking_bait.png",
+    image: "/images/lures/walking_bait.webp",
   },
   buzzbait: {
     id: "buzzbait",
@@ -399,11 +399,11 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood", "Grass", "Flats"],
     finesse: false,
     temp_range: { min: 60, max: 85 },
-    image: "/images/lures/buzzbait.png",
+    image: "/images/lures/buzzbait.webp",
   },
   whopper_plopper: {
     id: "whopper_plopper",
-    display_name: "Whopper Plopper (Plopping Bait)",
+    display_name: "Plopping Bait",   // generic name; the internal key stays whopper_plopper (Dec 30 2026)
     description: "A hard-bodied topwater with a rotating tail that creates a deep, thumping 'plop-plop' sound. It bridges the gap between a buzzbait and a walking bait. Its straight-retrieve simplicity makes it easy to use, while its ability to stop and float allows for pauses near cover. It excels at covering water and calling big fish up from depth. Effective in a wide range of conditions, from calm mornings to heavy chop where other topwaters get lost.",
     tagline: "Thumping call draws fish from depth",
     primary_category: "Topwater",
@@ -414,7 +414,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Open Water", "Points", "Grass", "Flats"],
     finesse: false,
     temp_range: { min: 60, max: 85 },
-    image: "/images/lures/whopper_plopper.png",
+    image: "/images/lures/whopper_plopper.webp",
   },
   wake_bait: {
     id: "wake_bait",
@@ -429,7 +429,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass", "Flats", "Points"],
     finesse: false,
     temp_range: { min: 58, max: 75 },
-    image: "/images/lures/wake_bait.png",
+    image: "/images/lures/wake_bait.webp",
   },
   hollow_body_frog: {
     id: "hollow_body_frog",
@@ -444,7 +444,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass"],
     finesse: false,
     temp_range: { min: 65, max: 85 },
-    image: "/images/lures/hollow_body_frog.png",
+    image: "/images/lures/hollow_body_frog.webp",
   },
   popping_frog: {
     id: "popping_frog",
@@ -459,7 +459,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Grass"],
     finesse: false,
     temp_range: { min: 65, max: 85 },
-    image: "/images/lures/popping_frog.png",
+    image: "/images/lures/popping_frog.webp",
   },
   popper: {
     id: "popper",
@@ -474,7 +474,7 @@ export const LURE_CATALOG: Record<string, LureData> = {
     cover_type: ["Wood"],
     finesse: true,
     temp_range: { min: 60, max: 80 },
-    image: "/images/lures/popper.png",
+    image: "/images/lures/popper.webp",
   },
 };
 
@@ -490,3 +490,14 @@ export const FILTER_OPTIONS = {
   cover: ["Grass", "Wood", "Rock", "Points", "Flats", "Open Water", "Deep Structure", "Riprap", "Brush"],
   finesse: [true, false],
 };
+
+/** The name anglers see for a lure value from a catch, a plan or the server (an id like
+ *  "whopper_plopper" or a name like "whopper plopper"): the catalogue's name without its
+ *  parenthetical, else the value in title case. Keeps trademarked names off screen. */
+export function lureDisplayName(value?: string | null): string {
+  if (!value) return "";
+  const id = value.trim().toLowerCase().replace(/-/g, "_").replace(/\s+/g, "_");
+  const d = LURE_CATALOG[id]?.display_name;
+  if (d) return d.split(" (")[0];
+  return value.split(" ").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
