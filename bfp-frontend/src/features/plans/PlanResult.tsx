@@ -29,7 +29,8 @@ import {
 } from "@/features/plans/plan-view";
 
 type Tab = "primary" | "pivot" | "timeline";
-type OpenTarget = { id: string; note?: string | null } | null;
+type Which = "primary" | "secondary";
+type OpenTarget = { id: string; note?: string | null; which?: Which } | null;
 
 /** shared: opened from someone else's link. The page reads the same, but the owner's actions
  *  (Back, Saved, Start fishing) give way to an invitation to plan your own trip. */
@@ -39,7 +40,7 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
   const fishing = sessionRunning(session) && !session.preview;
   const [tab, setTab] = useState<Tab>("primary");
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const [lure, setLure] = useState<string | null>(null);
+  const [lure, setLure] = useState<{ id: string; which: Which } | null>(null);
   const [target, setTarget] = useState<OpenTarget>(null);
   const [conditions, setConditions] = useState(false);
   const name = lakeName || plan.conditions?.location_name || "Your plan";
@@ -97,7 +98,9 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
           <TimelineTab plan={plan} onTarget={(id) => setTarget({ id })} />
         ) : (
           <PatternTab plan={plan} which={tab === "primary" ? "primary" : "secondary"} open={open} toggle={toggle}
-            onLure={setLure} onTarget={setTarget} onConditions={() => setConditions(true)} />
+            onLure={(id) => setLure({ id, which: tab === "primary" ? "primary" : "secondary" })}
+            onTarget={(t) => setTarget(t ? { ...t, which: tab === "primary" ? "primary" : "secondary" } : t)}
+            onConditions={() => setConditions(true)} />
         )}
 
         <div className="c2-plan__end">
@@ -109,9 +112,30 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
         </div>
       </main>
 
-      {lure && <Overlay><LureSheet lureId={lure} onClose={() => setLure(null)} /></Overlay>}
-      {target && <Overlay><TargetSheet targetId={target.id} note={target.note} onClose={() => setTarget(null)}
-        onLibrary={() => { setTarget(null); navigate("/lure-library?tab=targets"); }} /></Overlay>}
+      {lure && (() => {
+        // The lure's page from a plan: the plan's cue, colour and targets ("In this plan")
+        const p = plan[lure.which] || {};
+        const cards = p.work_it_cards?.length ? p.work_it_cards.map((c) => c.name) : p.targets || [];
+        return (
+          <Overlay><LureSheet lureId={lure.id} onClose={() => setLure(null)} plan={{
+            lake: name, slot: lure.which === "primary" ? "Primary" : "Pivot",
+            note: p.first_cast?.cue || p.first_cast?.cadence || firstCast(p, leadTarget(plan, lure.which)),
+            color: p.color_recommendations?.[0] || null, plastic: p.soft_plastic || null,
+            targets: cards.map((n) => ({ name: n, id: targetFor(n)?.id ?? null })),
+            onTarget: (id) => { const n = cards.find((c) => targetFor(c)?.id === id); setLure(null);
+              setTarget({ id, which: lure.which, note: p.work_it_cards?.find((c) => c.name === n)?.how_to_fish ?? null }); },
+          }} /></Overlay>
+        );
+      })()}
+      {target && (() => {
+        const p = target.which ? plan[target.which] || {} : null;
+        return (
+          <Overlay><TargetSheet targetId={target.id} note={target.note} onClose={() => setTarget(null)}
+            slot={target.which ? (target.which === "primary" ? "Primary" : "Pivot") : undefined}
+            planLure={p?.base_lure ? { id: lureId(p.base_lure), color: p.color_recommendations?.[0] || null, plastic: p.soft_plastic || null } : null}
+            onLibrary={() => { setTarget(null); navigate("/lure-library?tab=targets"); }} /></Overlay>
+        );
+      })()}
       {conditions && <PlanConditions plan={plan} name={name} onClose={() => setConditions(false)} />}
     </div>
   );

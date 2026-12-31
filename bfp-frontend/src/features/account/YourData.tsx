@@ -1,6 +1,8 @@
 // src/features/account/YourData.tsx
 //
 // Account → Your data: download everything, or delete the account (App Store 5.1.1(v)).
+// Two rows (Dec 30 2026 Account redesign): DownloadDataRow under "Your data", and
+// DeleteAccountRow set apart below Sign out. Both share the download call.
 //   Download: a single-use 10-minute link opened in Safari, which saves the ZIP to Files.
 //   Delete: explains what goes and what doesn't (an Apple subscription is billed by Apple
 //   until cancelled in iOS Settings), asks Apple to confirm when the account uses Sign in
@@ -8,7 +10,7 @@
 
 import { useEffect, useState } from "react";
 import { getApiBaseUrl, isNativePlatform } from "@/lib/platform";
-import { Close } from "@/design/icons";
+import { Chevron, Close } from "@/design/icons";
 
 type Facts = { apple_signin: boolean; apple_subscription_active: boolean; has_web_subscription: boolean };
 
@@ -33,7 +35,42 @@ async function appleCode(): Promise<string | null> {
   }
 }
 
-export function YourData({ getToken, onDeleted }: { getToken: () => Promise<string | null>; onDeleted: () => Promise<void> }) {
+async function openExport(getToken: () => Promise<string | null>): Promise<string> {
+  const { path } = await call("/mobile-auth/export-link", { method: "POST" }, await getToken());
+  window.open(`${getApiBaseUrl()}${path}`, "_blank");
+  return "Your download opened in Safari. Save the ZIP to Files.";
+}
+
+const DownloadIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M4 17v3h16v-3" />
+  </svg>
+);
+
+/** "Download my data": a single-use link opened in Safari. */
+export function DownloadDataRow({ getToken }: { getToken: () => Promise<string | null> }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const download = async () => {
+    setBusy(true);
+    setMsg(null);
+    try { setMsg(await openExport(getToken)); } catch (e: any) { setMsg(e?.message || "Couldn't prepare your download. Try again."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <>
+      <button className="c2-acct-row" onClick={download} disabled={busy}>
+        <span className="c2-acct-row__icon"><DownloadIcon /></span>
+        <span className="c2-acct-row__label">{busy ? "Preparing…" : "Download my data"}</span>
+        <Chevron size={18} color="var(--muted)" />
+      </button>
+      {msg && <p role="status" className="c2-acct-note">{msg}</p>}
+    </>
+  );
+}
+
+/** "Delete account": explains what goes, asks Apple to confirm for Sign in with Apple, then deletes. */
+export function DeleteAccountRow({ getToken, onDeleted }: { getToken: () => Promise<string | null>; onDeleted: () => Promise<void> }) {
   const [busy, setBusy] = useState<"export" | "delete" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -51,15 +88,8 @@ export function YourData({ getToken, onDeleted }: { getToken: () => Promise<stri
   const download = async () => {
     setBusy("export");
     setMsg(null);
-    try {
-      const { path } = await call("/mobile-auth/export-link", { method: "POST" }, await getToken());
-      window.open(`${getApiBaseUrl()}${path}`, "_blank");
-      setMsg("Your download opened in Safari. Save the ZIP to Files.");
-    } catch (e: any) {
-      setMsg(e?.message || "Couldn't prepare your download. Try again.");
-    } finally {
-      setBusy(null);
-    }
+    try { setMsg(await openExport(getToken)); } catch (e: any) { setMsg(e?.message || "Couldn't prepare your download. Try again."); }
+    finally { setBusy(null); }
   };
 
   const remove = async () => {
@@ -83,21 +113,11 @@ export function YourData({ getToken, onDeleted }: { getToken: () => Promise<stri
   };
 
   return (
-    <section className="c2 c2-yourdata" aria-label="Your data">
-      <div className="c2-micro" style={{ marginBottom: 8 }}>Your data</div>
-      <button className="c2-list-row" onClick={download} disabled={busy !== null}>
-        <span className="c2-list-row__body">
-          <span className="c2-list-row__title" style={{ display: "block" }}>{busy === "export" ? "Preparing…" : "Download my data"}</span>
-          <span className="c2-list-row__sub">Catches, waypoints, trips and plans as a ZIP</span>
-        </span>
+    <>
+      <button className="c2-acct-group c2-acct-row c2-acct-row--danger" onClick={() => { setSheet(true); setMsg(null); }} disabled={busy !== null}>
+        <span className="c2-acct-row__label">Delete account</span>
+        <Chevron size={18} color="var(--muted)" />
       </button>
-      <button className="c2-list-row" onClick={() => { setSheet(true); setMsg(null); }} disabled={busy !== null}>
-        <span className="c2-list-row__body">
-          <span className="c2-list-row__title" style={{ display: "block", color: "#F87171" }}>Delete my account</span>
-          <span className="c2-list-row__sub">Permanently remove your account and everything in it</span>
-        </span>
-      </button>
-      {msg && !sheet && <p role="status" className="c2-caption" style={{ marginTop: 8 }}>{msg}</p>}
 
       {sheet && (
         <div role="dialog" aria-label="Delete my account" className="c2-sheet-backdrop" onClick={() => !busy && !done && setSheet(false)}>
@@ -105,8 +125,8 @@ export function YourData({ getToken, onDeleted }: { getToken: () => Promise<stri
             {done ? (
               <div className="c2-stack">
                 <div className="c2-sheet__title">Your account is deleted</div>
-                <p className="c2-muted" style={{ lineHeight: 1.5, margin: 0 }}>Everything stored for it has been removed.</p>
-                {done.appleNote && <p style={{ lineHeight: 1.5, margin: 0, color: "var(--amber)" }}>{done.appleNote}</p>}
+                <p className="c2-muted" style={{ lineHeight: 1.45, margin: 0 }}>Everything stored for it has been removed.</p>
+                {done.appleNote && <p style={{ lineHeight: 1.45, margin: 0, color: "var(--amber)" }}>{done.appleNote}</p>}
                 <button className="c2-btn c2-btn--primary" onClick={() => void onDeleted()}>Done</button>
               </div>
             ) : (
@@ -115,12 +135,12 @@ export function YourData({ getToken, onDeleted }: { getToken: () => Promise<stri
                   <div className="c2-sheet__title" style={{ margin: 0 }}>Delete your account?</div>
                   <button className="c2-icon-btn" onClick={() => setSheet(false)} aria-label="Close" disabled={busy !== null}><Close /></button>
                 </div>
-                <p className="c2-muted" style={{ lineHeight: 1.55, margin: 0 }}>
+                <p className="c2-muted" style={{ lineHeight: 1.45, margin: 0 }}>
                   This permanently deletes your account, catches and photos, waypoints, fishing sessions, plans, saved lakes and
                   depth scans. It can't be undone.
                 </p>
                 {facts?.apple_subscription_active && (
-                  <p style={{ lineHeight: 1.5, margin: 0, color: "var(--amber)" }}>
+                  <p style={{ lineHeight: 1.45, margin: 0, color: "var(--amber)" }}>
                     Your Clarity Pro subscription is billed by Apple. Deleting your account doesn't stop it: cancel it in
                     Settings › your name › Subscriptions.
                   </p>
@@ -143,6 +163,6 @@ export function YourData({ getToken, onDeleted }: { getToken: () => Promise<stri
           </div>
         </div>
       )}
-    </section>
+    </>
   );
 }

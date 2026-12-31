@@ -24,6 +24,8 @@ const ShellPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ShellP
 const ExplorePreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ExplorePreview")) : null;
 const PlanPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlanPreview")) : null;
 const PlansPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlansPreview")) : null;
+const InsightsPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/InsightsPreview")) : null;
+const AccountPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/AccountPreview")) : null;
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
 const ReviewPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/ReviewPreview")) : null;
@@ -36,6 +38,7 @@ import { Subscribe } from "./pages/Subscribe";
 // import { PreviewEnhanced } from "./pages/Preview";
 import { Members } from "./pages/Members";
 import { Insights } from "./pages/Insights";
+import { InsightsHome } from "./pages/InsightsHome";
 import { Journey } from "./pages/Journey";
 // import { HowToUse } from "./pages/HowToUse";
 import { FAQ } from "./pages/FAQ";
@@ -199,7 +202,8 @@ export default function App() {
         <Route path="/sign-up/" element={<SignUpPage />} />
         <Route path="/sign-up/verify-email-address" element={<VerifyEmail />} />
         <Route path="/admin" element={<Admin />} />
-        <Route path="/insights" element={<Insights />} />
+        <Route path="/insights" element={<InsightsHome />} />
+        <Route path="/insights/all" element={<Insights />} />
         <Route path="/journey" element={<Journey />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
@@ -286,6 +290,12 @@ export default function App() {
         )}
         {MapCardPreview && (
           <Route path="/dev/map-card" element={<React.Suspense fallback={null}><MapCardPreview /></React.Suspense>} />
+        )}
+        {InsightsPreview && (
+          <Route path="/dev/insights" element={<React.Suspense fallback={null}><InsightsPreview /></React.Suspense>} />
+        )}
+        {AccountPreview && (
+          <Route path="/dev/account" element={<React.Suspense fallback={null}><AccountPreview /></React.Suspense>} />
         )}
         {PlansPreview && (
           <Route path="/dev/plans" element={<React.Suspense fallback={null}><PlansPreview /></React.Suspense>} />

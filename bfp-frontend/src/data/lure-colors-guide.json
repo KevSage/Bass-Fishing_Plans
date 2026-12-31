@@ -1,0 +1,545 @@
+{
+ "colors": {
+  "baby bass": {
+   "note": "Translucent with subtle flake, imitates small bass/bluegill in clear water",
+   "tag": "Clear water"
+  },
+  "black": {
+   "note": "Maximum contrast for dirty water or night, creates strongest silhouette",
+   "tag": "Muddy water"
+  },
+  "black/blue": {
+   "note": "High contrast for stained water or low light, triggers reaction strikes from aggressive bass",
+   "tag": "Stained water"
+  },
+  "bluegill": {
+   "note": "Natural bluegill imitation with purple/orange highlights",
+   "tag": null
+  },
+  "bone": {
+   "note": "Off-white/cream natural finish for clear water",
+   "tag": "Clear water"
+  },
+  "brown": {
+   "note": "Natural crawfish or bottom forage, great for clear to stained water",
+   "tag": "Clear to stained"
+  },
+  "chartreuse": {
+   "note": "Maximum visibility in muddy water or low light, triggers reaction strikes",
+   "tag": "Muddy water"
+  },
+  "chartreuse shad": {
+   "note": "as water gets dirtier \u2014 brighter shad pattern bass can track",
+   "tag": "Stained water"
+  },
+  "chartreuse/black": {
+   "note": "High visibility chartreuse with dark back for stained water",
+   "tag": "Stained water"
+  },
+  "chartreuse/white": {
+   "note": "High visibility for stained water while maintaining baitfish profile",
+   "tag": "Stained water"
+  },
+  "chrome": {
+   "note": "Silver metallic finish reflects light in any water clarity, mimics shad flash",
+   "tag": "Any water"
+  },
+  "citrus shad": {
+   "note": "Chartreuse belly with shad profile for slightly off-colored water",
+   "tag": "Stained water"
+  },
+  "craw": {
+   "note": "General crawfish pattern for spring or bottom grinding",
+   "tag": null
+  },
+  "electric shad": {
+   "note": "in stained water \u2014 chartreuse-tinted shad that stays visible",
+   "tag": "Stained water"
+  },
+  "firetiger": {
+   "note": "Extreme contrast pattern for muddy water or aggressive feeding windows",
+   "tag": "Muddy water"
+  },
+  "ghost minnow": {
+   "note": "Translucent with olive back and blue accent for gin-clear water, ultra-realistic",
+   "tag": "Clear water"
+  },
+  "ghost shad": {
+   "note": "Translucent white/blue for clear water, mimics natural shad perfectly",
+   "tag": "Clear water"
+  },
+  "gold": {
+   "note": "Gold metallic for stained water or low light, creates warm flash",
+   "tag": "Stained water"
+  },
+  "green": {
+   "note": "Natural frog green for vegetated areas",
+   "tag": null
+  },
+  "green pumpkin": {
+   "note": "Natural crawfish/creature imitation, works in most water clarities, standard choice for bottom contact",
+   "tag": "Any water"
+  },
+  "green pumpkin orange": {
+   "note": "Natural green with orange highlights mimicking egg-bearing crawfish",
+   "tag": null
+  },
+  "junebug": {
+   "note": "Dark profile for murky water or night fishing, strong silhouette creates clear target",
+   "tag": "Muddy water"
+  },
+  "morning dawn": {
+   "note": "for finesse worms in clear-to-stained water \u2014 a proven dropshot/shaky head staple",
+   "tag": "Clear to stained"
+  },
+  "motor oil": {
+   "note": "in clear water \u2014 subtle natural tone for finesse presentations",
+   "tag": "Clear water"
+  },
+  "natural shad": {
+   "note": "White/silver with dark back, standard shad imitation",
+   "tag": null
+  },
+  "peanut butter & jelly": {
+   "note": "Purple/brown translucent for clear water, imitates bluegill or natural forage",
+   "tag": "Clear water"
+  },
+  "pearl": {
+   "note": "Translucent white for ultra-clear water, realistic baitfish with subtle flash",
+   "tag": "Clear water"
+  },
+  "pro blue": {
+   "note": "Transparent with blue/purple back imitating shad in clear to stained water",
+   "tag": "Clear to stained"
+  },
+  "red craw": {
+   "note": "Bright crawfish imitation for stained water or aggressive feeding, high visibility",
+   "tag": "Stained water"
+  },
+  "sexy shad": {
+   "note": "Shad pattern with chartreuse stripe, great for stained water reaction",
+   "tag": "Stained water"
+  },
+  "shad": {
+   "note": "Natural shad pattern with dark back, works in most water clarities",
+   "tag": "Any water"
+  },
+  "smoke": {
+   "note": "clear water and bright sun \u2014 translucent, low-key look for wary fish",
+   "tag": "Clear water"
+  },
+  "table rock": {
+   "note": "Translucent chartreuse with purple and orange accents, triggers strikes in overcast or off-colored water",
+   "tag": "Stained water"
+  },
+  "tennessee shad": {
+   "note": "in clear water around shad \u2014 realistic baitfish flash",
+   "tag": "Clear water"
+  },
+  "translucent": {
+   "note": "Clear/transparent for clear water when bass inspect closely",
+   "tag": "Clear water"
+  },
+  "transparent": {
+   "note": "Completely clear for extreme clarity or highly pressured fish, nearly invisible",
+   "tag": "Clear water"
+  },
+  "watermelon": {
+   "note": "Classic clear water green, very natural presentation",
+   "tag": "Clear water"
+  },
+  "watermelon red": {
+   "note": "Clear water crawfish with red flake imitating eggs or gills, natural in clean conditions",
+   "tag": "Clear water"
+  },
+  "white": {
+   "note": "Clean baitfish imitation for clear water or when bass are keyed on shad",
+   "tag": "Clear water"
+  },
+  "yellow": {
+   "note": "High visibility for stained water or thick cover",
+   "tag": "Stained water"
+  }
+ },
+ "lures": {
+  "blade_bait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "buzzbait": [
+   "white",
+   "shad",
+   "chartreuse/white",
+   "chartreuse",
+   "black/blue",
+   "green pumpkin",
+   "red craw",
+   "bluegill",
+   "junebug",
+   "peanut butter & jelly",
+   "black",
+   "brown",
+   "sexy shad",
+   "green pumpkin orange"
+  ],
+  "carolina_rig": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "casting_jig": [
+   "green pumpkin",
+   "black/blue",
+   "peanut butter & jelly",
+   "green pumpkin orange",
+   "brown",
+   "watermelon"
+  ],
+  "chatterbait": [
+   "white",
+   "shad",
+   "chartreuse/white",
+   "chartreuse",
+   "black/blue",
+   "green pumpkin",
+   "red craw",
+   "bluegill",
+   "junebug",
+   "peanut butter & jelly",
+   "black",
+   "brown",
+   "sexy shad",
+   "green pumpkin orange"
+  ],
+  "deep_crankbait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "dropshot": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "flat_sided_crankbait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "football_jig": [
+   "green pumpkin",
+   "black/blue",
+   "peanut butter & jelly",
+   "green pumpkin orange",
+   "brown",
+   "watermelon"
+  ],
+  "hollow_body_frog": [
+   "green",
+   "brown",
+   "yellow",
+   "black",
+   "white",
+   "bluegill"
+  ],
+  "jerkbait": [
+   "pro blue",
+   "table rock",
+   "ghost minnow",
+   "transparent",
+   "bone",
+   "natural shad",
+   "chrome",
+   "gold",
+   "white",
+   "red craw"
+  ],
+  "jighead_minnow": [
+   "white",
+   "shad",
+   "pearl",
+   "bluegill",
+   "green pumpkin",
+   "smoke",
+   "ghost shad",
+   "tennessee shad",
+   "electric shad"
+  ],
+  "lipless_crankbait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "mid_crankbait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "ned_rig": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "neko_rig": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "paddle_tail_swimbait": [
+   "white",
+   "shad",
+   "pearl",
+   "bluegill",
+   "green pumpkin",
+   "smoke",
+   "ghost shad",
+   "tennessee shad",
+   "electric shad"
+  ],
+  "popper": [
+   "bone",
+   "chrome",
+   "black",
+   "shad",
+   "bluegill",
+   "translucent"
+  ],
+  "popping_frog": [
+   "green",
+   "brown",
+   "yellow",
+   "black",
+   "white",
+   "bluegill"
+  ],
+  "shaky_head": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "shallow_crankbait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "soft_jerkbait": [
+   "white",
+   "shad",
+   "pearl",
+   "bluegill",
+   "green pumpkin",
+   "smoke",
+   "ghost shad",
+   "tennessee shad",
+   "electric shad"
+  ],
+  "spinnerbait": [
+   "white",
+   "shad",
+   "chartreuse/white",
+   "chartreuse",
+   "black/blue",
+   "green pumpkin",
+   "red craw",
+   "bluegill",
+   "junebug",
+   "peanut butter & jelly",
+   "black",
+   "brown",
+   "sexy shad",
+   "green pumpkin orange"
+  ],
+  "swim_jig": [
+   "white",
+   "shad",
+   "chartreuse/white",
+   "chartreuse",
+   "black/blue",
+   "green pumpkin",
+   "red craw",
+   "bluegill",
+   "junebug",
+   "peanut butter & jelly",
+   "black",
+   "brown",
+   "sexy shad",
+   "green pumpkin orange"
+  ],
+  "texas_rig": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "underspin": [
+   "white",
+   "shad",
+   "pearl",
+   "bluegill",
+   "green pumpkin",
+   "smoke",
+   "ghost shad",
+   "tennessee shad",
+   "electric shad"
+  ],
+  "wacky_rig": [
+   "green pumpkin",
+   "black/blue",
+   "junebug",
+   "baby bass",
+   "watermelon red",
+   "red craw",
+   "black",
+   "green pumpkin orange",
+   "peanut butter & jelly",
+   "watermelon",
+   "morning dawn",
+   "smoke",
+   "motor oil"
+  ],
+  "wake_bait": [
+   "sexy shad",
+   "chartreuse/black",
+   "red craw",
+   "craw",
+   "bluegill",
+   "ghost shad",
+   "citrus shad",
+   "firetiger",
+   "black/blue",
+   "chrome",
+   "gold",
+   "chartreuse shad"
+  ],
+  "walking_bait": [
+   "bone",
+   "chrome",
+   "black",
+   "shad",
+   "bluegill",
+   "translucent"
+  ],
+  "whopper_plopper": [
+   "bone",
+   "chrome",
+   "black",
+   "shad",
+   "bluegill",
+   "translucent"
+  ]
+ }
+}

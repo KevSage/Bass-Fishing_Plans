@@ -242,6 +242,7 @@ export function apiRecordToEntry(record: CatchRecord): CatchEntry {
     lakeKey: record.lake_key || undefined,
     clientId: record.client_id || undefined,
     locationSource: record.location_source || (record.lat == null ? "none" : undefined),
+    ...(record.session_id ? { session: { session_id: record.session_id } } : {}),
     notes: record.notes || undefined,
     photoUrl: record.photo_url || undefined,
     caughtAt: (() => {

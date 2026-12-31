@@ -83,6 +83,7 @@ class CatchResponse(BaseModel):
     lake_key: Optional[str] = None
     client_id: Optional[str] = None
     location_source: Optional[str] = None
+    session_id: Optional[str] = None
 
 
 # =============================================================================
@@ -203,6 +204,7 @@ async def list_catches(
                 lake_key=c.lake_key,
                 client_id=c.client_id,
                 location_source=c.location_source,
+                session_id=c.session_id,
             ).model_dump()
             for c in catches
         ],
@@ -437,6 +439,7 @@ async def list_catches_by_lake(
                 lake_key=c.lake_key,
                 client_id=c.client_id,
                 location_source=c.location_source,
+                session_id=c.session_id,
             ).model_dump()
             for c in catches
         ],

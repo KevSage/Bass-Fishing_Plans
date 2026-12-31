@@ -52,6 +52,8 @@ export type CatchRecord = {
   lake_key?: string | null;
   client_id?: string | null;   // set by the app at Save; matches an unsent local copy
   location_source?: LocationSource | null;
+  /** The Fish session the catch was logged in (Insights counts trips and catch rate from it). */
+  session_id?: string | null;
 };
 
 /** Where a catch's position came from. "none": saved without one. */

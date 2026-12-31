@@ -49,15 +49,11 @@ import { LakeSheet } from "@/features/explore/LakeSheet";
 import { Overlay } from "@/design/Overlay";
 import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
+import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const CURATED_MIN_POINTS = 60;   // same rule as the server (services/my_waters.py)
-const STYLES = [
-  "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn",
-  "mapbox://styles/mapbox/satellite-streets-v12",
-  "mapbox://styles/mapbox/outdoors-v12",
-];
-const STYLE_KEY = "bc_mapbox_style";
+const STYLES = MAP_STYLES.map((s) => s.url);
 const CAM_KEY = "bc_explore_camera";          // sessionStorage: where the map was
 const CLEARED_KEY = "bc_explore_cleared";     // sessionStorage: the angler cleared the selection
 const DETENT_KEY = "bc_explore_detent";       // sessionStorage: drawer height, restored on return
@@ -189,7 +185,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const [today, setToday] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [styleIdx, setStyleIdx] = useState(() => Math.max(0, STYLES.indexOf(localStorage.getItem(STYLE_KEY) || "")));
+  const [styleIdx, setStyleIdx] = useState(mapStyleIndex);
   const sheetTop = useRef<number | null>(null);
   const userMoved = useRef(false);   // the angler panned or zoomed since choosing the lake
   const savedRef = useRef<Water[]>([]);
@@ -363,7 +359,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   // Map style (Layers)
   const pickStyle = (i: number) => {
     setStyleIdx(i);
-    try { localStorage.setItem(STYLE_KEY, STYLES[i]); } catch { /* */ }
+    saveMapStyle(i);
     mapRef.current?.setStyle(STYLES[i]);
   };
 
@@ -562,7 +558,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         <Panel title="Map" onClose={() => setPanel(null)} compact>
           <div className="c2-micro" style={{ margin: "4px 0 6px" }}>Style</div>
           <div className="c2-seg" role="radiogroup" aria-label="Map style">
-            {["Clarity", "Satellite", "Outdoors"].map((label, i) => (
+            {MAP_STYLES.map(({ label }, i) => (
               <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
             ))}
           </div>

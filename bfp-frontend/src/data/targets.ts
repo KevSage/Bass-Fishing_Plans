@@ -279,3 +279,13 @@ export function conditionNotes(t: TargetEntry): string[] {
   else if (breezy > 0 || windy > 0) out.push("Better with wind");
   return out;
 }
+
+/** How the Library groups targets (Dec 30 2026 redesign, ChatGPT screen 07). */
+export type TargetGroup = "Structure" | "Cover" | "Banks & current";
+export const TARGET_GROUPS: TargetGroup[] = ["Structure", "Cover", "Banks & current"];
+export const TARGET_GROUP: Record<string, TargetGroup> = {
+  offshore_points: "Structure", depth_breaks: "Structure", channel_swings: "Structure", creek_channels: "Structure",
+  deep_offshore_structure: "Structure", flats: "Structure", hard_bottom_transitions: "Structure", transitions: "Structure",
+  brush_piles: "Cover", laydowns: "Cover", docks: "Cover", grass_edges: "Cover", standing_timber: "Cover", isolated_cover: "Cover",
+  riprap: "Banks & current", wind_blown_banks: "Banks & current", shaded_banks: "Banks & current", current_breaks: "Banks & current",
+};
