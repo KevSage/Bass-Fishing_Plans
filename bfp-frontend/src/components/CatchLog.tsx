@@ -69,9 +69,10 @@ import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
 import { Overlay } from "@/design/Overlay";
-import { Chevron, Plus } from "@/design/icons";
+import { Chevron, ChevronDown, Clock, Plus } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
 import { LureChooser, QuickSetup } from "@/features/catches/LureChooser";
+import lureColorsGuide from "@/data/lure-colors-guide.json";
 import { localDateKey } from "@/lib/catch-dates";
 import type { EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
@@ -1534,6 +1535,8 @@ export function CatchLogModal(props: CatchLogModalProps) {
     disableListView,
     galleryOnly,
   } = props;
+  // "Catch saved" (board 06) after a new catch from the catch log
+  const [justSaved, setJustSaved] = React.useState<CatchEntry | null>(null);
 
   if (!isOpen) return null;
   if (view === "list" && disableListView) return null;
@@ -1549,7 +1552,11 @@ export function CatchLogModal(props: CatchLogModalProps) {
     <>
       <div className="catch-modal-overlay" onClick={close}>
         <div className="catch-modal" onClick={(e) => e.stopPropagation()}>
-          {view === "list" && !disableListView && (
+          {view === "list" && !disableListView && justSaved && (
+            <CatchSavedView entry={justSaved} lake={activeLake?.name || justSaved.lakeName}
+              onBack={() => setJustSaved(null)} onAnother={() => { setJustSaved(null); showForm(); }} />
+          )}
+          {view === "list" && !disableListView && !justSaved && (
             <CatchListView
               catches={visibleCatches}
               allEntries={entries}
@@ -1599,6 +1606,7 @@ export function CatchLogModal(props: CatchLogModalProps) {
                   const result = await addCatch(data as Omit<CatchEntry, "id" | "createdAt">);
                   if (!selectedEntry?.id) onDraftDone?.();
                   if (disableListView) close();
+                  else if (result) setJustSaved(result);
                   return result;
                 }
               }}
@@ -1619,6 +1627,33 @@ export function CatchLogModal(props: CatchLogModalProps) {
       </div>
       <style>{` .catch-modal-overlay { position: fixed; inset: 0; z-index: 2600; background: #080F18; display: flex; justify-content: center; } .catch-modal { width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: white; background: #080F18; } `}</style>
     </>
+  );
+}
+
+/** "Catch saved" (Dec 31 2026, ChatGPT catch board 06). Says "saved on this phone" only when the
+ *  catch is waiting to sync; it's durably written either way. */
+function CatchSavedView({ entry, lake, onBack, onAnother }: { entry: CatchEntry; lake: string; onBack: () => void; onAnother: () => void }) {
+  const photo = entry.imageData || entry.photoUrl || null;
+  const w = Number(entry.weight) > 0 ? `${Number(entry.weight).toFixed(2)} lb · ` : "";
+  return (
+    <div className="c2 c2-cform">
+      <header className="c2-lib__head">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <div className="c2-lib__kicker">{lake}</div>
+        <h1 className="c2-lib__title">Catch saved</h1>
+      </header>
+      {photo && <div className="c2-cform__photo"><img src={photo} alt="" /></div>}
+      <h2 className="c2-detail__h2" style={{ marginTop: 14 }}>{w}{getSpeciesLabel(entry.species)}</h2>
+      <p className="c2-clog__muted" style={{ margin: 0 }}>{[formatCatchTime(entry.caughtAt), entry.lure ? formatLureName(entry.lure) : null, entry.color ? formatLureName(entry.color) : null].filter(Boolean).join(" · ")}</p>
+      {entry.isOffline && (
+        <div className="c2-detail__plan" style={{ marginTop: 16 }}>
+          <div className="c2-detail__planlabel">Saved on this phone</div>
+          <p>Your catch will sync automatically when you're back online.</p>
+        </div>
+      )}
+      <button className="c2-btn c2-ins__primary" style={{ marginTop: 18 }} onClick={onBack}>Back to catch log</button>
+      <button className="c2-btn c2-ins__secondary" onClick={onAnother}>Log another catch</button>
+    </div>
   );
 }
 
@@ -1648,6 +1683,8 @@ const FishGlyph = ({ size = 26 }: { size?: number }) => (
     <path d="M3 16c4-6.5 12-8.5 19-3.5l6-4.5v16l-6-4.5C15 24.5 7 22.5 3 16z" /><circle cx="9.5" cy="15" r="1.3" fill="currentColor" /><path d="M14 11c1.5 3 1.5 7 0 10" />
   </svg>
 );
+
+const FishGlyphSmall = () => <FishGlyph size={22} />;
 
 // Catch log (Dec 31 2026, ChatGPT catch boards 05 and 07–11): days of catches on this lake with the
 // day's count and bag (weighed fish only, "2 of 3 weighed"), Log a catch, +1 fish with the current
@@ -2577,10 +2614,10 @@ export function CatchFormView({
    * Uses Capacitor Camera plugin for native experience
    * When galleryOnly is true, skips camera option and goes straight to photo library
    */
-  const handleNativePhoto = async () => {
+  const handleNativePhoto = async (mode?: "camera" | "library") => {
     try {
-      // If galleryOnly, force library selection; otherwise show camera+library prompt
-      const result = await capturePhoto(galleryOnly ? 'library' : undefined);
+      // If galleryOnly, force library selection; otherwise the button's choice, else the prompt
+      const result = await capturePhoto(galleryOnly ? 'library' : mode);
       if (!result) return; // User cancelled
       snapshotBeforePhoto();
 
@@ -2776,16 +2813,17 @@ export function CatchFormView({
   /**
    * Handle photo button click - use native on iOS/Android, web file input on browser
    */
-  const handlePhotoButtonClick = (e: React.MouseEvent) => {
+  const handlePhotoButtonClick = (e: React.MouseEvent, mode?: "camera" | "library") => {
     e.stopPropagation();
     e.preventDefault();
 
     if (isNativePlatform()) {
       // Use native camera/library picker
-      handleNativePhoto();
+      void handleNativePhoto(mode);
     } else {
-      // Fall back to web file input
-      fileInputRef.current?.click();
+      // Fall back to web file input (camera capture when asked)
+      if (mode) setSource(mode);
+      setTimeout(() => fileInputRef.current?.click(), 0);
     }
   };
 
@@ -2932,473 +2970,244 @@ export function CatchFormView({
   };
 
   const canSubmit = lure && activeLake && !isResolving && !isUploading;
+  const [showMore, setShowMore] = useState(false);
+  const [detailsPage, setDetailsPage] = useState(false);
+  const [choosingLure, setChoosingLure] = useState(false);
+  const [choosingSpecies, setChoosingSpecies] = useState(false);
+  const d2 = (iso: string) => { const x = new Date(iso); return `${x.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${formatCatchTime(iso)}`; };
   const canAddClipsHere = canAddClips();
 
-  return (
-    <>
-      <div className="catch-form-header">
-        <button onClick={cancelForm} className="catch-cancel-btn">
-          Cancel
-        </button>
-        <span className="catch-form-title">
-          {isEditing ? "Edit Catch" : "Log Catch"}
-        </span>
-        <button
-          type="button"
-          onClick={() => {
-            // Dismiss keyboard by blurring active element
-            if (document.activeElement instanceof HTMLElement) {
-              document.activeElement.blur();
-            }
-          }}
-          className="catch-done-btn"
-        >
-          Done
-        </button>
-      </div>
-      <div className="catch-form-body">
-        {/* PHOTO FIELD - First so user uploads image before entering details */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Photo</label>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            {...(source === "camera" ? { capture: "environment" as any } : {})}
-            onChange={handleImageSelect}
-            style={{ display: "none" }}
-          />
-          {photoPreview ? (
-            <div className="catch-image-preview">
-              <img src={photoPreview} alt="Preview" />
-              <button
-                type="button"
-                onClick={() => {
-                  setPhotoPreview("");
-                  setPhotoUrl("");
-                  setPendingPhotoBase64("");
-                  setUploadFailed(false);
-                  setExifStatus("idle");
-                  // Undo the location/lake/time/weather this photo filled in
-                  restoreBeforePhoto();
-                }}
-                className="catch-image-remove"
-              >
-                <CloseIcon size={12} />
-              </button>
-              {isUploading && (
-                <div
-                  className="catch-exif-badge extracting"
-                  style={{ bottom: 40 }}
-                >
-                  Uploading...
-                </div>
-              )}
-              {exifStatus === "extracting" && !isUploading && (
-                <div className="catch-exif-badge extracting">
-                  Reading metadata...
-                </div>
-              )}
-              {exifStatus === "found-all" && (
-                <div className="catch-exif-badge found">
-                  📍 Location & Time extracted
-                </div>
-              )}
-              {exifStatus === "found-time" && (
-                <div className="catch-exif-badge partial">
-                  📅 Time extracted (No GPS)
-                </div>
-              )}
-              {exifStatus === "none" && (
-                <div className="catch-exif-badge none">
-                  No GPS data in photo
-                </div>
-              )}
-              {uploadFailed && pendingPhotoBase64 && (
-                <div className="catch-exif-badge" style={{ background: "rgba(255, 165, 0, 0.9)", color: "#000" }}>
-                  📶 Photo saved locally - will upload when online
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={handlePhotoButtonClick}
-              className="catch-photo-btn"
-            >
-              <CameraIcon size={20} />
-              <span>{isNativePlatform() ? "Add Photo" : "Upload Photo"}</span>
-            </button>
-          )}
+  // ---- Log a catch (Dec 31 2026, ChatGPT catch boards 01–04 and 12): photo card, then lure · weight ·
+  // species, then More details (colour, length, time, location and conditions, notes, video).
+  const remembered = loadLastCatchDefaults();
+  const lureKey = (lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
+  const timeFromPhoto = exifStatus === "found-all" || exifStatus === "found-time";
+  const placeLabel = !hasPosition ? "Not set" : locSource === "photo" ? "From photo" : locSource === "manual" ? "Set on map" : "GPS";
+  const condSummary = temp || windSpeed || pressure || sky ? (weatherEdited ? "Entered by you" : "At catch time") : isFetchingWeather ? "Fetching…" : "Not set";
+  const fieldRow = (label: string, value: React.ReactNode, onClick?: () => void, icon?: React.ReactNode) => (
+    <button type="button" className="c2-acct-row" onClick={onClick} disabled={!onClick}>
+      {icon && <span className="c2-acct-row__icon">{icon}</span>}
+      <span className="c2-acct-row__label">{label}</span>
+      <span className="c2-acct-row__value">{value}</span>
+      {onClick && <Chevron size={18} color="var(--muted)" />}
+    </button>
+  );
+
+  if (detailsPage) {
+    return (
+      <div className="c2 c2-cform">
+        <header className="c2-lib__head">
+          <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+          <button type="button" className="c2-detail__back" onClick={() => setDetailsPage(false)}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />Back</button>
+          <div className="c2-lib__kicker">Log a catch</div>
+          <h1 className="c2-lib__title">Catch details</h1>
+        </header>
+        <div className="c2-row-between" style={{ alignItems: "baseline", marginTop: 14 }}>
+          <h2 className="c2-detail__h2" style={{ margin: 0 }}>Location</h2>
+          {!showMapPicker && <button type="button" className="c2-cdx__link" onClick={() => setShowMapPicker(true)}>Set on map</button>}
         </div>
-
-        {/* CATCH HIGHLIGHTS - videos (Pro, iOS app); queued when the catch saves */}
-        {canAddClipsHere && (
-          <div className="catch-form-field">
-            <label className="catch-form-label">Videos</label>
-            <FormClips clips={clips}
-              onAdd={(c) => { setClips((l) => [...l, c]); applyVideoMeta(c); }}
-              onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
-              onReplace={(o, n) => { discardClip(o); setClips((l) => l.map((x) => (x.mediaId === o.mediaId ? n : x))); }}
-              context={catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) })}
-              photoTime={caughtAt} />
-          </div>
-        )}
-
-        {/* DATE/TIME PICKERS - Show when no EXIF time data */}
-        {showManualDateTime && (
-          <div className="catch-form-field">
-            <label className="catch-form-label">When did you catch this?</label>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <input
-                type="date"
-                value={manualDate}
-                onChange={(e) => {
-                  setManualDate(e.target.value);
-                  const combined = new Date(`${e.target.value}T${manualTime}:00`);
-                  setCaughtAt(combined.toISOString());
-                }}
-                className="catch-form-input"
-                style={{ colorScheme: 'dark' }}
-              />
-              <input
-                type="time"
-                value={manualTime}
-                onChange={(e) => {
-                  setManualTime(e.target.value);
-                  const combined = new Date(`${manualDate}T${e.target.value}:00`);
-                  setCaughtAt(combined.toISOString());
-                }}
-                className="catch-form-input"
-                style={{ colorScheme: 'dark' }}
-              />
+        {showMapPicker ? (
+          <div className="c2-cform__mappick">
+            <div ref={mapPickerRef} style={{ width: "100%", height: 240, borderRadius: 16, overflow: "hidden" }} />
+            <p className="c2-cdx__note">Tap the map or drag the pin to set where you caught it.</p>
+            <div className="c2-row-between" style={{ gap: 10, marginTop: 10 }}>
+              <button type="button" className="c2-btn c2-ins__secondary" style={{ margin: 0 }} onClick={() => setShowMapPicker(false)}>Cancel</button>
+              <button type="button" className="c2-btn c2-ins__primary" style={{ margin: 0 }} onClick={handleConfirmLocation}>Use this spot</button>
             </div>
           </div>
+        ) : hasPosition && MAPBOX_TOKEN ? (
+          <img className="c2-cdx__map" style={{ marginTop: 10 }} alt=""
+            src={`https://api.mapbox.com/styles/v1/kaiwenphoenix/cmlssh825005w01s6awzzdncn/static/pin-s+39bfff(${catchLng},${catchLat})/${catchLng},${catchLat},14,0/700x300@2x?access_token=${MAPBOX_TOKEN}&attribution=false&logo=false`} />
+        ) : (
+          <p className="c2-cdx__note">{locationStatus === "loading" ? "Getting location…" : "No location yet. The catch saves without one and won't appear on maps."}</p>
         )}
-
-        {/* LOCATION NAME - Show search when no location set yet */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Location Name</label>
-          {locationStatus !== "success" && (exifStatus === "none" || locationStatus === "idle") ? (
-            <LocationSearch
-              initialValue={lakeName}
-              placeholder={isAutoResolving ? "Checking location..." : "Search for a lake..."}
-              lakesOnly={true}
+        <div className="c2-cform__lakefield">
+          {(!activeLake || activeLake.id === "upload-session") && locationStatus !== "success" && (exifStatus === "none" || locationStatus === "idle") ? (
+            <LocationSearch initialValue={lakeName} placeholder={isAutoResolving ? "Checking location…" : "Search for a lake…"} lakesOnly={true}
               onSelect={(location) => {
-                // Save form draft before navigating to pin drop
-                saveCatchFormDraft({
-                  lakeName: location.name,
-                  lure,
-                  color,
-                  species,
-                  weight,
-                  length,
-                  notes,
-                  photoUrl,
-                  photoPreview,
-                  caughtAt,
-                  source,
-                  temp,
-                  windSpeed,
-                  pressure,
-                  sky,
-                  manualDate,
-                  manualTime,
-                });
-                // Dismiss keyboard before navigation to prevent black space
-                if (isNativePlatform()) {
-                  Keyboard.hide().catch(() => {});
-                }
-                // Small delay to let keyboard dismiss complete
-                setTimeout(() => {
-                  // Navigate to LakeBuilder for pin drop on known lake
-                  navigate("/lake-builder", {
-                    state: {
-                      mode: "catch_upload",
-                      knownLake: true, // Flag to skip boundary drawing
-                      suggestedName: location.name,
-                      lat: location.latitude,
-                      lng: location.longitude,
-                      returnTo: "/insights",
-                    },
-                  });
-                }, 100);
+                saveCatchFormDraft({ lakeName: location.name, lure, color, species, weight, length, notes, photoUrl, photoPreview, caughtAt, source, temp, windSpeed, pressure, sky, manualDate, manualTime });
+                if (isNativePlatform()) Keyboard.hide().catch(() => {});
+                setTimeout(() => navigate("/lake-builder", { state: { mode: "catch_upload", knownLake: true, suggestedName: location.name, lat: location.latitude, lng: location.longitude, returnTo: "/insights" } }), 100);
               }}
-              onNotFound={(query) => {
-                setPendingLakeQuery(query);
-                if (isPro) {
-                  // Pro users: prompt to add lake (will redirect to LakeBuilder)
-                  setShowUpgradeModal(true);
-                } else {
-                  // Free users: show upgrade modal
-                  setShowUpgradeModal(true);
-                }
-              }}
-            />
+              onNotFound={(query) => { setPendingLakeQuery(query); setShowUpgradeModal(true); }} />
           ) : (
-            <input
-              type="text"
-              value={lakeName}
-              onChange={(e) => setLakeName(e.target.value)}
-              className="catch-form-input"
-              placeholder={
-                isAutoResolving
-                  ? "Checking location..."
-                  : "Name this location (e.g., My Secret Pond)"
-              }
-            />
+            <label className="c2-acct-group c2-acct-row c2-cform__lakeinput">
+              <span className="c2-acct-row__icon"><LocationIcon size={20} /></span>
+              <input value={lakeName} onChange={(e) => setLakeName(e.target.value)} placeholder={isAutoResolving ? "Checking location…" : "Name this water"} aria-label="Location name" />
+              <span className="c2-acct-row__value">{placeLabel}</span>
+            </label>
           )}
+          {hasPosition && <button type="button" className="c2-cdx__link" style={{ marginTop: 8 }} onClick={clearLocation}>Remove location</button>}
         </div>
-
-        {/* LURE/SPECIES/COLOR FIELDS */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Lure *</label>
-          <select
-            value={lure}
-            onChange={(e) => setLure(e.target.value)}
-            className="catch-form-select"
-          >
-            <option value="">Select a lure...</option>
-            {Object.entries(LURE_GROUPS).map(([cat, lures]) => (
-              <optgroup key={cat} label={cat}>
-                {lures.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-        </div>
-
-        {/* ... (Skipping verbose fields for brevity, they remain unchanged) ... */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Species</label>
-          <div className="catch-species-selector">
-            {SPECIES_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                className={`catch-species-btn ${species === opt.value ? "active" : ""}`}
-                onClick={() => setSpecies(opt.value)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* ✅ RESTORED COLOR FIELD */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Color (optional)</label>
-          <select
-            value={color}
-            onChange={(e) => setColor(e.target.value)}
-            className="catch-form-select"
-          >
-            <option value="">Select color...</option>
-            {COLOR_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="catch-form-row">
-          <div className="catch-form-field">
-            <label className="catch-form-label">Weight (lbs)</label>
-            <input
-              type="number"
-              step="0.1"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
-              className="catch-form-input"
-              placeholder="0.0"
-            />
-          </div>
-          <div className="catch-form-field">
-            <label className="catch-form-label">Length (in)</label>
-            <input
-              type="number"
-              step="0.25"
-              value={length}
-              onChange={(e) => setLength(e.target.value)}
-              className="catch-form-input"
-              placeholder="0"
-            />
-          </div>
-        </div>
-
-        {/* --- WEATHER SECTION (INSIGHTS) --- */}
-        <div className="catch-section-divider">
-          <span className="divider-label">Conditions</span>
-        </div>
-        <div className="catch-form-row three-col">
-          <div className="catch-form-field">
-            <label className="catch-form-label">Temp (°F)</label>
-            <input
-              type="number"
-              value={temp}
-              onChange={(e) => { setTemp(e.target.value); setWeatherEdited(true); }}
-              className="catch-form-input"
-              placeholder={isFetchingWeather ? "..." : "--"}
-            />
-          </div>
-          <div className="catch-form-field">
-            <label className="catch-form-label">Wind (mph)</label>
-            <input
-              type="number"
-              value={windSpeed}
-              onChange={(e) => { setWindSpeed(e.target.value); setWeatherEdited(true); }}
-              className="catch-form-input"
-              placeholder={isFetchingWeather ? "..." : "--"}
-            />
-          </div>
-          <div className="catch-form-field">
-            <label className="catch-form-label">Pressure</label>
-            <input
-              type="number"
-              value={pressure}
-              onChange={(e) => { setPressure(e.target.value); setWeatherEdited(true); }}
-              className="catch-form-input"
-              placeholder={isFetchingWeather ? "..." : "--"}
-            />
-          </div>
-        </div>
-
-        <div className="catch-form-field">
-          <label className="catch-form-label">Sky / Conditions</label>
-          <input
-            type="text"
-            value={sky}
-            onChange={(e) => { setSky(e.target.value); setWeatherEdited(true); }}
-            className="catch-form-input"
-            placeholder={
-              isFetchingWeather ? "Fetching history..." : "e.g. Sunny, Overcast"
-            }
-          />
-        </div>
-
-        {/* ... (Keep Location & Time fields) ... */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">Catch Location</label>
-          {showMapPicker ? (
-            <div className="catch-map-picker">
-              <div
-                ref={mapPickerRef}
-                style={{
-                  width: "100%",
-                  height: 200,
-                  borderRadius: 12,
-                  overflow: "hidden",
-                }}
-              />
-              <p className="catch-map-picker-hint">
-                Tap map or drag pin to set location
-              </p>
-              <div className="catch-map-picker-actions">
-                <button
-                  type="button"
-                  onClick={() => setShowMapPicker(false)}
-                  className="catch-map-picker-cancel"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmLocation}
-                  className="catch-map-picker-confirm"
-                >
-                  Confirm Location
-                </button>
-              </div>
-            </div>
-          ) : hasPosition ? (
-            <div className="catch-location-display">
-              <LocationIcon size={16} />
-              <span>{formatCoord(catchLat!, catchLng!)}</span>
-              {locSource === "photo" && (
-                <span className="catch-location-source">From photo</span>
-              )}
-              {locSource === "manual" && (
-                <span className="catch-location-source">Set on map</span>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowMapPicker(true)}
-                className="catch-location-edit"
-              >
-                Edit
-              </button>
-              <button
-                type="button"
-                onClick={clearLocation}
-                className="catch-location-edit"
-                aria-label="Remove location"
-              >
-                Remove
-              </button>
-            </div>
-          ) : (
-            <div className="catch-location-none">
-              <p className="catch-form-hint" style={{ margin: "0 0 8px" }}>
-                {locationStatus === "loading"
-                  ? "Getting location..."
-                  : "No location. This catch saves without one, and won't appear on maps."}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowMapPicker(true)}
-                className="catch-location-btn"
-                disabled={locationStatus === "loading"}
-              >
-                <LocationIcon size={18} />
-                <span>Set on map</span>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* ✅ RESTORED TIME FIELD */}
-        <div className="catch-form-field">
-          <label className="catch-form-label">
-            Time{" "}
-            {exifStatus === "found-time" && (
-              <span className="catch-form-hint-inline">(from photo)</span>
-            )}
+        <div className="c2-lib__eyebrow" style={{ marginTop: 22 }}>Conditions · {formatCatchTime(caughtAt)}</div>
+        <div className="c2-acct-group c2-cform__conds">
+          {([["Air", temp, setTemp, "°F"], ["Wind", windSpeed, setWindSpeed, "mph"], ["Pressure", pressure, setPressure, "mb"]] as const).map(([label, val, set, unit]) => (
+            <label key={label} className="c2-acct-row">
+              <span className="c2-acct-row__label">{label}</span>
+              <input inputMode="decimal" value={val} onChange={(e) => { set(e.target.value); setWeatherEdited(true); }} placeholder={isFetchingWeather ? "…" : "—"} aria-label={`${label} (${unit})`} />
+              <span className="c2-acct-row__value">{unit}</span>
+            </label>
+          ))}
+          <label className="c2-acct-row">
+            <span className="c2-acct-row__label">Sky</span>
+            <input value={sky} onChange={(e) => { setSky(e.target.value); setWeatherEdited(true); }} placeholder={isFetchingWeather ? "…" : "e.g. Partly cloudy"} aria-label="Sky" />
           </label>
-          <div className="catch-time-display">
-            {formatCatchDateTime(caughtAt)}
-          </div>
         </div>
-
-        <div className="catch-form-field">
-          <label className="catch-form-label">Notes</label>
-          <textarea
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className="catch-form-textarea"
-            placeholder="Structure, technique, conditions..."
-            rows={3}
-          />
-        </div>
+        <p className="c2-cdx__note">{weatherEdited ? "Edited readings are saved as entered by you."
+          : temp || windSpeed || pressure || sky ? `Weather recorded for ${formatCatchTime(caughtAt)}. Edited readings are marked as entered by you.`
+          : isFetchingWeather ? "Fetching the weather for the catch's time…"
+          : "Weather fills in from the catch's time and place once both are known. You can also type it."}</p>
+        <button type="button" className="c2-btn c2-ins__primary" style={{ marginTop: 18 }} onClick={() => setDetailsPage(false)}>Done</button>
       </div>
-      <div className="catch-form-footer">
-        <button
-          onClick={handleSubmit}
-          disabled={!canSubmit}
-          className="catch-save-btn"
-        >
-          {isUploading
-            ? "Uploading Photo..."
-            : isResolving
-              ? "Resolving..."
-              : isEditing
-                ? "Save Changes"
-                : "Save Catch"}
+    );
+  }
+
+  return (
+    <div className="c2 c2-cform">
+      <input ref={fileInputRef} type="file" accept="image/*" {...(source === "camera" ? { capture: "environment" as any } : {})} onChange={handleImageSelect} style={{ display: "none" }} />
+      <header className="c2-lib__head">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <button type="button" className="c2-detail__back" onClick={cancelForm}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />{isEditing ? "Cancel" : "Back"}</button>
+        <div className="c2-lib__kicker">{activeLake && activeLake.id !== "upload-session" ? activeLake.name : lakeName || "Log a catch"}</div>
+        <h1 className="c2-lib__title">{isEditing ? "Edit catch" : "Log a catch"}</h1>
+      </header>
+
+      {photoPreview ? (
+        <>
+          <button type="button" className="c2-cform__photo" onClick={(e) => handlePhotoButtonClick(e)} aria-label="Replace photo">
+            <img src={photoPreview} alt="" />
+          </button>
+          <div className="c2-cform__photometa">
+            <span className="c2-cform__time"><Clock size={20} color="#39BFFF" /> {d2(caughtAt)}</span>
+            <span>{isUploading ? "Uploading…" : exifStatus === "extracting" ? "Reading photo…" : timeFromPhoto ? "From photo" : ""}</span>
+          </div>
+          {uploadFailed && pendingPhotoBase64 && <p className="c2-cdx__note">Photo saved on this phone. It uploads when you're back online.</p>}
+          <button type="button" className="c2-cdx__link c2-cform__remove" onClick={() => {
+            setPhotoPreview(""); setPhotoUrl(""); setPendingPhotoBase64(""); setUploadFailed(false); setExifStatus("idle"); restoreBeforePhoto();
+          }}>Remove photo</button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="c2-cform__drop" onClick={(e) => handlePhotoButtonClick(e)}>
+            <CameraIcon size={34} />
+            <strong>Add a photo</strong>
+            <span>Use its time and location when available</span>
+          </button>
+          {!galleryOnly && (
+            <div className="c2-cform__srcs">
+              <button type="button" className="c2-cform__src" onClick={(e) => handlePhotoButtonClick(e, "camera")}><CameraIcon size={22} /> Camera</button>
+              <button type="button" className="c2-cform__src" onClick={(e) => handlePhotoButtonClick(e, "library")}>
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 17l-5-5-9 8" /></svg>
+                Photo library
+              </button>
+            </div>
+          )}
+        </>
+      )}
+
+      <div className="c2-acct-group c2-cform__main">
+        <button type="button" className="c2-acct-row c2-cform__lurerow" onClick={() => setChoosingLure(true)}>
+          {lure && LURE_CATALOG[lureKey]
+            ? <span className="c2-cdx__lurethumb"><LureImage id={lureKey} finish={color || undefined} size="small" tagClassName="c2-lure-example c2-cd__thumbtag" /></span>
+            : <span className="c2-acct-row__icon"><FishGlyphSmall /></span>}
+          <span className="c2-acct-row__label c2-acct-row__label--stack">
+            <span>{lure ? formatLureName(lure) : "Lure"}</span>
+            {lure && color && <small>{formatLureName(color)}</small>}
+          </span>
+          {lure ? (remembered?.lure === lure && <span className="c2-cform__last">Last used</span>) : <span className="c2-acct-row__value">Choose lure</span>}
+          <Chevron size={18} color="var(--muted)" />
+        </button>
+        <label className="c2-acct-row">
+          <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5" /></svg></span>
+          <span className="c2-acct-row__label">Weight</span>
+          <input className="c2-cform__num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Add weight" aria-label="Weight in pounds" />
+          <span className="c2-acct-row__value">lb</span>
+        </label>
+        <button type="button" className="c2-acct-row" onClick={() => setChoosingSpecies(true)}>
+          <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M3 9c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /></svg></span>
+          <span className="c2-acct-row__label">{species ? getSpeciesLabel(species) : "Species"}</span>
+          {remembered?.species && remembered.species === species ? <span className="c2-cform__last">Last used</span> : !species && <span className="c2-acct-row__value">Choose species</span>}
+          <Chevron size={18} color="var(--muted)" />
         </button>
       </div>
+
+      <button type="button" className="c2-acct-row c2-cform__more" onClick={() => setShowMore(!showMore)} aria-expanded={showMore}>
+        <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></svg></span>
+        <span className="c2-acct-row__label">More details</span>
+        <span className="c2-acct-row__value">Length, location, notes</span>
+        <ChevronDown size={18} color="var(--muted)" style={{ transform: showMore ? "rotate(180deg)" : undefined }} />
+      </button>
+
+      {showMore && (
+        <>
+          <div className="c2-acct-group c2-cform__details">
+            <label className="c2-acct-row">
+              <span className="c2-acct-row__label">Color</span>
+              <select value={color} onChange={(e) => setColor(e.target.value)} aria-label="Color">
+                <option value="">None</option>
+                {COLOR_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <Chevron size={18} color="var(--muted)" />
+            </label>
+            <label className="c2-acct-row">
+              <span className="c2-acct-row__label">Length</span>
+              <input className="c2-cform__num" inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Add" aria-label="Length in inches" />
+              <span className="c2-acct-row__value">in</span>
+            </label>
+            <div className="c2-acct-row c2-cform__timerow">
+              <span className="c2-acct-row__label">Catch time</span>
+              <input type="date" value={manualDate || localDateString(new Date(caughtAt))} aria-label="Catch date"
+                onChange={(e) => { setManualDate(e.target.value); setCaughtAt(new Date(`${e.target.value}T${manualTime || localTimeString(new Date(caughtAt))}:00`).toISOString()); }} />
+              <input type="time" value={manualTime || localTimeString(new Date(caughtAt))} aria-label="Catch time"
+                onChange={(e) => { setManualTime(e.target.value); setCaughtAt(new Date(`${manualDate || localDateString(new Date(caughtAt))}T${e.target.value}:00`).toISOString()); }} />
+            </div>
+            {fieldRow("Location", placeLabel, () => setDetailsPage(true), <LocationIcon size={20} />)}
+            {fieldRow("Conditions", condSummary, () => setDetailsPage(true),
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M3 9c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /></svg>)}
+          </div>
+          <div className="c2-lib__eyebrow">Notes</div>
+          <textarea className="c2-cform__notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Structure, technique, conditions…" rows={3} />
+          {canAddClipsHere && (
+            <div style={{ marginTop: 14 }}>
+              <FormClips clips={clips}
+                onAdd={(c) => { setClips((l) => [...l, c]); applyVideoMeta(c); }}
+                onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
+                onReplace={(o, n) => { discardClip(o); setClips((l) => l.map((x) => (x.mediaId === o.mediaId ? n : x))); }}
+                context={catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) })}
+                photoTime={caughtAt} />
+            </div>
+          )}
+        </>
+      )}
+
+      <button type="button" className="c2-btn c2-ins__primary c2-cform__save" onClick={handleSubmit} disabled={!canSubmit}>
+        {isUploading ? "Uploading photo…" : isResolving ? "Checking the lake…" : isEditing ? "Save changes" : "Save catch"}
+      </button>
+      <p className="c2-cform__hint">
+        {!lure ? "Choose a lure to save." : !activeLake ? "Choose where you caught it (More details › Location)." : photoPreview ? "Tap the photo to replace it." : "Photo and weight can be added later."}
+      </p>
+
+      {choosingLure && (
+        <LureChooser current={lure || remembered?.lure || null} currentColor={color || null} onClose={() => setChoosingLure(false)}
+          onPick={(id) => {
+            const pool = (lureColorsGuide as { lures: Record<string, string[]> }).lures[id] || [];
+            if (color && !pool.includes(color.toLowerCase())) setColor("");   // a colour this lure doesn't come in
+            setLure(id); setChoosingLure(false);
+          }} />
+      )}
+      {choosingSpecies && (
+        <div className="c2-sheet-backdrop" role="dialog" aria-label="Species" onClick={() => setChoosingSpecies(false)}>
+          <div className="c2-sheet c2-lib__sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="c2-lib__sheethandle" aria-hidden />
+            <h2 className="c2-lib__sheettitle">Species</h2>
+            <div className="c2-lib__chips" style={{ marginTop: 12 }}>
+              {SPECIES_OPTIONS.map((o) => (
+                <button key={o.value} type="button" className={`c2-lib__chip${species === o.value ? " is-on" : ""}`} onClick={() => { setSpecies(o.value); setChoosingSpecies(false); }}>{o.label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* UPGRADE MODAL - Lake Not Found */}
       {showUpgradeModal && (
@@ -3621,7 +3430,7 @@ export function CatchFormView({
         .divider-label { padding: 0 10px; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em; color: rgba(255,255,255,0.4); font-weight: 700; }
         .catch-form-row.three-col { grid-template-columns: 1fr 1fr 1fr; }
       `}</style>
-    </>
+    </div>
   );
 }
 
