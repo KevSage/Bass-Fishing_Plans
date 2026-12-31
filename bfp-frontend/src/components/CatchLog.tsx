@@ -2008,6 +2008,14 @@ export function CatchDetailView({
         </button>
       </div>
 
+      {/* Notes: saved with the catch but never shown before (outside the share card) */}
+      {entry.notes && (
+        <div className="catch-notes-block">
+          <span className="catch-notes-label">Notes</span>
+          <p className="catch-notes-text">{entry.notes}</p>
+        </div>
+      )}
+
       {/* Catch Highlights: clips for this catch (outside the share card) */}
       {entry.source !== "demo" && (
         <div style={{ padding: "0 16px 20px" }}>
@@ -2019,6 +2027,9 @@ export function CatchDetailView({
 
       <style>{`
         /* BRANDED CATCH CARD STYLES */
+        .catch-notes-block { margin: 0 16px 16px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
+        .catch-notes-label { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
+        .catch-notes-text { margin: 0; font-size: 0.95rem; line-height: 1.45; color: rgba(255,255,255,0.85); white-space: pre-wrap; }
         .catch-detail-container { position: relative; display: flex; flex-direction: column; height: 100%; background: #0a0a0a; overflow-y: auto; }
 
         /* Action Bar */
