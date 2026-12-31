@@ -1,152 +1,31 @@
+// src/pages/Account.tsx
+//
+// Account (Clarity 2.0 redesign, Dec 30 2026, built to ChatGPT's screens 10–12):
+//   member card · Restore Purchases / billing · Preferences (Home layout, Map style) ·
+//   More (Library, Help, Labs) · Your data · Sign out · Delete account (set apart).
+// Map style is the one value Explore and Fish mode use (lib/map-style); only an explicit
+// pick saves. Home layout and Map style open as subpages with option cards.
+
 import { useEffect, useState } from "react";
 import { getPreset, PRESETS, setPreset, type Preset } from "@/lib/home-preset";
 import { useNewShell } from "@/hooks/useNewShell";
 import { discoveryEnabled, newShellEnabled, setDiscovery, setNewShell } from "@/lib/rollout";
-import { YourData } from "@/features/account/YourData";
+import { DeleteAccountRow, DownloadDataRow } from "@/features/account/YourData";
 import { confirmSignOut, forgetAccountOnDevice, getAccount } from "@/lib/account-scope";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { PlanHistory } from "../components/PlanHistory";
 import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { useNativeAuth } from "@/context/NativeAuthContext";
 import { isNativePlatform, getApiBaseUrl } from "@/lib/platform";
 import { useStoreKitPurchases } from "@/hooks/useStoreKitPurchases";
+import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
+import { hideSharedHeader } from "@/lib/shell-nav";
+import { Book, Camera, Chevron } from "@/design/icons";
+import contoursUrl from "@/assets/lake-contours.svg";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 
-// --- LOCAL ICONS ---
-const CrownIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14" />
-  </svg>
-);
-const ShieldCheckIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    <path d="M9 12l2 2 4-4" />
-  </svg>
-);
-const MapPinIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-    <circle cx="12" cy="10" r="3" />
-  </svg>
-);
-const HelpCircleIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <circle cx="12" cy="12" r="10" />
-    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
-    <line x1="12" y1="17" x2="12.01" y2="17" />
-  </svg>
-);
-const ArrowRightIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <line x1="5" y1="12" x2="19" y2="12" />
-    <polyline points="12 5 19 12 12 19" />
-  </svg>
-);
-const LogOutIcon = ({
-  size = 24,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-    <polyline points="16 17 21 12 16 7" />
-    <line x1="21" y1="12" x2="9" y2="12" />
-  </svg>
-);
+type View = "main" | "map" | "home" | "labs";
 
 interface SubscriptionData {
   status: "active" | "inactive" | "cancelled" | "expired";
@@ -170,21 +49,77 @@ interface MemberStatus {
   plan_amount: number | null;
 }
 
-// Mapbox style options (curated for fishing - no road-heavy styles)
-// Note: Light theme CSS is ready in members.css but removed from options until
-// we generate light-themed favorite thumbnails, PlanPage map, and lure images
-const MAPBOX_STYLES = [
-  { value: "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn", label: "Dark", description: "Clean, matches app UI" },
-  { value: "mapbox://styles/mapbox/outdoors-v12", label: "Outdoors", description: "Topographic detail" },
-];
+// --- icons (line, 22 px, like the mocks) ---
+const I = ({ d, children }: { d?: string; children?: React.ReactNode }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {d ? <path d={d} /> : children}
+  </svg>
+);
+const RestoreIcon = () => <I><path d="M12 3v12" /><path d="M7 10l5 5 5-5" /><path d="M4 17v3h16v-3" /></I>;
+const GridIcon = () => <I><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></I>;
+const MapFoldIcon = () => <I><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z" /><path d="M9 4v13.5M15 6.5V20" /></I>;
+const WavesIcon = () => <I><path d="M3 9c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /></I>;
+const PinIcon = () => <I><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></I>;
+const CompassIcon = () => <I><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></I>;
+const HelpIcon = () => <I><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5" /><path d="M12 17h.01" /></I>;
+const FlaskIcon = () => <I><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3" /><path d="M7.5 15h9" /></I>;
+const BillIcon = () => <I><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></I>;
+const Check = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--acct-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
-const MAPBOX_STYLE_KEY = "bc_mapbox_style";
-const DEFAULT_MAP_STYLE = "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn";
+const STYLE_ICONS = [WavesIcon, MapFoldIcon, PinIcon];
+const PRESET_ICONS: Record<Preset, () => JSX.Element> = { immersive: CompassIcon, technical: GridIcon, personal: () => <Camera size={22} /> };
 
-export function Account() {
+function initials(nameOrEmail: string): string {
+  const base = nameOrEmail.includes("@") ? nameOrEmail.split("@")[0] : nameOrEmail;
+  const parts = base.split(/[\s._-]+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || parts[0]?.[1] || "")).toUpperCase() || "C";
+}
+
+/** A row in a grouped card: icon, label, optional value, chevron. */
+function Row({ icon, label, value, onClick, to, href, danger }: {
+  icon?: React.ReactNode; label: string; value?: string; onClick?: () => void; to?: string; href?: string; danger?: boolean;
+}) {
+  const inner = (
+    <>
+      {icon && <span className="c2-acct-row__icon">{icon}</span>}
+      <span className={`c2-acct-row__label${danger ? " is-danger" : ""}`}>{label}</span>
+      {value && <span className="c2-acct-row__value">{value}</span>}
+      <Chevron size={18} color="var(--muted)" />
+    </>
+  );
+  if (to) return <Link className="c2-acct-row" to={to}>{inner}</Link>;
+  if (href) return <a className="c2-acct-row" href={href}>{inner}</a>;
+  return <button className="c2-acct-row" onClick={onClick}>{inner}</button>;
+}
+
+function PageHead({ eyebrow, title, back, onBack }: { eyebrow: string; title: string; back?: string; onBack?: () => void }) {
+  return (
+    <header className="c2-acct__head">
+      <img className="c2-acct__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+      {back && <button className="c2-acct__back" onClick={onBack}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />{back}</button>}
+      <div className="c2-acct__eyebrow">{eyebrow}</div>
+      <h1 className="c2-acct__title">{title}</h1>
+    </header>
+  );
+}
+
+/** One choice card (Map style, Home layout). */
+function Option({ icon, title, description, on, onClick }: { icon: React.ReactNode; title: string; description: string; on: boolean; onClick: () => void }) {
+  return (
+    <button className={`c2-acct-option${on ? " is-on" : ""}`} role="radio" aria-checked={on} onClick={onClick}>
+      <span className="c2-acct-option__icon">{icon}</span>
+      <span className="c2-acct-option__body"><strong>{title}</strong><span>{description}</span></span>
+      {on && <Check />}
+    </button>
+  );
+}
+
+/** devPreview: development only (/dev/account), a signed-in Pro account without a server. */
+export function Account({ devPreview = false }: { devPreview?: boolean } = {}) {
   const { user, isLoaded } = usePlatformUser();
   const { signOut, getToken } = usePlatformAuth();
   const shell = useNewShell();
+  const shellRows = shell || devPreview;   // 2.0-only rows (Home layout, Fishfinder review)
   const [shellPref, setShellPref] = useState(newShellEnabled);
   const [discoveryPref, setDiscoveryPref] = useState(discoveryEnabled);
   const [homePreset, setHomePreset] = useState<Preset>(getPreset);
@@ -202,25 +137,22 @@ export function Account() {
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreMessage, setRestoreMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Map style preference - reset to default if saved style is no longer available
-  const [mapStyle, setMapStyle] = useState(() => {
-    const saved = localStorage.getItem(MAPBOX_STYLE_KEY);
-    const isValidStyle = MAPBOX_STYLES.some(s => s.value === saved);
-    if (saved && !isValidStyle) {
-      localStorage.setItem(MAPBOX_STYLE_KEY, DEFAULT_MAP_STYLE);
-      return DEFAULT_MAP_STYLE;
-    }
-    return saved || DEFAULT_MAP_STYLE;
-  });
-
-  const handleMapStyleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newStyle = e.target.value;
-    setMapStyle(newStyle);
-    localStorage.setItem(MAPBOX_STYLE_KEY, newStyle);
-  };
+  // Subpages (Map style, Home layout, Labs) open in place with a back row, like the mocks.
+  const [view, setView] = useState<View>("main");
+  const [mapIdx, setMapIdx] = useState(mapStyleIndex);   // reading never writes (lib/map-style)
+  const [mapSaveFailed, setMapSaveFailed] = useState(false);
+  const location = useLocation();
+  // The 2.0 shell's shared header gives way to the page's own title, as on the plan page.
+  useEffect(() => (shell ? hideSharedHeader() : undefined), [shell]);
+  useEffect(() => { window.scrollTo(0, 0); }, [view]);
 
   useEffect(() => {
     const fetchSubscription = async () => {
+      if (devPreview) {
+        setSubscription({ status: "active", plan: "Monthly", price: "$10/mo" });
+        setLoading(false);
+        return;
+      }
       // For native platform, check nativeAuth instead of user
       if (isNativePlatform()) {
         if (!nativeAuth.isSignedIn || !nativeAuth.userEmail || !nativeAuth.userId) {
@@ -390,458 +322,147 @@ export function Account() {
     }
   };
 
+
   // On native, use nativeAuth.isLoaded; on web, use Clerk's isLoaded
-  const authLoaded = isNativePlatform() ? nativeAuth.isLoaded : isLoaded;
+  const authLoaded = devPreview || (isNativePlatform() ? nativeAuth.isLoaded : isLoaded);
+  const pageClass = `c2 c2-acct${shell ? " c2-acct--shell" : ""}`;
 
   if (!authLoaded || loading) {
+    return <div className={pageClass}><p className="c2-acct__loading" role="status">Loading your account…</p></div>;
+  }
+
+  const isPro = subscription && subscription.status === "active";
+  const email = (devPreview ? "angler@example.com" : isNativePlatform() ? nativeAuth.userEmail : user?.primaryEmailAddress?.emailAddress) || "";
+  const name = (!isNativePlatform() && (user as any)?.fullName) || "";
+  const statusLine = isPro ? "Membership active"
+    : subscription?.status === "cancelled" ? "Membership cancelled"
+    : subscription?.status === "expired" ? "Membership expired"
+    : subscription?.status === "inactive" ? "Membership inactive"
+    : "Free plan";
+  const presetLabel = PRESETS.find((p) => p.id === homePreset)?.label;
+  const back = () => setView("main");
+  const goBack = () => (location.key !== "default" ? navigate(-1) : navigate("/"));
+
+  if (view === "map") {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: "#070708",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "rgba(255,255,255,0.5)",
-          fontSize: 15,
-          letterSpacing: "0.05em",
-        }}
-      >
-        LOADING ACCOUNT...
+      <div className={pageClass}>
+        <PageHead eyebrow="Preferences" title="Map style" back="Account" onBack={back} />
+        <p className="c2-acct__lead">This choice also applies in Explore and while you fish. Change it in either place.</p>
+        <div role="radiogroup" aria-label="Map style" className="c2-acct-options">
+          {MAP_STYLES.map((st, i) => {
+            const Icon = STYLE_ICONS[i];
+            return <Option key={st.id} icon={<Icon />} title={st.label} description={st.description} on={i === mapIdx}
+              onClick={() => { const ok = saveMapStyle(i); setMapSaveFailed(!ok); if (ok) setMapIdx(i); }} />;
+          })}
+        </div>
+        {mapSaveFailed && <p role="alert" className="c2-acct-note is-error">This device couldn't save your choice. Try again.</p>}
       </div>
     );
   }
 
-  const getStatusBadge = (status: string) => {
-    const styles = {
-      active: {
-        bg: "rgba(34, 197, 94, 0.1)",
-        text: "#4ade80",
-        border: "rgba(34, 197, 94, 0.2)",
-      },
-      inactive: {
-        bg: "rgba(156, 163, 175, 0.1)",
-        text: "#9ca3af",
-        border: "rgba(156, 163, 175, 0.2)",
-      },
-      cancelled: {
-        bg: "rgba(239, 68, 68, 0.1)",
-        text: "#f87171",
-        border: "rgba(239, 68, 68, 0.2)",
-      },
-      expired: {
-        bg: "rgba(251, 146, 60, 0.1)",
-        text: "#fb923c",
-        border: "rgba(251, 146, 60, 0.2)",
-      },
-    };
-    const style = styles[status as keyof typeof styles] || styles.inactive;
-
+  if (view === "home") {
     return (
-      <span
-        style={{
-          padding: "4px 12px",
-          borderRadius: "100px",
-          fontSize: 12,
-          fontWeight: 600,
-          textTransform: "uppercase",
-          letterSpacing: "0.08em",
-          border: `1px solid ${style.border}`,
-          background: style.bg,
-          color: style.text,
-        }}
-      >
-        {status}
-      </span>
+      <div className={pageClass}>
+        <PageHead eyebrow="Preferences" title="Home layout" back="Account" onBack={back} />
+        <p className="c2-acct__lead">Choose how your lake opens in Explore. Your map style stays the same.</p>
+        <div role="radiogroup" aria-label="Home layout" className="c2-acct-options">
+          {PRESETS.map((p) => {
+            const Icon = PRESET_ICONS[p.id];
+            return <Option key={p.id} icon={<Icon />} title={p.label} description={p.description} on={p.id === homePreset}
+              onClick={() => { setPreset(p.id); setHomePreset(p.id); }} />;
+          })}
+        </div>
+      </div>
     );
-  };
+  }
 
-  const isPro = subscription && subscription.status === "active";
+  if (view === "labs") {
+    const Toggle = ({ label, sub, on, set }: { label: string; sub: string; on: boolean; set: (v: boolean) => void }) => (
+      <button className="c2-acct-row" role="switch" aria-checked={on} onClick={() => set(!on)}>
+        <span className="c2-acct-row__label c2-acct-row__label--stack"><span>{label}</span><small>{sub}</small></span>
+        <span className={`c2-switch${on ? " is-on" : ""}`} aria-hidden><span /></span>
+      </button>
+    );
+    return (
+      <div className={pageClass}>
+        <PageHead eyebrow="Account" title="Labs" back="Account" onBack={back} />
+        <p className="c2-acct__lead">Previews we're still testing. They may change or go away.</p>
+        <div className="c2-acct-group">
+          <Toggle label="Clarity 2.0 layout" sub="Map-first Explore with Plans, Fish, Insights and Camera tabs" on={shellPref}
+            set={(v) => { setNewShell(v); setShellPref(v); }} />
+          {shellRows && (
+            <Toggle label="Fishfinder review" sub="Import Deeper scans and review passes worth revisiting" on={discoveryPref}
+              set={(v) => { setDiscovery(v); setDiscoveryPref(v); }} />
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="account-page">
-      <div className="account-container">
-        {/* HEADER */}
-        <header className="account-header">
-          <div>
-            <h1 className="header-title">Account</h1>
-            <p className="header-email">
-              {isNativePlatform() ? nativeAuth.userEmail : user?.primaryEmailAddress?.emailAddress}
-            </p>
-          </div>
-          {isPro && (
-            <div className="pro-badge">
-              <CrownIcon size={14} />
-              <span>PRO MEMBER</span>
-            </div>
-          )}
-        </header>
+    <div className={pageClass}>
+      <PageHead eyebrow="Clarity" title="Account" back={shell || devPreview ? undefined : "Back"} onBack={goBack} />
 
-        {error && (
-          <div className="error-banner">
-            <p>{error}</p>
-          </div>
-        )}
+      {error && <p role="alert" className="c2-acct-note is-error">{error}</p>}
 
-        {/* SUBSCRIPTION CARD */}
-        <section className="glass-card main-card">
-          <div className="card-row">
-            <div>
-              <span className="label">Current Plan</span>
-              <div className={`plan-name ${isPro ? "text-blue" : ""}`}>
-                {isPro ? "Bass Clarity Pro" : "Angler (Free)"}
-              </div>
-            </div>
-            {subscription && getStatusBadge(subscription.status)}
-          </div>
+      <section className="c2-acct-member" aria-label="Membership">
+        <span className="c2-acct-member__avatar" aria-hidden>{initials(name || email)}</span>
+        <span className="c2-acct-member__body">
+          <strong>{name || email || "Your account"}</strong>
+          <span className={isPro ? "is-active" : ""}>{statusLine}</span>
+        </span>
+        {isPro && <span className="c2-acct-member__pro">PRO</span>}
+      </section>
 
-          {!isPro ? (
-            // FREE USER VIEW
-            <div className="upsell-container">
-              <div className="benefit-list">
-                {[
-                  "AI Fishing Plan Generator",
-                  "Real-Time Lake Weather & Wind",
-                  "Advanced Pattern Insights",
-                  "Unlimited Saved Lakes",
-                  "Auto-Log GPS & Weather",
-                ].map((feature) => (
-                  <div key={feature} className="benefit-item">
-                    <div className="check-box">
-                      <ShieldCheckIcon size={14} className="text-blue" />
-                    </div>
-                    <span>{feature}</span>
-                  </div>
-                ))}
-              </div>
+      {!isPro && (
+        <Link to="/upgrade" className="c2-btn c2-btn--primary c2-acct__upgrade">Upgrade to Pro</Link>
+      )}
+      {isPro && subscription?.nextBillingDate && (
+        <p className="c2-acct-note">{subscription.plan} · {subscription.price} · renews {subscription.nextBillingDate}</p>
+      )}
 
-              <Link to="/upgrade" className="upgrade-btn">
-                Upgrade to Pro
-              </Link>
-              <p className="upsell-footer">Instant access. Cancel anytime.</p>
-
-              {/* Restore Purchases for native iOS (Apple requires this) */}
-              {isNativePlatform() && (
-                <button
-                  onClick={handleRestorePurchases}
-                  disabled={isRestoring}
-                  className="restore-btn"
-                >
-                  {isRestoring ? 'Restoring...' : 'Restore Purchases'}
-                </button>
-              )}
-
-              {/* Restore message */}
-              {restoreMessage && (
-                <p className={`restore-message ${restoreMessage.type}`}>
-                  {restoreMessage.text}
-                </p>
-              )}
-            </div>
-          ) : (
-            // PRO USER VIEW
-            <div className="subscription-details">
-              <div className="detail-row">
-                <span className="label">Billing Interval</span>
-                <span className="value">{subscription?.plan}</span>
-              </div>
-              <div className="detail-row">
-                <span className="label">Price</span>
-                <span className="value">{subscription?.price}</span>
-              </div>
-              {subscription?.nextBillingDate && (
-                <div className="detail-row">
-                  <span className="label">Next Billing</span>
-                  <span className="value">{subscription.nextBillingDate}</span>
-                </div>
-              )}
-              {/* Hide Manage Subscription on native (Stripe portal doesn't work in WebView) */}
-              {subscription.status === "active" && !isNativePlatform() && (
-                <button
-                  onClick={handleManageSubscription}
-                  className="manage-link"
-                >
-                  Manage Subscription
-                </button>
-              )}
-              {/* Show contact support for native users */}
-              {subscription.status === "active" && isNativePlatform() && (
-                <>
-                  <a
-                    href="mailto:bassclarity@gmail.com?subject=Subscription%20Support"
-                    className="manage-link"
-                    style={{ textAlign: "center", textDecoration: "none" }}
-                  >
-                    Contact Support for Billing
-                  </a>
-                  <button
-                    onClick={handleRestorePurchases}
-                    disabled={isRestoring}
-                    className="restore-btn-pro"
-                  >
-                    {isRestoring ? 'Restoring...' : 'Restore Purchases'}
-                  </button>
-                  {restoreMessage && (
-                    <p className={`restore-message ${restoreMessage.type}`}>
-                      {restoreMessage.text}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </section>
-
-        {/* PLAN HISTORY (Premium Feature). In the Clarity 2.0 layout it lives in the Plans tab. */}
-        {memberStatus?.has_subscription && !shell && <PlanHistory />}
-
-        {/* QUICK LINKS GRID */}
-        <nav className="nav-grid">
-          <Link to="/members" className="glass-card nav-item">
-            <div className="nav-icon-box">
-              <MapPinIcon size={18} />
-            </div>
-            <div className="nav-text">
-              <span className="nav-title">Map Dashboard</span>
-              <ArrowRightIcon size={14} className="nav-arrow" />
-            </div>
-          </Link>
-
-          {/* Clarity 2.0: the camera took Library's tab; lures also open from any lure photo */}
-          <Link to="/lure-library" className="glass-card nav-item">
-            <div className="nav-icon-box">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
-                strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z" /><path d="M4 20.5A2.5 2.5 0 016.5 18H20v3H6.5" />
-              </svg>
-            </div>
-            <div className="nav-text">
-              <span className="nav-title">Lure Library</span>
-              <ArrowRightIcon size={14} className="nav-arrow" />
-            </div>
-          </Link>
-
-          <Link to="/faq" className="glass-card nav-item">
-            <div className="nav-icon-box">
-              <HelpCircleIcon size={18} />
-            </div>
-            <div className="nav-text">
-              <span className="nav-title">Support & FAQ</span>
-              <ArrowRightIcon size={14} className="nav-arrow" />
-            </div>
-          </Link>
-        </nav>
-
-        {/* PREFERENCES SECTION */}
-        <section className="glass-card preferences-card">
-          <h2 className="preferences-title">Preferences</h2>
-
-          <div className="preference-row">
-            <div className="preference-label">
-              <span className="preference-name">Clarity 2.0 layout (preview)</span>
-              <span className="preference-desc">New layout: map-first Explore, Plans, Fish, Insights and Camera tabs</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={shellPref}
-              onChange={(e) => { setNewShell(e.target.checked); setShellPref(e.target.checked); }}
-              aria-label="Use the Clarity 2.0 layout"
-              style={{ width: 22, height: 22, accentColor: "#328BDC" }}
-            />
-          </div>
-
-          {shell && (
-            <div className="preference-row">
-              <div className="preference-label">
-                <span className="preference-name">Home layout</span>
-                <span className="preference-desc">{PRESETS.find((p) => p.id === homePreset)?.description}</span>
-              </div>
-              <select value={homePreset} className="preference-select" aria-label="Lake Home layout"
-                onChange={(e) => { setPreset(e.target.value as Preset); setHomePreset(e.target.value as Preset); }}>
-                {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              </select>
-            </div>
-          )}
-
-          {shell && (
-            <div className="preference-row">
-              <div className="preference-label">
-                <span className="preference-name">Fishfinder review (preview)</span>
-                <span className="preference-desc">Import Deeper scans and review passes worth revisiting</span>
-              </div>
-              <input type="checkbox" checked={discoveryPref}
-                onChange={(e) => { setDiscovery(e.target.checked); setDiscoveryPref(e.target.checked); }}
-                aria-label="Use fishfinder review" style={{ width: 22, height: 22, accentColor: "#328BDC" }} />
-            </div>
-          )}
-
-          <div className="preference-row">
-            <div className="preference-label">
-              <span className="preference-name">Map Style</span>
-              <span className="preference-desc">Choose your preferred map appearance</span>
-            </div>
-            <select
-              value={mapStyle}
-              onChange={handleMapStyleChange}
-              className="preference-select"
-            >
-              {MAPBOX_STYLES.map((style) => (
-                <option key={style.value} value={style.value}>
-                  {style.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </section>
-
-        {/* YOUR DATA: download, delete account (App Store 5.1.1(v)) */}
-        <YourData getToken={getToken} onDeleted={async () => {
-          const acct = getAccount();
-          await signOut();
-          forgetAccountOnDevice(acct);
-          navigate("/");
-        }} />
-
-        {/* FOOTER ACTIONS */}
-        <footer className="account-footer">
-          <button onClick={handleSignOut} className="sign-out-btn">
-            <LogOutIcon size={16} />
-            <span>Sign Out</span>
+      <div className="c2-acct-flat">
+        {isNativePlatform() && (
+          <button className="c2-acct-row" onClick={handleRestorePurchases} disabled={isRestoring}>
+            <span className="c2-acct-row__icon"><RestoreIcon /></span>
+            <span className="c2-acct-row__label">{isRestoring ? "Restoring…" : "Restore Purchases"}</span>
+            <Chevron size={18} color="var(--muted)" />
           </button>
-          <p className="support-text">
-            Bass Clarity &copy; 2026.{" "}
-            <a href="mailto:bassclarity@gmail.com">Contact Support</a>
-          </p>
-        </footer>
+        )}
+        {isPro && !isNativePlatform() && <Row icon={<BillIcon />} label="Manage subscription" onClick={handleManageSubscription} />}
+        {isPro && isNativePlatform() && <Row icon={<BillIcon />} label="Billing support" href="mailto:bassclarity@gmail.com?subject=Subscription%20Support" />}
+      </div>
+      {restoreMessage && <p role="status" className={`c2-acct-note${restoreMessage.type === "error" ? " is-error" : " is-ok"}`}>{restoreMessage.text}</p>}
+
+      {/* In the 1.0 layout, plan history still lives here (2.0: the Plans tab). */}
+      {memberStatus?.has_subscription && !shell && <PlanHistory />}
+
+      <div className="c2-acct__section">Preferences</div>
+      <div className="c2-acct-group">
+        {shellRows && <Row icon={<GridIcon />} label="Home layout" value={presetLabel} onClick={() => setView("home")} />}
+        <Row icon={<MapFoldIcon />} label="Map style" value={MAP_STYLES[mapIdx].label} onClick={() => setView("map")} />
       </div>
 
-      <style>{`
-        /* Reduced top padding from 100px to 80px */
-        .account-page { 
-          min-height: 100vh; 
-          background: #070708; 
-          color: #fff; 
-          padding: 80px 24px 60px; 
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }
-        .account-container { max-width: 600px; margin: 0 auto; }
-        
-        .account-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; }
-        .header-title { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
-        .header-email { color: rgba(255,255,255,0.4); font-size: 0.9rem; margin: 4px 0 0; }
+      <div className="c2-acct__section">More</div>
+      <div className="c2-acct-group">
+        <Row icon={<Book size={22} />} label="Library" value="Lures & targets" to="/lure-library" />
+        <Row icon={<HelpIcon />} label="Help & FAQ" to="/faq" />
+        <Row icon={<FlaskIcon />} label="Labs" value="Previews" onClick={() => setView("labs")} />
+      </div>
 
-        .pro-badge { 
-          display: flex; align-items: center; gap: 6px; 
-          background: rgba(74, 144, 226, 0.1); border: 1px solid rgba(74, 144, 226, 0.3); 
-          padding: 6px 12px; border-radius: 100px; color: #4A90E2; 
-          font-size: 0.7rem; font-weight: 800; letter-spacing: 0.05em; 
-        }
+      <div className="c2-acct__section">Your data</div>
+      <div className="c2-acct-group"><DownloadDataRow getToken={getToken} /></div>
 
-        .glass-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 20px; transition: all 0.2s ease; }
-        .main-card { padding: 28px; margin-bottom: 24px; }
-        
-        .card-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
-        .label { font-size: 0.75rem; color: rgba(255,255,255,0.4); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 4px; }
-        .plan-name { font-size: 1.1rem; font-weight: 700; color: rgba(255,255,255,0.8); }
-        .text-blue { color: #4A90E2 !important; }
+      <button className="c2-acct__signout" onClick={handleSignOut}>Sign out</button>
 
-        .upsell-container { background: rgba(0,0,0,0.2); border-radius: 16px; padding: 24px; }
-        .benefit-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
-        .benefit-item { display: flex; align-items: center; gap: 12px; font-size: 0.85rem; color: rgba(255,255,255,0.75); }
-        .check-box { color: #4A90E2; display: flex; align-items: center; }
-        
-        .upgrade-btn { 
-          display: block; width: 100%; padding: 14px; 
-          background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%); 
-          color: #fff; border-radius: 12px; text-align: center; text-decoration: none; 
-          font-weight: 700; font-size: 0.95rem; transition: transform 0.2s;
-          box-shadow: 0 8px 24px rgba(74, 144, 226, 0.2);
-        }
-        .upgrade-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
-        .upsell-footer { text-align: center; font-size: 0.75rem; color: rgba(255,255,255,0.3); margin-top: 12px; }
+      <DeleteAccountRow getToken={getToken} onDeleted={async () => {
+        const acct = getAccount();
+        await signOut();
+        forgetAccountOnDevice(acct);
+        navigate("/");
+      }} />
 
-        .subscription-details { border-top: 1px solid rgba(255,255,255,0.06); padding-top: 24px; }
-        .detail-row { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 16px; }
-        .value { font-weight: 600; color: rgba(255,255,255,0.9); }
-        .manage-link { 
-          width: 100%; margin-top: 12px; padding: 14px; 
-          background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); 
-          color: #fff; border-radius: 12px; font-size: 0.85rem; font-weight: 600; cursor: pointer; 
-          transition: background 0.2s;
-        }
-        .manage-link:hover { background: rgba(255,255,255,0.1); }
-
-        .nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
-        .nav-item { padding: 24px; text-decoration: none; display: flex; flex-direction: column; gap: 16px; }
-        .nav-item:hover { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.12); }
-        .nav-icon-box { width: 40px; height: 40px; background: rgba(255,255,255,0.04); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: rgba(255,255,255,0.7); }
-        .nav-text { display: flex; justify-content: space-between; align-items: center; }
-        .nav-title { font-size: 0.9rem; font-weight: 600; color: rgba(255,255,255,0.9); }
-        .nav-arrow { color: rgba(255,255,255,0.2); }
-
-        .account-footer { margin-top: 80px; text-align: center; }
-        .sign-out-btn { background: none; border: none; color: rgba(255,255,255,0.3); display: flex; align-items: center; gap: 8px; margin: 0 auto 24px; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: color 0.2s; }
-        .sign-out-btn:hover { color: #ef4444; }
-        .support-text { font-size: 0.75rem; color: rgba(255,255,255,0.2); }
-        .support-text a { color: inherit; text-decoration: underline; }
-
-        .error-banner { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 12px; padding: 12px 16px; margin-bottom: 24px; color: #f87171; font-size: 0.85rem; }
-
-        .restore-btn {
-          width: 100%; margin-top: 16px; padding: 12px;
-          background: transparent; border: 1px solid rgba(255,255,255,0.15);
-          color: rgba(255,255,255,0.6); border-radius: 10px;
-          font-size: 0.85rem; font-weight: 500; cursor: pointer;
-          transition: all 0.2s;
-        }
-        .restore-btn:hover { border-color: rgba(255,255,255,0.3); color: rgba(255,255,255,0.8); }
-        .restore-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .restore-btn-pro {
-          width: 100%; margin-top: 12px; padding: 12px;
-          background: transparent; border: 1px solid rgba(255,255,255,0.1);
-          color: rgba(255,255,255,0.4); border-radius: 10px;
-          font-size: 0.8rem; font-weight: 500; cursor: pointer;
-          transition: all 0.2s;
-        }
-        .restore-btn-pro:hover { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); }
-        .restore-btn-pro:disabled { opacity: 0.5; cursor: not-allowed; }
-
-        .restore-message { text-align: center; font-size: 0.8rem; margin-top: 12px; padding: 8px 12px; border-radius: 8px; }
-        .restore-message.success { background: rgba(34, 197, 94, 0.1); color: #4ade80; }
-        .restore-message.error { background: rgba(239, 68, 68, 0.1); color: #f87171; }
-
-        .preferences-card { padding: 24px; margin-top: 24px; }
-        .preferences-title { font-size: 1rem; font-weight: 700; margin: 0 0 20px; color: rgba(255,255,255,0.9); }
-        .preference-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-        .preference-label { display: flex; flex-direction: column; gap: 2px; }
-        .preference-name { font-size: 0.9rem; font-weight: 600; color: rgba(255,255,255,0.85); }
-        .preference-desc { font-size: 0.75rem; color: rgba(255,255,255,0.4); }
-        .preference-select {
-          padding: 10px 14px;
-          background: rgba(255,255,255,0.05);
-          border: 1px solid rgba(255,255,255,0.1);
-          border-radius: 10px;
-          color: #fff;
-          font-size: 0.85rem;
-          font-weight: 500;
-          cursor: pointer;
-          min-width: 140px;
-          appearance: none;
-          background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='rgba(255,255,255,0.5)' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
-          background-repeat: no-repeat;
-          background-position: right 12px center;
-          padding-right: 36px;
-        }
-        .preference-select:focus { outline: none; border-color: rgba(74,144,226,0.5); }
-        .preference-select option { background: #1a1a1f; color: #fff; }
-
-        @media (max-width: 600px) {
-          .account-page { padding: 20px 20px 40px; }
-          .header-title { font-size: 1.5rem; }
-          .card-row { flex-direction: column; gap: 12px; align-items: flex-start; }
-        }
-      `}</style>
+      <p className="c2-acct__foot">Clarity © 2026 · <a href="mailto:bassclarity@gmail.com">Contact support</a></p>
     </div>
   );
 }

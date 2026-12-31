@@ -19,13 +19,9 @@ import { Book, Camera, Chevron, Close, Doc, Frame, Layers, Locate, Minus, Pin, P
 import { fitBounds } from "./fish-view";
 import { FishPlanSheet } from "./FishPlanSheet";
 import { DOCK_BOTTOM } from "@/components/finder/FinderOverlay";
+import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 
-export const MAP_STYLES = [
-  { label: "Clarity", url: "mapbox://styles/kaiwenphoenix/cmlssh825005w01s6awzzdncn" },
-  { label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
-  { label: "Outdoors", url: "mapbox://styles/mapbox/outdoors-v12" },
-];
-const STYLE_KEY = "bc_mapbox_style";
+export { MAP_STYLES } from "@/lib/map-style";
 
 type Props = {
   map: mapboxgl.Map | null;
@@ -117,18 +113,11 @@ function LayersSheet({ map, onClose }: { map: mapboxgl.Map | null; onClose: () =
   const s = useSession();
   const layers = useFishLayers();
   const band = useDepthBand();
-  const [style, setStyle] = useState(() => {
-    try {
-      const cur = localStorage.getItem(STYLE_KEY);
-      return Math.max(0, MAP_STYLES.findIndex((x) => x.url === cur));
-    } catch {
-      return 0;
-    }
-  });
+  const [style, setStyle] = useState(mapStyleIndex);
   const pick = (i: number) => {
     if (i === style) return;
     setStyle(i);
-    try { localStorage.setItem(STYLE_KEY, MAP_STYLES[i].url); } catch { /* optional */ }
+    saveMapStyle(i);
     map?.setStyle(MAP_STYLES[i].url);   // overlays redraw themselves on style.load
   };
   const chart = !!s.depthLake;
