@@ -64,7 +64,7 @@ import { getAccount, onAccountChange, queueKey, readScoped, removeScoped, writeS
 import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 import { canAddClips } from "@/lib/highlights/native";
-import { CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
+import { AddVideoButton, CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
@@ -382,78 +382,8 @@ async function fetchWeatherForLocation(
 // =============================================================================
 // CONSTANTS (Lure & Density Configs)
 // =============================================================================
-export const LURE_OPTIONS = [
-  {
-    category: "Horizontal Reaction",
-    value: "shallow crankbait",
-    label: "Shallow Crankbait",
-  },
-  {
-    category: "Horizontal Reaction",
-    value: "mid crankbait",
-    label: "Mid Crankbait",
-  },
-  {
-    category: "Horizontal Reaction",
-    value: "deep crankbait",
-    label: "Deep Crankbait",
-  },
-  {
-    category: "Horizontal Reaction",
-    value: "lipless crankbait",
-    label: "Lipless Crankbait",
-  },
-  {
-    category: "Horizontal Reaction",
-    value: "flat-sided crankbait",
-    label: "Flat-sided Crankbait",
-  },
-  {
-    category: "Horizontal Reaction",
-    value: "chatterbait",
-    label: "Chatterbait",
-  },
-  { category: "Horizontal Reaction", value: "swim jig", label: "Swim Jig" },
-  {
-    category: "Horizontal Reaction",
-    value: "spinnerbait",
-    label: "Spinnerbait",
-  },
-  { category: "Horizontal Reaction", value: "underspin", label: "Underspin" },
-  {
-    category: "Horizontal Reaction",
-    value: "paddle tail swimbait",
-    label: "Paddle Tail Swimbait",
-  },
-  { category: "Vertical Reaction", value: "jerkbait", label: "Jerkbait" },
-  { category: "Vertical Reaction", value: "blade bait", label: "Blade Bait" },
-  {
-    category: "Vertical Reaction",
-    value: "jighead minnow",
-    label: "Jighead Minnow",
-  },
-  { category: "Bottom Contact", value: "texas rig", label: "Texas Rig" },
-  { category: "Bottom Contact", value: "carolina rig", label: "Carolina Rig" },
-  { category: "Bottom Contact", value: "football jig", label: "Football Jig" },
-  { category: "Bottom Contact", value: "casting jig", label: "Casting Jig" },
-  { category: "Bottom Contact", value: "shaky head", label: "Shaky Head" },
-  { category: "Bottom Contact", value: "ned rig", label: "Ned Rig" },
-  { category: "Finesse", value: "neko rig", label: "Neko Rig" },
-  { category: "Finesse", value: "wacky rig", label: "Wacky Rig" },
-  { category: "Finesse", value: "soft jerkbait", label: "Soft Jerkbait" },
-  { category: "Finesse", value: "dropshot", label: "Dropshot" },
-  { category: "Topwater", value: "walking bait", label: "Walking Bait" },
-  { category: "Topwater", value: "buzzbait", label: "Buzzbait" },
-  { category: "Topwater", value: "whopper plopper", label: "Plopping Bait" },
-  { category: "Topwater", value: "wake bait", label: "Wake Bait" },
-  {
-    category: "Topwater",
-    value: "hollow body frog",
-    label: "Hollow Body Frog",
-  },
-  { category: "Topwater", value: "popping frog", label: "Popping Frog" },
-  { category: "Topwater", value: "popper", label: "Popper" },
-];
+import { LURE_OPTIONS } from "@/data/lure-options";
+export { LURE_OPTIONS };
 const LURE_GROUPS = LURE_OPTIONS.reduce(
   (acc, lure) => {
     if (!acc[lure.category]) acc[lure.category] = [];
@@ -2976,6 +2906,8 @@ export function CatchFormView({
   const [choosingSpecies, setChoosingSpecies] = useState(false);
   const d2 = (iso: string) => { const x = new Date(iso); return `${x.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${formatCatchTime(iso)}`; };
   const canAddClipsHere = canAddClips();
+  const addClip = (c: EditedClip) => { setClips((l) => [...l, c]); applyVideoMeta(c); };
+  const clipContext = () => catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) });
 
   // ---- Log a catch (Dec 31 2026, ChatGPT catch boards 01–04 and 12): photo card, then lure · weight ·
   // species, then More details (colour, length, time, location and conditions, notes, video).
@@ -3093,16 +3025,28 @@ export function CatchFormView({
             <strong>Add a photo</strong>
             <span>Use its time and location when available</span>
           </button>
-          {!galleryOnly && (
+          {(!galleryOnly || canAddClipsHere) && (
             <div className="c2-cform__srcs">
-              <button type="button" className="c2-cform__src" onClick={(e) => handlePhotoButtonClick(e, "camera")}><CameraIcon size={22} /> Camera</button>
+              {!galleryOnly && <button type="button" className="c2-cform__src" onClick={(e) => handlePhotoButtonClick(e, "camera")}><CameraIcon size={22} /> Camera</button>}
               <button type="button" className="c2-cform__src" onClick={(e) => handlePhotoButtonClick(e, "library")}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 17l-5-5-9 8" /></svg>
-                Photo library
+                {galleryOnly ? "Photo" : "Library"}
               </button>
+              {canAddClipsHere && clips.length === 0 && <AddVideoButton className="c2-cform__src" context={clipContext()} photoTime={caughtAt} onClip={addClip} />}
             </div>
           )}
         </>
+      )}
+
+      {/* Video (Pro, iOS): on the photo step, not folded under More details (Kevin, Dec 31). A video-only
+          catch takes its time, place and weather from the movie. */}
+      {canAddClipsHere && (photoPreview || clips.length > 0) && (
+        <div className="c2-cform__clips">
+          <FormClips clips={clips} onAdd={addClip}
+            onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
+            onReplace={(o, n) => { discardClip(o); setClips((l) => l.map((x) => (x.mediaId === o.mediaId ? n : x))); }}
+            context={clipContext()} photoTime={caughtAt} />
+        </div>
       )}
 
       <div className="c2-acct-group c2-cform__main">
@@ -3167,16 +3111,6 @@ export function CatchFormView({
           </div>
           <div className="c2-lib__eyebrow">Notes</div>
           <textarea className="c2-cform__notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Structure, technique, conditions…" rows={3} />
-          {canAddClipsHere && (
-            <div style={{ marginTop: 14 }}>
-              <FormClips clips={clips}
-                onAdd={(c) => { setClips((l) => [...l, c]); applyVideoMeta(c); }}
-                onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
-                onReplace={(o, n) => { discardClip(o); setClips((l) => l.map((x) => (x.mediaId === o.mediaId ? n : x))); }}
-                context={catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) })}
-                photoTime={caughtAt} />
-            </div>
-          )}
         </>
       )}
 

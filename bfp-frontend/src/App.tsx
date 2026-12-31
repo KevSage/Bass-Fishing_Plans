@@ -39,9 +39,7 @@ import { About } from "./pages/About";
 import { Subscribe } from "./pages/Subscribe";
 // import { PreviewEnhanced } from "./pages/Preview";
 import { Members } from "./pages/Members";
-import { Insights } from "./pages/Insights";
 import { InsightsHome } from "./pages/InsightsHome";
-import { Journey } from "./pages/Journey";
 // import { HowToUse } from "./pages/HowToUse";
 import { FAQ } from "./pages/FAQ";
 import SignInPage from "./pages/SignIn";
@@ -205,8 +203,8 @@ export default function App() {
         <Route path="/sign-up/verify-email-address" element={<VerifyEmail />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/insights" element={<InsightsHome />} />
-        <Route path="/insights/all" element={<Insights />} />
-        <Route path="/journey" element={<Journey />} />
+        <Route path="/insights/all" element={<Navigate to="/insights" replace />} />
+        <Route path="/journey" element={<InsightsHome key="journey" />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
         {/* Discovery: fishfinder import + review passes (shell + discovery switches; server: DISCOVERY_ENABLED) */}
