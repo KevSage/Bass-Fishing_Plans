@@ -968,3 +968,15 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-lib__search:focus-within { border-color: rgba(57, 191, 255, 0.55); }
 .c2-lib__empty .c2-btn--primary { background: var(--lib-accent); color: #04121E; }
 .c2-lib__empty .c2-btn--secondary { border-color: var(--lib-line); background: var(--lib-card); color: var(--lib-accent); }
+/* Target photos sit in the ink like the lure stone: every edge fades, the grade drops to the page's
+   darkness, and the example label stays small. (Kevin, Dec 30: the bright, hard-edged photo jarred.) */
+.c2-detail__hero--photo { aspect-ratio: 2 / 1; margin-top: 2px; }
+.c2-detail__hero--photo img { filter: brightness(0.78) saturate(0.8) contrast(1.06);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 26%, #000 62%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 26%, #000 62%, transparent 100%), linear-gradient(90deg, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-composite: intersect; }
+.c2-detail__example { bottom: 18%; padding: 3px 9px; border-radius: 10px; font-size: var(--fs-caption2); font-weight: 600;
+  background: rgba(8, 15, 24, 0.6); color: rgba(238, 242, 247, 0.82); }
+.c2-detail__lurethumb { -webkit-mask-image: radial-gradient(ellipse 62% 62% at 50% 50%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 62% 62% at 50% 50%, #000 45%, transparent 100%); }
