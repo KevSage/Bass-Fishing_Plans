@@ -26,11 +26,17 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
         CAPPluginMethod(name: "upload", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "network", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "downloadClip", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "renderShare", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancelShare", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "shareFile", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearShare", returnType: CAPPluginReturnPromise),
     ]
 
     private var pendingPick: CAPPluginCall?
     private var pendingPhotos: CAPPluginCall?
     private var exporters: [String: ClipExporter] = [:]
+    private var sharer: ShareRenderer?
     private let monitor = NWPathMonitor()
     private var path: NWPath?
 
@@ -48,12 +54,14 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
     }
     private static var sources: URL { folder(.cachesDirectory, "highlight-src") }
     private static var clips: URL { folder(.applicationSupportDirectory, "highlights") }
+    /// Share copies (Share video): removed when the share flow ends or the next one starts.
+    private static var shares: URL { folder(.cachesDirectory, "highlight-share") }
 
     /// Only files in our own folders can be read, uploaded or removed.
     private static func ownFile(_ path: String?) -> URL? {
         guard let path, !path.isEmpty else { return nil }
         let url = URL(fileURLWithPath: path).standardizedFileURL
-        let ok = [sources, clips].contains { url.path.hasPrefix($0.standardizedFileURL.path + "/") }
+        let ok = [sources, clips, shares].contains { url.path.hasPrefix($0.standardizedFileURL.path + "/") }
         return ok && FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
@@ -336,6 +344,125 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
     @objc func network(_ call: CAPPluginCall) {
         let p = path ?? monitor.currentPath
         call.resolve(["expensive": p.isExpensive, "constrained": p.isConstrained, "online": p.status == .satisfied])
+    }
+
+    // MARK: - Share video
+
+    /// { url } → { path, webPath }. Fetches an uploaded clip (private, short-lived address) so a
+    /// share copy can be made from it. Lives in Caches/highlight-src until clearShare.
+    @objc func downloadClip(_ call: CAPPluginCall) {
+        guard let s = call.getString("url"), let url = URL(string: s), url.scheme == "https" else {
+            call.reject("Bad clip address"); return
+        }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 60
+        URLSession.shared.downloadTask(with: request) { tmp, response, error in
+            if let error {
+                let ns = error as NSError
+                call.reject(ns.domain == NSURLErrorDomain && ns.code == NSURLErrorNotConnectedToInternet
+                            ? "No connection" : "Couldn't get the clip: \(error.localizedDescription)", "offline"); return
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            guard let tmp, (200..<300).contains(status) else { call.reject("Couldn't get the clip (HTTP \(status))", status == 403 ? "expired" : nil); return }
+            let dest = Self.sources.appendingPathComponent("dl_\(UUID().uuidString).mp4")
+            do {
+                try FileManager.default.moveItem(at: tmp, to: dest)
+                call.resolve(["path": dest.path, "webPath": self.web(dest) ?? ""])
+            } catch {
+                call.reject(Self.diskMessage(error), Self.isOutOfSpace(error) ? "disk_full" : nil)
+            }
+        }.resume()
+    }
+
+    /// Makes the share copy. { path, width, height, fg: {x,y,w,h}, blur, audio, closing,
+    /// layers: [{ png (base64), start, end, fadeIn, fadeOut }], closingPng? }
+    /// → { path, webPath, bytes, duration, width, height, audio }. Emits "shareProgress" { progress }.
+    /// Rejects with code "disk_full", "cancelled" or "failed".
+    @objc func renderShare(_ call: CAPPluginCall) {
+        guard let src = Self.ownFile(call.getString("path")) else { call.reject("Clip not found", "failed"); return }
+        let w = call.getInt("width") ?? 0, h = call.getInt("height") ?? 0
+        guard w >= 2, h >= 2, w <= 3840, h <= 3840, let fg = call.getObject("fg") else { call.reject("Bad size", "failed"); return }
+        func num(_ o: JSObject, _ k: String) -> CGFloat { CGFloat((o[k] as? Double) ?? Double((o[k] as? Int) ?? 0)) }
+        var layers: [ShareRenderer.Layer] = []
+        for o in call.getArray("layers", JSObject.self) ?? [] {
+            guard let b64 = o["png"] as? String, let data = Data(base64Encoded: b64), let img = ShareRenderer.overlay(png: data) else { continue }
+            layers.append(.init(image: img, start: Double(num(o, "start")), end: Double(num(o, "end")),
+                                fadeIn: Double(num(o, "fadeIn")), fadeOut: Double(num(o, "fadeOut"))))
+        }
+        let closing = max(0, min(call.getDouble("closing") ?? 0, 3))
+        let closingImg = call.getString("closingPng").flatMap { Data(base64Encoded: $0) }.flatMap { ShareRenderer.overlay(png: $0) }
+        let recipe = ShareRenderer.Recipe(
+            width: w, height: h,
+            fg: CGRect(x: num(fg, "x"), y: num(fg, "y"), width: num(fg, "w"), height: num(fg, "h")),
+            blurBackground: call.getBool("blur") ?? false, audio: call.getBool("audio") ?? false,
+            closing: closingImg == nil ? 0 : closing, layers: layers, closingLayer: closingImg)
+        // One share at a time; a new one clears the last copy
+        sharer?.cancel()
+        try? FileManager.default.removeItem(at: Self.shares)
+        let dir = Self.shares.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let out = dir.appendingPathComponent("Clarity catch.mp4")
+        let renderer = ShareRenderer()
+        sharer = renderer
+        Task {
+            defer { if self.sharer === renderer { self.sharer = nil } }
+            do {
+                let r = try await renderer.render(source: src, recipe: recipe, to: out) { p in
+                    self.notifyListeners("shareProgress", data: ["progress": p])
+                }
+                call.resolve(["path": r.url.path, "webPath": self.web(r.url) ?? "", "bytes": r.bytes, "duration": r.duration,
+                              "width": r.width, "height": r.height, "audio": r.audio])
+            } catch ShareRenderer.ShareError.cancelled {
+                try? FileManager.default.removeItem(at: dir)
+                call.reject("Cancelled", "cancelled")
+            } catch ShareRenderer.ShareError.diskFull {
+                try? FileManager.default.removeItem(at: dir)
+                call.reject("More space needed", "disk_full")
+            } catch {
+                try? FileManager.default.removeItem(at: dir)
+                call.reject(error.localizedDescription, Self.isOutOfSpace(error) ? "disk_full" : "failed")
+            }
+        }
+    }
+
+    @objc func cancelShare(_ call: CAPPluginCall) {
+        sharer?.cancel()
+        call.resolve()
+    }
+
+    /// { path } → { completed, activity }. The iOS share sheet for a finished share copy.
+    /// Closing the sheet doesn't mean it was posted anywhere.
+    @objc func shareFile(_ call: CAPPluginCall) {
+        guard let file = Self.ownFile(call.getString("path")),
+              file.path.hasPrefix(Self.shares.standardizedFileURL.path + "/") else { call.reject("Share copy not found"); return }
+        DispatchQueue.main.async {
+            guard let vc = self.bridge?.viewController else { call.reject("No screen"); return }
+            let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { activity, completed, _, error in
+                if let error { call.reject(error.localizedDescription); return }
+                call.resolve(["completed": completed, "activity": activity?.rawValue ?? ""])
+            }
+            if let pop = sheet.popoverPresentationController {
+                pop.sourceView = vc.view
+                pop.sourceRect = CGRect(x: vc.view.bounds.midX, y: vc.view.bounds.maxY - 80, width: 1, height: 1)
+            }
+            vc.present(sheet, animated: true)
+        }
+    }
+
+    /// Removes share copies and clips fetched for sharing.
+    @objc func clearShare(_ call: CAPPluginCall) {
+        sharer?.cancel()
+        try? FileManager.default.removeItem(at: Self.shares)
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: Self.sources.path) {
+            for n in names where n.hasPrefix("dl_") { try? FileManager.default.removeItem(at: Self.sources.appendingPathComponent(n)) }
+        }
+        call.resolve()
+    }
+
+    private static func isOutOfSpace(_ error: Error) -> Bool {
+        let ns = error as NSError
+        return ns.domain == NSCocoaErrorDomain && ns.code == NSFileWriteOutOfSpaceError
     }
 
     private static func diskMessage(_ error: Error) -> String {
