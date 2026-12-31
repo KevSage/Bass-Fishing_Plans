@@ -1051,3 +1051,68 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-pagehead.is-shell { margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 56px)); padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
 .c2-pagehead .c2-lib__head { padding-bottom: 2px; }
 .c2-pagehead .c2-lib__title { font-size: var(--fs-large); }
+
+/* ── Catch details and its shareable card (Dec 30 2026, in ChatGPT's 2.0 language) ──────────
+   The card is captured with html2canvas for Share, so it uses gradients and background images
+   only (no CSS masks or blend modes inside .c2-cd__card). */
+.c2-cd { --cd-accent: #39BFFF; --cd-line: #233444; --cd-card: #111C28;
+  position: relative; display: flex; flex-direction: column; min-height: 100%; background: var(--ink); color: var(--text); overflow-y: auto;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+.c2-cd__bar { position: absolute; top: 0; left: 0; right: 0; z-index: 30; display: flex; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter) 0; pointer-events: none; }
+.c2-cd__bar > * { pointer-events: auto; }
+.c2-cd__iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 20px; color: #fff;
+  background: rgba(8, 15, 24, 0.55); border: 1px solid rgba(238, 242, 247, 0.18); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.c2-cd__menuwrap { position: relative; }
+.c2-cd__menu { position: absolute; right: 0; top: 48px; min-width: 170px; padding: 4px; border-radius: 14px; background: #121E2A;
+  border: 1px solid var(--cd-line); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); }
+.c2-cd__menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px;
+  color: var(--text); font-size: var(--fs-subhead); text-align: left; }
+.c2-cd__menu button.is-danger { color: #F87171; }
+
+.c2-cd__card { position: relative; background: var(--ink); }
+.c2-cd__hero { position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; background: var(--ink); }
+.c2-cd__hero.is-lure { aspect-ratio: 3 / 2; margin-top: calc(env(safe-area-inset-top, 0px) + 40px); }
+.c2-cd__photo { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.c2-cd__lureimg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.c2-cd__blank { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(238, 242, 247, 0.25); }
+.c2-cd__fade { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(8, 15, 24, 0.55) 0%, rgba(8, 15, 24, 0) 18%, rgba(8, 15, 24, 0) 46%, rgba(8, 15, 24, 0.82) 78%, #080F18 100%),
+    linear-gradient(90deg, rgba(8, 15, 24, 0.35) 0%, rgba(8, 15, 24, 0) 12%, rgba(8, 15, 24, 0) 88%, rgba(8, 15, 24, 0.35) 100%); }
+.c2-cd__headline { position: absolute; left: var(--gutter); right: var(--gutter); bottom: 14px; display: flex; flex-direction: column; gap: 2px; }
+.c2-cd__eyebrow, .c2-cd__label { color: var(--cd-accent); font-size: var(--fs-footnote); font-weight: 800; letter-spacing: var(--ls-eyebrow); text-transform: uppercase; }
+.c2-cd__weight { font-size: 40px; font-weight: 800; letter-spacing: var(--ls-display); line-height: var(--lh-tight); text-shadow: 0 2px 18px rgba(8, 15, 24, 0.8); }
+.c2-cd__when { font-size: var(--fs-subhead); color: #D9E3EC; }
+
+.c2-cd__body { padding: 6px var(--gutter) 14px; }
+.c2-cd__lure { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.c2-cd__lurethumb { display: block; width: 112px; flex: none; aspect-ratio: 2 / 1; overflow: hidden; border-radius: 10px; }
+.c2-cd__lurethumb > * { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; display: block; }
+.c2-cd__luretext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c2-cd__luretext strong { font-size: var(--fs-title3); font-weight: 800; }
+.c2-cd__luretext span { font-size: var(--fs-subhead); color: var(--muted); }
+.c2-cd__conds { margin-top: 18px; }
+.c2-cd__tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.c2-cd__tile { display: flex; flex-direction: column; gap: 1px; padding: 10px 12px; border-radius: 14px; background: var(--cd-card); border: 1px solid var(--cd-line); }
+.c2-cd__tile span { font-size: var(--fs-caption); font-weight: 700; color: var(--muted); }
+.c2-cd__tile strong { font-size: var(--fs-title3); font-weight: 800; }
+.c2-cd__tile small { font-size: var(--fs-caption); color: var(--muted); }
+.c2-cd__note { margin: 8px 0 0; font-size: var(--fs-footnote); color: var(--muted); }
+.c2-cd__place { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--cd-card);
+  border: 1px solid var(--cd-line); font-size: var(--fs-headline); font-weight: 700; }
+.c2-cd__place svg { color: var(--cd-accent); flex: none; }
+.c2-cd__brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; font-size: var(--fs-footnote); color: var(--muted); }
+.c2-cd__brand img { width: 22px; height: 22px; border-radius: 6px; }
+.c2-cd__brand strong { color: var(--text); font-weight: 700; }
+
+.c2-cd__actions { display: flex; gap: 10px; padding: 4px var(--gutter) 0; }
+.c2-cd__btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 16px;
+  font-size: var(--fs-headline); font-weight: 700; color: var(--cd-accent); background: var(--cd-card); border: 1px solid var(--cd-line); }
+.c2-cd__btn.is-primary { background: var(--cd-accent); color: #04121E; border-color: var(--cd-accent); }
+.c2-cd__btn:disabled { opacity: 0.6; }
+.c2-cd__section { padding: 18px var(--gutter) 0; }
+.c2-cd__notes { margin: 6px 0 0; font-size: var(--fs-body); line-height: var(--lh-body); color: #D9E3EC; white-space: pre-wrap; }
+.c2-cd__section .c2-hl-section .c2-micro { color: var(--cd-accent); font-size: var(--fs-footnote); font-weight: 800; letter-spacing: var(--ls-eyebrow); }
+.c2-cd__lurethumb { position: relative; }
+.c2-cd__thumbtag { left: 4px; top: auto; bottom: 4px; padding: 1px 5px; font-size: 10px; }
+.c2-cd__herotag { left: auto; right: var(--gutter); top: auto; bottom: 16px; }
