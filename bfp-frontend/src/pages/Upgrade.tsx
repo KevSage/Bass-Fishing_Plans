@@ -432,7 +432,7 @@ export function Upgrade() {
   if (isNative && isCheckingStatus) {
     return (
       <div className="upgrade-page">
-        <PageHead kicker="Clarity Pro" />
+        <PageHead kicker="Bass Clarity Pro" />
         <section className="hero">
           {!shell && <div className="hero-badge">BASS CLARITY PRO</div>}
           <div style={{ padding: "60px 0", textAlign: "center" }}>
@@ -451,7 +451,7 @@ export function Upgrade() {
   if (isAlreadyPro) {
     return (
       <div className="upgrade-page">
-        <PageHead kicker="Clarity Pro" title="You're Pro" lead="You have full access to every Clarity Pro feature. Thank you for being a Pro member." />
+        <PageHead kicker="Bass Clarity Pro" title="You're Pro" lead="You have full access to every Bass Clarity Pro feature. Thank you for being a Pro member." />
         <section className="hero">
           {!shell && (<>
           <div className="hero-badge" style={{ background: "linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(16, 185, 129, 0.2) 100%)", borderColor: "rgba(34, 197, 94, 0.3)", color: "#22c55e" }}>
@@ -525,7 +525,7 @@ export function Upgrade() {
 
   return (
     <div className="upgrade-page">
-      <PageHead kicker="Clarity Pro" title="Fish smarter. Catch more."
+      <PageHead kicker="Bass Clarity Pro" title="Fish smarter. Catch more."
         lead="Fishing plans for your water, live conditions, and patterns from your own catches." />
       {/* HERO SECTION */}
       <section className="hero">
