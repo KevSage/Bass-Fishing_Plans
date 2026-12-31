@@ -312,7 +312,7 @@ function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) =>
                       <img src={icon} alt="" /><em>{cap(tName)}</em>
                     </button>
                   )}
-                  {id && <LureImage id={id} className="c2-timeline__lure" />}
+                  {id && <LureImage id={id} className="c2-timeline__lure" size="small" />}
                 </div>
               )}
             </li>

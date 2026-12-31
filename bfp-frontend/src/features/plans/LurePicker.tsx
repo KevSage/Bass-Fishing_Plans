@@ -80,7 +80,7 @@ export function LurePicker({ initial, onUse, onBack }: { initial: LureChoice; on
                   <div key={id} className={`c2-lurecard${picked ? " is-picked" : ""}`}>
                     <button className="c2-lurecard__pick" onClick={() => choose(id)} aria-pressed={!!picked}
                       aria-label={`${nameOf(id)}${picked ? `, ${picked}` : ""}. Select for ${slot}`}>
-                      <LureImage id={id} loading="lazy" />
+                      <LureImage id={id} loading="lazy" size="small" />
                       <span className="c2-lurecard__name">{nameOf(id)}</span>
                       {picked && <span className="c2-lurecard__tag">{picked}</span>}
                     </button>

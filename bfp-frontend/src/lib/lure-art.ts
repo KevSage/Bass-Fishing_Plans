@@ -11,20 +11,29 @@
 //   null     nothing approved for this lure: the caller keeps today's photo
 //
 // Production shows status "approved" only; development can opt in to "review" (see allowReview).
-// Recolouring is part of the contract but none is approved yet, so nothing is recoloured here.
+// Recolouring (approvedRecolors) is not painted yet, so a finish without its own image is an example.
+//
+// v3 (wet stone): large views draw `full` (plate + shadow + cutout + droplets baked in); small views
+// stack the calm plate (`surfaceSmall`), the multiplied shadow and the dry cutout, without droplets.
 
 export type LureMaster = {
   lure: string; finish: string; file: string; cutout: string; shadow: string;
   bbox: { x: number; y: number; w: number; h: number }; alt: string; phase: number;
   finishRef: string; regions: string[]; status: "review" | "approved" | string; approvedRecolors: string[];
+  droplets?: string;
 };
-export type LureManifest = { version: string; surface: string; finishDefinitions: string; masters: Record<string, LureMaster> };
+export type LureManifest = {
+  version: string; surface: string; surfaceSmall?: string; finishDefinitions: string; masters: Record<string, LureMaster>;
+};
 
 export type LureArt = {
   kind: "exact" | "master" | "example";
   key: string;
   /** Absolute URLs. */
   full: string; cutout: string; shadow: string; surface: string;
+  /** The calm plate for small views (falls back to the main plate). */
+  surfaceSmall: string;
+  droplets: string | null;
   bbox: LureMaster["bbox"];
   alt: string;
   /** The finish the image actually shows. */
@@ -59,6 +68,7 @@ export function resolveLureArt(
     kind: exact ? "exact" : want ? "example" : "master",
     key,
     full: base + m.file, cutout: base + m.cutout, shadow: base + m.shadow, surface: base + manifest.surface,
+    surfaceSmall: base + (manifest.surfaceSmall ?? manifest.surface), droplets: m.droplets ? base + m.droplets : null,
     bbox: m.bbox, alt: m.alt, shownFinish: m.finish,
   };
 }
