@@ -13,7 +13,7 @@ import { darkLurePhoto } from "@/data/lure-photos";
 import { resolveLureArt, type LureArt, type LureManifest } from "@/lib/lure-art";
 
 /** The lure set the app uses. A new delivery gets a new folder and this changes with it. */
-export const CURRENT_LURE_SET = "v2-b2";
+export const CURRENT_LURE_SET = "v3-b2";
 
 let manifest: LureManifest | null = null;
 let loading: Promise<void> | null = null;
@@ -54,33 +54,33 @@ export function useLureImage(lureId: string, finish?: string | null, plastic?: s
   return { src: legacy, alt: LURE_CATALOG[lureId]?.display_name?.split(" (")[0] || "", art: null, example: false };
 }
 
-/** <img> for a lure, with the "Example finish" tag when the picture isn't the asked-for colour. */
-export function LureImage({ id, finish, plastic, className, style, decorative = true, tagClassName = "c2-lure-example", loading: lazy }: {
+/** <img> for a lure, with the "Example finish" tag when the picture isn't the asked-for colour.
+ *  size "small" (Timeline, picker, Library grid): the calm stone, shadow and dry cutout, no droplets.
+ *  size "large" (default: plan hero, Lake Home, lure sheet, Library detail): the full wet picture. */
+export function LureImage({ id, finish, plastic, className, style, decorative = true, tagClassName = "c2-lure-example", loading: lazy, size = "large" }: {
   id: string; finish?: string | null; plastic?: string | null; className?: string; style?: CSSProperties;
-  decorative?: boolean; tagClassName?: string; loading?: "lazy" | "eager";
+  decorative?: boolean; tagClassName?: string; loading?: "lazy" | "eager"; size?: "large" | "small";
 }) {
   const info = useLureImage(id, finish, plastic);
   if (!info.src) return null;
+  if (size === "small" && info.art) {
+    const a = info.art;
+    return (
+      <>
+        <span className={`c2-lurestack c2-lurestack--small ${className || ""}`} style={style}
+          role={decorative ? undefined : "img"} aria-label={decorative ? undefined : a.alt} aria-hidden={decorative || undefined}>
+          <img src={a.surfaceSmall} alt="" loading={lazy} />
+          <img className="c2-lurestack__shadow" src={a.shadow} alt="" loading={lazy} />
+          <img src={a.cutout} alt="" loading={lazy} />
+        </span>
+        {info.example && <span className={tagClassName}>Example finish</span>}
+      </>
+    );
+  }
   return (
     <>
       <img className={className} style={style} src={info.src} alt={decorative ? "" : info.alt} loading={lazy} />
       {info.example && <span className={tagClassName}>Example finish</span>}
     </>
-  );
-}
-
-/** The layered version (surface, multiplied shadow, cutout) for screens that stage the lure on
- *  their own surface, such as a split hero. Falls back to LureImage without an approved master. */
-export function LureLayers({ id, finish, plastic, className }: { id: string; finish?: string | null; plastic?: string | null; className?: string }) {
-  const info = useLureImage(id, finish, plastic);
-  if (!info.art) return info.src ? <img className={className} src={info.src} alt="" /> : null;
-  const a = info.art;
-  return (
-    <span className={`c2-lurestack ${className || ""}`} role="img" aria-label={a.alt}>
-      <img src={a.surface} alt="" />
-      <img className="c2-lurestack__shadow" src={a.shadow} alt="" />
-      <img src={a.cutout} alt="" />
-      {info.example && <span className="c2-lure-example">Example finish</span>}
-    </span>
   );
 }

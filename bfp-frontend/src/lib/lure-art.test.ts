@@ -35,6 +35,19 @@ describe("lure art: which picture to show", () => {
     const a = resolveLureArt(fixture("approved"), "chatterbait", "green pumpkin")!;
     expect(a.full).toBe("/images/lures/test/full/chatterbait__green-pumpkin.webp");
     expect(a.surface).toBe("/images/lures/test/surface/slate.webp");
+    expect(a.surfaceSmall).toBe("/images/lures/test/surface/slate.webp");   // no calm plate: the main one
+    expect(a.droplets).toBe("/images/lures/test/droplets/chatterbait.png");
+  });
+
+  it("uses the calm plate for small views when the set has one", () => {
+    const m = { ...fixture("approved"), surfaceSmall: "surface/calm.webp" };
+    expect(resolveLureArt(m, "chatterbait", null)!.surfaceSmall).toBe("/images/lures/test/surface/calm.webp");
+  });
+
+  it("prefers a direct finish over the master", () => {
+    const m = { ...manifest, masters: Object.fromEntries(Object.entries(manifest.masters).filter(([, x]) => x.lure === "chatterbait")) };
+    expect(resolveLureArt(m, "chatterbait", "white")).toMatchObject({ kind: "exact", shownFinish: "white" });
+    expect(resolveLureArt(m, "chatterbait", null)?.shownFinish).toBe("green pumpkin");   // the master leads
   });
 
   it("returns nothing for other lures, unknown ids and a minnow-rigged dropshot", () => {
@@ -55,12 +68,15 @@ describe("lure art: which picture to show", () => {
 describe("the delivered lure set", () => {
   it("covers the same 30 lures as the app", () => {
     expect(Object.keys(elig).sort()).toEqual(Object.keys(LURE_CATALOG).sort());
+    expect([...new Set(Object.values(manifest.masters).map((m) => m.lure))].sort()).toEqual(Object.keys(LURE_CATALOG).sort());
   });
 
   it("references files that exist, with permitted finishes and known definitions", () => {
     expect(existsSync(`${dir}/${manifest.surface}`)).toBe(true);
+    expect(manifest.surfaceSmall && existsSync(`${dir}/${manifest.surfaceSmall}`)).toBe(true);
     for (const [key, m] of Object.entries(manifest.masters)) {
-      for (const f of [m.file, m.cutout, m.shadow]) expect(existsSync(`${dir}/${f}`), `${key}: ${f}`).toBe(true);
+      for (const f of [m.file, m.cutout, m.shadow, m.droplets!]) expect(existsSync(`${dir}/${f}`), `${key}: ${f}`).toBe(true);
+      for (const r of m.regions) expect(existsSync(`${dir}/mask/${m.lure}/${r}.png`), `${key}: mask ${r}`).toBe(true);
       expect(key).toBe(`${m.lure}__${finishSlug(m.finish)}`);
       expect(elig[m.lure]?.finishes, key).toContain(finishSlug(m.finish));
       expect(finishes.definitions[m.finishRef], key).toBeTruthy();

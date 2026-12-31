@@ -48,7 +48,7 @@ function LureCard({
   return (
     <div className="lure-card" onClick={onClick}>
       <div className="lure-card-image">
-        <LureImage id={lure.id} decorative={false} loading="lazy" />
+        <LureImage id={lure.id} decorative={false} loading="lazy" size="small" />
       </div>
       <div className="lure-card-info">
         <div className="lure-card-name">{lure.display_name}</div>
@@ -628,19 +628,18 @@ export function LureLibrary() {
           transform: translateY(-2px);
         }
 
+        /* Wet-stone pictures fill the frame edge to edge (v3 lure set). */
         .lure-card-image {
-          aspect-ratio: 1;
-          background: rgba(0, 0, 0, 0.3);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 16px;
+          aspect-ratio: 3 / 2;
+          background: #080F18;
+          overflow: hidden;
         }
 
-        .lure-card-image img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
+        .lure-card-image > img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
 
         .lure-card-info {
@@ -736,20 +735,18 @@ export function LureLibrary() {
         }
 
         .lure-modal-image {
-          aspect-ratio: 4/3;
-          background: rgba(255, 255, 255, 0.03);
+          aspect-ratio: 3 / 2;
+          background: #080F18;
           border-radius: 16px;
           margin: 0 20px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          padding: 24px;
+          overflow: hidden;
         }
 
-        .lure-modal-image img {
-          max-width: 100%;
-          max-height: 100%;
-          object-fit: contain;
+        .lure-modal-image > img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+          display: block;
         }
 
         .lure-modal-header {
