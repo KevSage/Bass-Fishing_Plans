@@ -2572,6 +2572,33 @@ export function CatchFormView({
     setShowManualDateTime(snap.showManualDateTime);
   };
 
+  // A video carries its own time and place (Kevin, Dec 30: video catches had no weather or location).
+  // Used only where the catch doesn't have them yet from a photo; never overrides the photo's or the
+  // angler's own entry. With both, that hour's weather is fetched, as for a photo.
+  const applyVideoMeta = (clip: { source?: { capturedAt?: string; latitude?: number; longitude?: number } }) => {
+    const v = clip.source;
+    if (!v) return;
+    const hasPhotoTime = exifStatus === "found-all" || exifStatus === "found-time" || (!!entry && !showManualDateTime);
+    const hasPlace = catchLat != null && catchLng != null;
+    const lat = !hasPlace && v.latitude != null && v.longitude != null ? v.latitude : null;
+    const lng = lat != null ? v.longitude! : null;
+    const at = !hasPhotoTime && v.capturedAt ? v.capturedAt : null;
+    if (lat != null && lng != null) {
+      setCatchLat(lat);
+      setCatchLng(lng);
+      setLocationStatus("exif");
+      setLocSource("photo");
+      checkLakeMatch(lat, lng);
+    }
+    if (at) {
+      setCaughtAt(new Date(at).toISOString());
+      setShowManualDateTime(false);
+    }
+    if (lat != null || at) setExifStatus(lat != null || hasPlace ? "found-all" : "found-time");
+    const wLat = lat ?? catchLat, wLng = lng ?? catchLng, wAt = at ?? (hasPhotoTime ? caughtAt : null);
+    if ((lat != null || at) && wLat != null && wLng != null && wAt) autoFetchWeather(wLat, wLng, new Date(wAt).toISOString());
+  };
+
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -3142,8 +3169,9 @@ export function CatchFormView({
           <div className="catch-form-field">
             <label className="catch-form-label">Videos</label>
             <FormClips clips={clips}
-              onAdd={(c) => setClips((l) => [...l, c])}
+              onAdd={(c) => { setClips((l) => [...l, c]); applyVideoMeta(c); }}
               onRemove={(c) => { discardClip(c); setClips((l) => l.filter((x) => x.mediaId !== c.mediaId)); }}
+              onReplace={(o, n) => { discardClip(o); setClips((l) => l.map((x) => (x.mediaId === o.mediaId ? n : x))); }}
               context={catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) })}
               photoTime={caughtAt} />
           </div>

@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { readScoped, writeScoped, onAccountChange } from "@/lib/account-scope";
 import { VideoHighlight, canAddClips } from "./native";
-import { MediaError, mediaPost, type ClipItem } from "./api";
+import { MediaError, deleteClip, mediaPost, type ClipItem } from "./api";
 
 export type QueuedClip = {
   mediaId: string;
@@ -22,6 +22,8 @@ export type QueuedClip = {
   posterWebPath?: string | null;
   meta: { bytes: number; width: number; height: number; duration: number; trim_start_s: number; trim_end_s: number;
     cover_s: number; audio: boolean; source_capture_at?: string | null };
+  /** A re-trimmed clip replacing one already uploaded: the old one is deleted once this one is up. */
+  replaces?: string | null;
   state: "waiting" | "uploading" | "failed";
   note?: string | null;
   progress?: number;
@@ -116,6 +118,7 @@ async function sendOne(it: QueuedClip): Promise<void> {
     const item: ClipItem = done.item;
     save(items.filter((x) => x.mediaId !== it.mediaId));
     await VideoHighlight.remove({ paths: [it.clipPath, it.posterPath].filter(Boolean) as string[] }).catch(() => {});
+    if (it.replaces) await deleteClip(it.replaces).catch(() => { /* the old clip stays; the angler can delete it */ });
     doneListeners.forEach((fn) => fn(item, it));
   } catch (e) {
     if (e instanceof MediaError && (e.status === 422 || e.status === 413)) patch(it.mediaId, { state: "failed", note: e.message });

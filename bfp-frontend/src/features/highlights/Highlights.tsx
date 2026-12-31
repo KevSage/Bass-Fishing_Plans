@@ -13,7 +13,7 @@ import { VideoHighlight, canAddClips, mayAutoplay, type PickedVideo } from "@/li
 import { deleteClip, featureClip, lakeClip, listClips, type ClipItem } from "@/lib/highlights/api";
 import { dropClip, enqueueClip, onClipUploaded, useHighlightQueue, type QueuedClip } from "@/lib/highlights/queue";
 import { clock } from "@/lib/highlights/trim";
-import { ClipEditor, type EditedClip } from "./ClipEditor";
+import { ClipEditor, editableClip, forgetEditable, type EditedClip } from "./ClipEditor";
 
 const cap = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
@@ -65,8 +65,9 @@ export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn
 }
 
 /** Queue a saved clip for upload to a catch (server id, or the client id of a catch saved offline). */
-export function queueClip(clip: EditedClip, target: { catchId?: string | null; catchClientId?: string | null }) {
+export function queueClip(clip: EditedClip, target: { catchId?: string | null; catchClientId?: string | null }, replaces?: string | null) {
   enqueueClip({
+    replaces: replaces ?? null,
     mediaId: clip.mediaId, catchId: target.catchId ?? null, catchClientId: target.catchClientId ?? null,
     clipPath: clip.exported.path, posterPath: clip.exported.posterPath ?? null, posterWebPath: clip.exported.posterWebPath ?? null,
     meta: clip.meta,
@@ -78,13 +79,25 @@ export function discardClip(clip: EditedClip) {
   void VideoHighlight.remove({ paths: [clip.exported.path, clip.exported.posterPath].filter(Boolean) as string[] }).catch(() => {});
 }
 
+/** Re-trim a clip from its source video (still on the phone until another video is picked). */
+function ReEdit({ mediaId, context, photoTime, onCancel, onDone }: {
+  mediaId: string; context?: string | null; photoTime?: string | null; onCancel: () => void; onDone: (clip: EditedClip) => void;
+}) {
+  const e = editableClip(mediaId);
+  if (!e) return null;
+  return <ClipEditor picked={e.source} initial={e.edit} context={context} photoTime={photoTime} onCancel={onCancel} onDone={onDone} />;
+}
+
 // ---------------------------------------------------------------- catch form
 /** The catch form's Videos: clips trimmed here wait in the form and are queued when the
  *  catch is saved (so cancelling the form never leaves a clip waiting for a catch). */
-export function FormClips({ clips, onAdd, onRemove, context, photoTime }: {
+export function FormClips({ clips, onAdd, onRemove, onReplace, context, photoTime }: {
   clips: EditedClip[]; onAdd: (c: EditedClip) => void; onRemove: (c: EditedClip) => void;
+  /** A clip trimmed again: swap it in (the old export is discarded by the caller). */
+  onReplace?: (old: EditedClip, next: EditedClip) => void;
   context?: string | null; photoTime?: string | null;
 }) {
+  const [editing, setEditing] = useState<EditedClip | null>(null);
   if (!canAddClips()) return null;
   return (
     <div className="c2 c2-hl-form">
@@ -92,14 +105,19 @@ export function FormClips({ clips, onAdd, onRemove, context, photoTime }: {
         <div className="c2-cliprow">
           {clips.map((c) => (
             <div key={c.mediaId} className="c2-clipthumb-wrap">
-              <ClipThumb poster={c.exported.posterWebPath} duration={c.meta.duration} label={`${clock(c.meta.duration)} clip`} />
+              <ClipThumb poster={c.exported.posterWebPath} duration={c.meta.duration} label={`${clock(c.meta.duration)} clip. Trim again`}
+                onClick={onReplace && editableClip(c.mediaId) ? () => setEditing(c) : undefined} />
               <button type="button" className="c2-link" onClick={() => onRemove(c)}>Remove</button>
             </div>
           ))}
         </div>
       )}
       <AddVideoButton context={context} photoTime={photoTime} onClip={onAdd} />
-      {clips.length > 0 && <p className="c2-caption">Uploads after you save the catch, when you have signal.</p>}
+      {clips.length > 0 && <p className="c2-caption">Tap a clip to trim it again. Uploads after you save the catch, when you have signal.</p>}
+      {editing && (
+        <ReEdit mediaId={editing.mediaId} context={context} photoTime={photoTime} onCancel={() => setEditing(null)}
+          onDone={(next) => { const old = editing; setEditing(null); forgetEditable(old.mediaId); onReplace?.(old, next); }} />
+      )}
     </div>
   );
 }
@@ -123,8 +141,10 @@ export function ClipThumb({ poster, duration, state, note, progress, onClick, la
   );
 }
 
-export function ClipPlayer({ item, onClose, onChanged, onOpenCatch }: {
+export function ClipPlayer({ item, onClose, onChanged, onOpenCatch, onTrimAgain }: {
   item: ClipItem; onClose: () => void; onChanged?: () => void; onOpenCatch?: (catchId: string) => void;
+  /** Shown when this clip's source video is still on the phone. */
+  onTrimAgain?: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -146,6 +166,12 @@ export function ClipPlayer({ item, onClose, onChanged, onOpenCatch }: {
         {onOpenCatch && <button className="c2-btn c2-btn--outline c2-clipplayer__catch" onClick={() => onOpenCatch(item.catch_id)}>View catch</button>}
         {menu && (
           <div className="c2-clipplayer__menu">
+            {onTrimAgain && (
+              <button className="c2-list-row" disabled={busy} onClick={() => { setMenu(false); onTrimAgain(); }}>
+                <span className="c2-list-row__body"><span className="c2-list-row__title">Trim again</span>
+                  <span className="c2-list-row__sub">Change the start, end, cover or sound</span></span>
+              </button>
+            )}
             <button className="c2-list-row" disabled={busy} onClick={() => run(() => featureClip(item.id, !item.featured))}>
               <span className="c2-list-row__body"><span className="c2-list-row__title">{item.featured ? "Stop featuring on this lake" : "Feature on this lake"}</span>
                 <span className="c2-list-row__sub">Shown first on Lake Home</span></span>
@@ -169,6 +195,7 @@ export function CatchHighlights({ catchId, clientId, context, photoTime }: {
   const queue = useHighlightQueue();
   const [items, setItems] = useState<ClipItem[]>([]);
   const [open, setOpen] = useState<ClipItem | null>(null);
+  const [reedit, setReedit] = useState<{ mediaId: string; uploaded: boolean } | null>(null);
   const realId = catchId && !catchId.startsWith("offline-") ? catchId : null;
   const load = useCallback(async () => {
     if (!realId) return;
@@ -190,7 +217,8 @@ export function CatchHighlights({ catchId, clientId, context, photoTime }: {
           {mine.map((q) => (
             <div key={q.mediaId} className="c2-clipthumb-wrap">
               <ClipThumb poster={q.posterWebPath} duration={q.meta.duration} state={q.state} note={q.note} progress={q.progress}
-                label={q.state === "failed" ? `Clip not uploaded: ${q.note || ""}` : "Clip waiting to upload"} />
+                label={q.state === "failed" ? `Clip not uploaded: ${q.note || ""}` : "Clip waiting to upload. Trim again"}
+                onClick={q.state !== "uploading" && editableClip(q.mediaId) ? () => setReedit({ mediaId: q.mediaId, uploaded: false }) : undefined} />
               {q.state === "failed" && <button className="c2-link" onClick={() => void dropClip(q.mediaId)}>Remove</button>}
             </div>
           ))}
@@ -201,7 +229,18 @@ export function CatchHighlights({ catchId, clientId, context, photoTime }: {
       )}
       <AddVideoButton context={context} photoTime={photoTime}
         onClip={(clip) => queueClip(clip, { catchId: realId, catchClientId: clientId })} />
-      {open && <ClipPlayer item={open} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <ClipPlayer item={open} onClose={() => setOpen(null)} onChanged={load}
+        onTrimAgain={editableClip(open.id) ? () => { const id = open.id; setOpen(null); setReedit({ mediaId: id, uploaded: true }); } : undefined} />}
+      {reedit && (
+        <ReEdit mediaId={reedit.mediaId} context={context} photoTime={photoTime} onCancel={() => setReedit(null)}
+          onDone={(next) => {
+            const { mediaId: oldId, uploaded } = reedit;
+            setReedit(null);
+            forgetEditable(oldId);
+            if (uploaded) queueClip(next, { catchId: realId, catchClientId: clientId }, oldId);   // old clip deleted once this is up
+            else { void dropClip(oldId); queueClip(next, { catchId: realId, catchClientId: clientId }); }
+          }} />
+      )}
     </div>
   );
 }

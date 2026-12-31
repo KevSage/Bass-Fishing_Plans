@@ -16,12 +16,23 @@ export type EditedClip = {
   exported: ExportedClip;
   meta: { bytes: number; width: number; height: number; duration: number; trim_start_s: number; trim_end_s: number;
     cover_s: number; audio: boolean; source_capture_at?: string | null };
+  /** The source video and the choices made, so the clip can be opened again and re-trimmed while the
+   *  source is still on the phone (the next pick replaces it). Also its time and place. */
+  source?: PickedVideo;
+  edit?: { trim: Trim; cover: number; audio: boolean };
 };
+
+/** Clips that can be re-trimmed this session, by media id (survives the form/queue hand-off). */
+const editable = new Map<string, { source: PickedVideo; edit: { trim: Trim; cover: number; audio: boolean } }>();
+export const editableClip = (mediaId: string) => editable.get(mediaId) || null;
+export const forgetEditable = (mediaId: string) => { editable.delete(mediaId); };
 
 type Drag = { kind: "start" | "end" | "slide" | "seek"; x0: number; t0: Trim } | null;
 
-export function ClipEditor({ picked, context, photoTime, onCancel, onDone }: {
+export function ClipEditor({ picked, context, photoTime, onCancel, onDone, initial }: {
   picked: PickedVideo;
+  /** Re-editing: start from the clip's current trim, cover and sound. */
+  initial?: { trim: Trim; cover: number; audio: boolean } | null;
   context?: string | null;          // "Largemouth · 3.2 lb · Dec 20"
   photoTime?: string | null;        // ISO time the catch photo was taken
   onCancel: () => void;
@@ -29,9 +40,9 @@ export function ClipEditor({ picked, context, photoTime, onCancel, onDone }: {
 }) {
   const dur = picked.duration;
   const marker = useMemo(() => markerSeconds(picked.capturedAt, photoTime, dur), [picked.capturedAt, photoTime, dur]);
-  const [trim, setTrim] = useState<Trim>(() => defaultTrim(dur, marker));
-  const [cover, setCover] = useState<number>(() => defaultTrim(dur, marker).start + 0.5);
-  const [audio, setAudio] = useState(true);
+  const [trim, setTrim] = useState<Trim>(() => initial?.trim ?? defaultTrim(dur, marker));
+  const [cover, setCover] = useState<number>(() => initial?.cover ?? defaultTrim(dur, marker).start + 0.5);
+  const [audio, setAudio] = useState(initial?.audio ?? true);
   const [now, setNow] = useState(trim.start);
   const [playing, setPlaying] = useState(false);
   const [thumbs, setThumbs] = useState<string[]>([]);
@@ -122,14 +133,19 @@ export function ClipEditor({ picked, context, photoTime, onCancel, onDone }: {
     try {
       const c = Math.min(Math.max(cover, trim.start), trim.end);
       const out = await VideoHighlight.exportClip({ id: mediaId.current, path: picked.path, start: trim.start, end: trim.end, audio, cover: c });
+      const edit = { trim, cover: c, audio };
+      editable.set(mediaId.current, { source: picked, edit });
       onDone({
         mediaId: mediaId.current, exported: out,
         meta: { bytes: out.bytes, width: out.width, height: out.height, duration: out.duration,
           trim_start_s: trim.start, trim_end_s: trim.end, cover_s: c - trim.start, audio, source_capture_at: picked.capturedAt ?? null },
+        source: picked, edit,
       });
     } catch (e: any) {
       setSaving(null);
-      if (!/cancel/i.test(e?.message || "")) setErr(e?.message || "The clip couldn't be saved.");
+      const m = e?.message || "";
+      if (/not found/i.test(m)) setErr("The original video isn't on hand any more (another video was opened since). Remove this clip and add the video again.");
+      else if (!/cancel/i.test(m)) setErr(m || "The clip couldn't be saved.");
     }
   };
   const cancel = () => {

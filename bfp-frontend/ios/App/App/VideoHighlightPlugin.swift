@@ -120,6 +120,12 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
                        let date = try? await item.load(.dateValue) {
                         result["capturedAt"] = ISO8601DateFormatter().string(from: date)
                     }
+                    // Where it was filmed (QuickTime ISO 6709, e.g. "+33.7454-083.9423+250.000/"), so a
+                    // catch logged from a video gets its place and that hour's weather like a photo does.
+                    if let loc = await Self.location(of: asset) {
+                        result["latitude"] = loc.lat
+                        result["longitude"] = loc.lng
+                    }
                     call.resolve(result)
                 } catch {
                     try? FileManager.default.removeItem(at: dest)
@@ -127,6 +133,32 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
                 }
             }
         }
+    }
+
+    /// The recording location stored in the movie, if any.
+    static func location(of asset: AVURLAsset) async -> (lat: Double, lng: Double)? {
+        var items: [AVMetadataItem] = []
+        if let common = try? await asset.load(.commonMetadata) { items += common }
+        if let all = try? await asset.load(.metadata) { items += all }
+        for item in items {
+            let isLocation = item.identifier == .quickTimeMetadataLocationISO6709
+                || item.identifier == .commonIdentifierLocation
+                || item.commonKey == .commonKeyLocation
+            guard isLocation, let text = try? await item.load(.stringValue) else { continue }
+            if let loc = parseISO6709(text) { return loc }
+        }
+        return nil
+    }
+
+    /// "+33.7454-083.9423+250.000/" -> (33.7454, -83.9423)
+    static func parseISO6709(_ s: String) -> (lat: Double, lng: Double)? {
+        let pattern = "^([+-]\\d+(?:\\.\\d+)?)([+-]\\d+(?:\\.\\d+)?)"
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+              let r1 = Range(m.range(at: 1), in: s), let r2 = Range(m.range(at: 2), in: s),
+              let lat = Double(s[r1]), let lng = Double(s[r2]),
+              abs(lat) <= 90, abs(lng) <= 180, !(lat == 0 && lng == 0) else { return nil }
+        return (lat, lng)
     }
 
     // MARK: - Timeline frames
