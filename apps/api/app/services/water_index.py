@@ -169,6 +169,7 @@ ALIASES: Dict[str, List[str]] = {
 SEARCH_ALIASES: Dict[str, List[str]] = {
     "00335836": ["Clarks Hill Lake"],     # J. Strom Thurmond Reservoir (NID former name: Clark Hill)
     "00324814": ["Lake Eufaula"],         # Walter F George Reservoir (NID spells it "Eufala")
+    "00320229": ["Parkers Lake", "Black Shoals Park"],   # Randy Poynter Lake (Kevin, Dec 30 2026: all one lake)
 }
 
 FIELDS = ("gnis_id", "name", "kind", "state", "county", "lat", "lng", "acres", "nhd_ids", "bbox", "aliases")

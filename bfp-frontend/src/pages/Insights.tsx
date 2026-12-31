@@ -890,12 +890,7 @@ export function Insights() {
   // --- ACTIONS ---
 
   const handleDeleteCatch = async (id: string) => {
-    if (
-      !confirm(
-        "Are you sure you want to delete this catch? This cannot be undone.",
-      )
-    )
-      return;
+    // CatchDetailView asks first (Cancel is the default)
 
     await hookDeleteCatch(id);
 

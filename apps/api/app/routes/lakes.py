@@ -56,7 +56,8 @@ def get_known_lakes() -> List[Dict]:
         saved = LakeCatalogStore().load()
         if saved:
             from app.services.lake_keys import ensure_catalog_ids
-            _known_lakes_cache = ensure_catalog_ids(saved)
+            from app.services.catalog_link import apply_manual_links
+            _known_lakes_cache = apply_manual_links(ensure_catalog_ids(saved))
             print(f"[Lakes] Loaded {len(saved)} known lakes from Postgres")
             return _known_lakes_cache
     except Exception as e:
@@ -75,7 +76,8 @@ def get_known_lakes() -> List[Dict]:
         if os.path.exists(path):
             with open(path, "r") as f:
                 from app.services.lake_keys import ensure_catalog_ids
-                _known_lakes_cache = ensure_catalog_ids(json.load(f))
+                from app.services.catalog_link import apply_manual_links
+                _known_lakes_cache = apply_manual_links(ensure_catalog_ids(json.load(f)))
                 print(f"[Lakes] Loaded {len(_known_lakes_cache)} known lakes from {path}")
                 return _known_lakes_cache
 

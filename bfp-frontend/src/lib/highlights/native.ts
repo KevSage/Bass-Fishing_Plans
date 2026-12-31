@@ -5,7 +5,11 @@
 
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
-export type PickedVideo = { path: string; webPath: string; duration: number; width: number; height: number; capturedAt?: string };
+export type PickedVideo = {
+  path: string; webPath: string; duration: number; width: number; height: number; capturedAt?: string;
+  /** Where it was filmed, from the movie's own metadata (when the camera recorded it). */
+  latitude?: number; longitude?: number;
+};
 export type ExportedClip = {
   path: string; webPath: string; posterPath?: string; posterWebPath?: string;
   bytes: number; duration: number; width: number; height: number;

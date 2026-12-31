@@ -62,7 +62,7 @@ export default function CastGuideFocus(p: Props) {
     dir = useClock ? `${clockFor(g.bearing, heading!).clock} o'clock` : `${g.compass} · ${Math.round(g.bearing)}°`;
     if (g.state === "weak" && g.accYd != null) status = `GPS ±${g.accYd} yd`;
     if (g.state === "stale") status = `Last GPS fix ${g.ageS} s ago`;
-    if (p.fix?.simulated) status = "Test position, not GPS";
+    if (p.fix?.simulated) status = p.fix.preview ? "Preview spot on the lake, not GPS" : "Test position, not GPS";
   }
   const clockNote = compass === "denied" ? "Compass not allowed for Clarity"
     : compass === "unavailable" ? "No compass on this device"

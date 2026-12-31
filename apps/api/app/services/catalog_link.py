@@ -32,6 +32,33 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.services import water_index
 
+# Links a person confirmed that the automatic matcher can't make (names and acreage disagree).
+# catalog_id -> GNIS id. Applied whenever the catalog loads and kept when links are re-applied.
+MANUAL_LINKS: Dict[str, str] = {
+    # Kevin, Dec 30 2026: "Parkers Lake is Randy Poynter is Black Shoals Park". The catalog point sits
+    # inside GNIS Black Shoals Reservoir (578 ac; catalog says 890), so the matcher said "none" and the
+    # app drew the catalog's 16-point trace instead of the official shoreline.
+    "parkers-lake-ga": "00320229",
+}
+
+
+def apply_manual_links(lakes: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Give confirmed catalog lakes their USGS link (GNIS id and NHD ids) when they lack one."""
+    for lake in lakes:
+        gnis = MANUAL_LINKS.get(str(lake.get("catalog_id") or ""))
+        if not gnis or lake.get("usgs_gnis_id"):
+            continue
+        lake["usgs_gnis_id"] = gnis
+        if not lake.get("usgs_nhd_ids"):
+            try:
+                row = water_index.get(gnis)
+                if row and row.get("nhd_ids"):
+                    lake["usgs_nhd_ids"] = list(row["nhd_ids"])
+            except Exception as e:   # the index may be unavailable at startup; the GNIS link still works
+                print(f"[catalog link] NHD ids for {gnis} unavailable: {e}")
+    return lakes
+
+
 BANK_BUFFER_M = 300
 NEAR_KM = 3.0
 FAR_KM = 15.0
@@ -304,6 +331,7 @@ async def apply_links(dry_run: bool = True, approve: Optional[List[str]] = None,
                               "would_link" if dry_run else "linked": linked,
                               "review": [p for p in proposals if p["status"] in ("uncertain", "probable", "spatial", "none")]}
     if not dry_run:
+        apply_manual_links(lakes)
         if not LakeCatalogStore().save(lakes):
             raise RuntimeError("Catalog store unavailable (Postgres not configured)")
         invalidate_lakes_cache()
