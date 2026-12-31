@@ -12,7 +12,7 @@ import { weightOf } from "@/lib/insights/engine";
 import { Camera, Chevron, ChevronDown, Pin } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
 
-export const photoOf = (e: CatchEntry) => e.photoUrl || e.imageData || null;
+export const photoOf = (e: CatchEntry) => e.photoUrl || e.imageData || e.videoPoster || null;
 export const lureId = (raw?: string | null) => (raw || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
 const parts = (e: CatchEntry) => localDateKey(e.caughtAt).split("-").map(Number);
 export const dateOf = (key: string) => { const [y, m, d] = key.split("-").map(Number); return new Date(y, m - 1, d); };
@@ -102,6 +102,7 @@ export function CatchWall({ catches, title, limit = 6, onOpen, onJournal, action
             const p = photoOf(e);
             return (
               <button key={e.id} className={`c2-ins__tile${p ? "" : " is-text"}`} onClick={() => onOpen(e)} aria-label={`${shortDate(e)} catch`}>
+                {e.videoCount ? <span className="c2-vbadge" aria-label="Has video">▶</span> : null}
                 {p ? (
                   <><img src={p} alt="" loading="lazy" /><span className="c2-ins__tilemeta"><span>{shortDate(e)}</span>{w != null && <strong>{lbShort(w)}</strong>}</span></>
                 ) : (

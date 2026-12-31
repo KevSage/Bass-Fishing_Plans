@@ -189,8 +189,10 @@ export function ClipPlayer({ item, onClose, onChanged, onOpenCatch, onTrimAgain 
 
 // ---------------------------------------------------------------- catch detail
 /** A catch's Highlights: uploaded clips, clips still uploading, and Add video. */
-export function CatchHighlights({ catchId, clientId, context, photoTime }: {
+export function CatchHighlights({ catchId, clientId, context, photoTime, manageOnly = false }: {
   catchId: string | null; clientId?: string | null; context?: string | null; photoTime?: string | null;
+  /** The catch card shows ready clips in its media viewer; here only uploads in progress and Add video. */
+  manageOnly?: boolean;
 }) {
   const queue = useHighlightQueue();
   const [items, setItems] = useState<ClipItem[]>([]);
@@ -204,13 +206,14 @@ export function CatchHighlights({ catchId, clientId, context, photoTime }: {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onClipUploaded((_item, q) => { if (q.catchId === realId || (clientId && q.catchClientId === clientId)) void load(); }), [load, realId, clientId]);
   const mine = queue.filter((q) => (realId && q.catchId === realId) || (clientId && q.catchClientId === clientId));
-  if (!canAddClips() && !items.length) return null;
+  if (!canAddClips() && (manageOnly || !items.length)) return null;
+  const shown = manageOnly ? [] : items;
   return (
     <div className="c2 c2-hl-section">
-      <div className="c2-micro">Highlights</div>
-      {(items.length > 0 || mine.length > 0) && (
+      <div className="c2-micro">{manageOnly ? "Videos" : "Highlights"}</div>
+      {(shown.length > 0 || mine.length > 0) && (
         <div className="c2-cliprow">
-          {items.map((i) => (
+          {shown.map((i) => (
             <ClipThumb key={i.id} poster={i.poster_url} duration={i.duration_s} state="ready" label={`Play ${clock(i.duration_s || 0)} clip`}
               onClick={() => setOpen(i)} />
           ))}

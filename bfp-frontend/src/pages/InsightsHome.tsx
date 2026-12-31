@@ -61,7 +61,7 @@ const shortDate = (e: CatchEntry) => {
   const [y, m, d] = localDateKey(e.caughtAt).split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
-const photoOf = (e: CatchEntry) => e.photoUrl || e.imageData || null;
+const photoOf = (e: CatchEntry) => e.photoUrl || e.imageData || e.videoPoster || null;
 const speciesLabel = (s?: string) => (s ? s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ Bass$/, "") : "Bass");
 
 function Row({ icon, label, value, onClick }: { icon: React.ReactNode; label: string; value?: string; onClick?: () => void }) {
@@ -417,7 +417,8 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           <h2 className="c2-detail__h2" style={{ marginTop: 20 }}>{m}</h2>
           <div className="c2-ins__grid">
             {list.map((e) => (
-              <button key={e.id} className="c2-ins__card" onClick={() => setViewing(e)}>
+              <button key={e.id} className="c2-ins__card c2-vwrap" onClick={() => setViewing(e)}>
+                {e.videoCount ? <span className="c2-vbadge" aria-label="Has video">▶</span> : null}
                 {photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" />
                   : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={toLureId(e.lure)} size="small" /> : null}</span>}
                 <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : speciesLabel(e.species)}</strong>
