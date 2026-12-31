@@ -63,6 +63,8 @@ const PinIcon = () => <I><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 2
 const CompassIcon = () => <I><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></I>;
 const HelpIcon = () => <I><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5" /><path d="M12 17h.01" /></I>;
 const FlaskIcon = () => <I><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 006 21h12a1.7 1.7 0 001.5-2.5L14 9V3" /><path d="M7.5 15h9" /></I>;
+const SupportIcon = () => <I><path d="M4 6h16v10H8l-4 4z" /></I>;
+const DocIcon = () => <I><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v4h4M10 12h5M10 16h5" /></I>;
 const BillIcon = () => <I><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 10h18" /></I>;
 const Check = () => <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="var(--acct-accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 
@@ -447,7 +449,14 @@ export function Account({ devPreview = false }: { devPreview?: boolean } = {}) {
       <div className="c2-acct-group">
         <Row icon={<Book size={22} />} label="Library" value="Lures & targets" to="/lure-library" />
         <Row icon={<HelpIcon />} label="Help & FAQ" to="/faq" />
+        <Row icon={<SupportIcon />} label="Contact support" to="/support" />
         <Row icon={<FlaskIcon />} label="Labs" value="Previews" onClick={() => setView("labs")} />
+      </div>
+
+      <div className="c2-acct__section">Legal</div>
+      <div className="c2-acct-group">
+        <Row icon={<DocIcon />} label="Privacy Policy" to="/privacy" />
+        <Row icon={<DocIcon />} label="Terms of Use" to="/terms" />
       </div>
 
       <div className="c2-acct__section">Your data</div>

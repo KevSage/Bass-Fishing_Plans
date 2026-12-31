@@ -1044,3 +1044,10 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-plans .c2-lib__head { margin-bottom: 4px; }
 .c2-plans--shell { margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 56px)); padding-top: calc(env(safe-area-inset-top, 0px) + 12px) !important; }
 .c2-plans__lead { margin: 6px 0 0; font-size: var(--fs-subhead); color: var(--muted); line-height: var(--lh-head); }
+
+/* 2.0 page title (design/PageHead): replaces the shared header on Plans, FAQ, Upgrade, legal pages */
+.c2-pagehead { width: 100%; box-sizing: border-box; text-align: left; background: transparent; color: var(--text); align-self: stretch; }
+.c2-pagehead.is-inset { padding-left: var(--gutter); padding-right: var(--gutter); }
+.c2-pagehead.is-shell { margin-top: calc(-1 * (env(safe-area-inset-top, 0px) + 56px)); padding-top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.c2-pagehead .c2-lib__head { padding-bottom: 2px; }
+.c2-pagehead .c2-lib__title { font-size: var(--fs-large); }

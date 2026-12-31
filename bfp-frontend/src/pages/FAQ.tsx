@@ -1,7 +1,10 @@
 import React, { useState } from "react";
+import { PageHead } from "@/design/PageHead";
+import { useNewShell } from "@/hooks/useNewShell";
 import { Link } from "react-router-dom";
 
 export function FAQ() {
+  const shell = useNewShell();   // 2.0: the Plans-style title replaces the hero (and the shared header)
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const faqs = [
@@ -68,8 +71,9 @@ export function FAQ() {
         alignItems: "center",
       }}
     >
+      <PageHead kicker="Clarity" title="Help & FAQ" lead="Clear answers about how Clarity thinks and what it provides." />
       {/* HERO */}
-      <section
+      {!shell && <section
         style={{
           padding: "100px 24px 60px",
           textAlign: "center",
@@ -98,7 +102,7 @@ export function FAQ() {
         >
           Clear answers about how Bass Clarity thinks and what it provides.
         </p>
-      </section>
+      </section>}
 
       {/* FAQ LIST */}
       <section

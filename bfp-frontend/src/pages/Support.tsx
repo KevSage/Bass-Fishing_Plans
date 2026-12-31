@@ -1,10 +1,12 @@
 // src/pages/Support.tsx
+import { PageHead } from "@/design/PageHead";
 import React from "react";
 import { Link } from "react-router-dom";
 
 export function SupportPage() {
   return (
     <div className="page">
+      <PageHead />
       <main className="page__main">
         <section className="page__hero">
           <div className="container">

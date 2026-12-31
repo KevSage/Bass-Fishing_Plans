@@ -1,4 +1,5 @@
 // src/pages/PrivacyPolicy.tsx
+import { PageHead } from "@/design/PageHead";
 import React from "react";
 
 export function PrivacyPolicyPage() {
@@ -6,6 +7,7 @@ export function PrivacyPolicyPage() {
 
   return (
     <div className="page">
+      <PageHead />
       <main className="page__main">
         <section className="page__hero">
           <div className="container">

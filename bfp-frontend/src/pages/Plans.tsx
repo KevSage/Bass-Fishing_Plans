@@ -12,9 +12,8 @@ import { getApiBaseUrl } from "@/lib/platform";
 import { getAccount } from "@/lib/account-scope";
 import { carousel, findWater, loadMyWaters, useMyWaters, waterKey, type Water } from "@/lib/my-waters";
 import { useLakeHome } from "@/lib/lake-home-api";
-import { fishAction, hideSharedHeader } from "@/lib/shell-nav";
-import { useNewShell } from "@/hooks/useNewShell";
-import contoursUrl from "@/assets/lake-contours.svg";
+import { fishAction } from "@/lib/shell-nav";
+import { PageHead } from "@/design/PageHead";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
 import { cap } from "@/features/plans/plan-view";
@@ -30,9 +29,6 @@ async function api(path: string, body: unknown) {
 }
 
 export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
-  const shell = useNewShell();
-  // The page carries its own title (Clarity 2.0): the shared header steps aside, as on Library and Insights
-  useEffect(() => (shell ? hideSharedHeader() : undefined), [shell]);
   const navigate = useNavigate();
   const { status, loading: statusLoading } = useMemberStatus();
   const pro = !!status?.is_member || (import.meta.env.DEV && devPro);   // devPro: /dev/plans preview only
@@ -65,13 +61,8 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
   };
 
   return (
-    <div className={`c2 c2-page c2-plans${shell ? " c2-plans--shell" : ""}`} style={{ paddingBottom: 40 }}>
-      <header className="c2-lib__head">
-        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
-        <div className="c2-lib__kicker">Clarity</div>
-        <h1 className="c2-lib__title">Plans</h1>
-        <p className="c2-plans__lead">Strategies for your trips, by the day you're fishing.</p>
-      </header>
+    <div className="c2 c2-page c2-plans" style={{ paddingBottom: 40 }}>
+      <PageHead kicker="Clarity" title="Plans" lead="Strategies for your trips, by the day you're fishing." back={false} always inset={false} />
 
       {fishing && (
         <button className="c2-resume" onClick={() => { const a = fishAction(true); navigate(a.path, { state: a.state }); }}>

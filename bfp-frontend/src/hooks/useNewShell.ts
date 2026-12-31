@@ -8,5 +8,7 @@ export function useNewShell(): boolean {
   const { isSignedIn } = usePlatformAuth();
   const [on, setOn] = useState(newShellEnabled);
   useEffect(() => onRolloutChange(() => setOn(newShellEnabled())), []);
+  // Development only: ?devshell=1 previews 2.0 layout pages signed out (never in production builds)
+  if (import.meta.env.DEV && typeof window !== "undefined" && window.location.search.includes("devshell=1")) return true;
   return on && !!isSignedIn;
 }
