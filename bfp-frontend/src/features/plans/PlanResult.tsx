@@ -7,11 +7,11 @@
 // as rows with their contour icons. One tap on a target opens its Library entry (the full photo
 // lives there). Why this works and Rod, reel and line open in place.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { LURE_CATALOG } from "@/data/lures";
 import { getSwatchBackground } from "@/data/lure-colors";
-import { LureImage } from "@/features/lures/LureImage";
+import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { TargetSheet } from "@/features/targets/TargetSheet";
 import { ConditionsPro } from "@/features/conditions/ConditionsPro";
@@ -117,6 +117,15 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
   );
 }
 
+/** How far the lure name and swatches may ride up onto the hero's lower fade, as a share of the
+ *  hero's height: down to where the lure itself ends. The 3:2 art is cover-cropped to 2:1 (the
+ *  middle 75% of its height shows) and scaled 1.06 about the centre. */
+export function nameOverlap(bbox?: { y: number; h: number } | null): number {
+  if (!bbox) return 0.12;
+  const bottom = ((bbox.y + bbox.h - 0.5) / 0.75) * 1.06 + 0.5;
+  return Math.round(Math.min(0.26, Math.max(0, 1 - bottom - 0.02)) * 1000) / 1000;
+}
+
 function Swatch({ color }: { color: string }) {
   return <span className="c2-plan__swatch"><i style={{ background: getSwatchBackground(color) }} />{cap(color)}</span>;
 }
@@ -130,6 +139,7 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget, onConditions 
   const id = lureId(p.base_lure);
   const lureName = (LURE_CATALOG[id]?.display_name || p.base_lure || "").split(" (")[0];
   const colors = (p.color_recommendations || []).slice(0, 2);
+  const overlap = nameOverlap(useLureImage(id, colors[0], p.soft_plastic).art?.bbox);
   const ev = plan.strategy?.targets?.find((t) => t.target === target);
   const k = (s: string) => `${which}:${s}`;
   const primary = which === "primary";
@@ -164,10 +174,12 @@ function PatternTab({ plan, which, open, toggle, onLure, onTarget, onConditions 
       <button className="c2-plan__lurehero" onClick={() => onLure(id)} aria-label={`${lureName}. Lure details`}>
         <LureImage id={id} finish={colors[0]} plastic={p.soft_plastic} className="c2-plan__lureimg" tagClassName="c2-lure-example c2-lure-example--hero" />
       </button>
-      <button className="c2-plan__lurename" onClick={() => onLure(id)} aria-label={`${lureName}. Lure details`}>
-        {lureName} <Chevron size={22} />
-      </button>
-      {colors.length > 0 && <div className="c2-plan__swatches">{colors.map((c) => <Swatch key={c} color={c} />)}</div>}
+      <div className="c2-plan__lureinfo" style={{ "--lure-overlap": overlap } as CSSProperties}>
+        <button className="c2-plan__lurename" onClick={() => onLure(id)} aria-label={`${lureName}. Lure details`}>
+          {lureName} <Chevron size={22} />
+        </button>
+        {colors.length > 0 && <div className="c2-plan__swatches">{colors.map((c) => <Swatch key={c} color={c} />)}</div>}
+      </div>
 
       {(p.first_cast?.cadence || cast) && (
         <section className="c2-plan__cast">
