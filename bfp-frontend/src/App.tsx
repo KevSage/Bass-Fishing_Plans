@@ -149,6 +149,15 @@ if (typeof window !== "undefined") {
   applyDiscoveryParam(window.location.search);
 }
 
+/** /members without a trip in the 2.0 layout: Explore, focused on ?lat&lng&lake when present. */
+function ToExplore() {
+  const { search } = useLocation();
+  const q = new URLSearchParams(search);
+  const lat = Number(q.get("lat")), lng = Number(q.get("lng"));
+  const at = q.get("lat") && q.get("lng") && Number.isFinite(lat) && Number.isFinite(lng) ? { focusCatch: { lat, lng, lake: q.get("lake") || "" } } : undefined;
+  return <Navigate to="/explore" replace state={at} />;
+}
+
 export default function App() {
   // Device storage follows the signed-in account (lib/account-scope.ts)
   useAccountScopeSync();
@@ -251,7 +260,9 @@ export default function App() {
           element={
             <>
               <SignedIn>
-                <Members />
+                {/* 2.0 layout: this page is Fish mode only while a trip shows. Otherwise (a trip
+                    ended, a preview exited, an old link) go to Explore, at the spot when given. */}
+                {shell && !sessionVisible(session) ? <ToExplore /> : <Members />}
               </SignedIn>
               <SignedOut>
                 <Navigate to="/sign-in" replace />

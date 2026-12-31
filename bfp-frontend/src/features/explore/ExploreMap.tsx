@@ -47,7 +47,8 @@ import { openCapture } from "@/lib/capture";
 import { unsaveWater } from "@/lib/my-waters";
 import { LakeSheet } from "@/features/explore/LakeSheet";
 import { Overlay } from "@/design/Overlay";
-import { openMapAt } from "@/features/explore/open-map";
+import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
+import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 import { markLakeSubpage, takeLakeSubpage } from "@/lib/explore-return";
@@ -278,8 +279,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const m = mapRef.current;
     if (!m) return;
     const onClick = (e: mapboxgl.MapMouseEvent) => {
-      // A catch pin owns its tap (it opens the catch)
+      // A catch pin owns its tap (it opens the catch); so does a waypoint (WaypointsPanel)
       if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
+      if (waypointAt(m, e.point)) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
       if (local) {
@@ -408,7 +410,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     frame(mapRef.current, water, sheetTop.current ?? (box.current?.clientHeight || 600) - 400);
   };
   const viewCatches = () => navigate("/insights", { state: { lake: water?.name } });
-  const openWaypoints = () => { if (item) { openWaypointList(); openMapAt(item as any, navigate); } };
+  const openWaypoints = () => openWaypointList();   // waypoints open on this map (Dec 31: never the old map)
   const isHome = !!savedRec?.is_home;
 
   const run = async (fn: () => Promise<void>, fail: string) => {
@@ -557,6 +559,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       {today && home.data && (home.data.hourly_locked || !home.data.hourly
         ? <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>
         : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
+      <WaypointsPanel map={mapRef.current} mapReady={ready} inSession={false} />
       <CatchLogModal {...catchLog} disableListView
         onFlyToLocation={(lat, lng) => { catchLog.close(); mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15.5), duration: 800 }); }} />
       {gallery && <HighlightsGallery items={gallery} title={`${water?.name || "Lake"} highlights`} onClose={() => setGallery(null)} />}

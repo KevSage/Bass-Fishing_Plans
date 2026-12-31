@@ -64,6 +64,7 @@ import { getAccount, onAccountChange, queueKey, readScoped, removeScoped, writeS
 import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 import { canAddClips } from "@/lib/highlights/native";
+import { suggestedCatchLure } from "@/features/fish/fish-plan";
 import { AddVideoButton, CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
@@ -633,6 +634,13 @@ function saveLastCatchDefaults(lure: string, color: string, species: BassSpecies
     timestamp: Date.now(),
   };
   writeScoped(LAST_CATCH_DEFAULTS_KEY, JSON.stringify(defaults));
+}
+
+/** A plan's lure name ("Paddle Tail Swimbait") as the catch form's lure value, when the form has it. */
+function planLureForForm(name: string | null): string | null {
+  if (!name) return null;
+  const v = name.trim().toLowerCase().replace(/[_-]+/g, " ");
+  return LURE_OPTIONS.find((o) => o.value === v)?.value ?? null;
 }
 
 function loadLastCatchDefaults(): LastCatchDefaults | null {
@@ -2039,7 +2047,10 @@ export function CatchFormView({
   // Auto-populate lure/color/species from last catch (for new catches only)
   // Check entry?.id, not entry, because camera drafts have entry data but no id
   const lastDefaults = !entry?.id ? loadLastCatchDefaults() : null;
-  const [lure, setLure] = useState(entry?.lure || lastDefaults?.lure || "");
+  // During a Fish trip with a plan, the trip's active setup (primary, or the pivot once "Use pivot"
+  // is tapped) is the suggestion; the angler can still pick anything (Fish boards 15–16).
+  const tripLure = !entry?.id && getSessionState().status === "active" ? planLureForForm(suggestedCatchLure()) : null;
+  const [lure, setLure] = useState(entry?.lure || tripLure || lastDefaults?.lure || "");
   const [color, setColor] = useState(entry?.color || lastDefaults?.color || "");
   const [species, setSpecies] = useState<BassSpecies>(
     entry?.species || lastDefaults?.species || "largemouth",
