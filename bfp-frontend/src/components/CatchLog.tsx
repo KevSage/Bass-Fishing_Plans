@@ -65,7 +65,6 @@ import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 import { canAddClips } from "@/lib/highlights/native";
 import { CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
-import { LureImage } from "@/features/lures/LureImage";
 import type { EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
@@ -1807,7 +1806,7 @@ export function CatchDetailView({
 
       // Capture the card at high resolution - background-image is properly handled
       const canvas = await html2canvas(shareCardRef.current, {
-        backgroundColor: '#080F18',
+        backgroundColor: '#0f0f12',
         scale: 3, // 3x scale for high quality output
         useCORS: true,
         allowTaint: true,
@@ -1851,127 +1850,307 @@ export function CatchDetailView({
     }
   };
 
-  const photo = entry.imageData || entry.photoUrl || null;
-  const lureId = (entry.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
-  const lbOz = (w: number) => { let lb = Math.floor(w); let oz = Math.round((w - lb) * 16); if (oz === 16) { lb += 1; oz = 0; } return oz ? `${lb} lb ${oz} oz` : `${lb} lb`; };
-  const when = `${formatCatchDate(entry.caughtAt)} · ${formatCatchTime(entry.caughtAt)}`;
-  const species = `${getSpeciesLabel(entry.species)}`;
-  const weatherNote = entry.weatherSource === "manual" ? "Entered by you"
-    : entry.weatherSource === "backfill" ? `Recorded for ${formatCatchTime(entry.caughtAt)}` : null;
-  const waterSource = entry.waterTempSource?.startsWith("usgs") ? "USGS gauge" : entry.waterTempSource ? "measured" : null;
-  const conds: { label: string; value: string; sub?: string }[] = [];
-  if (entry.temp != null) conds.push({ label: "Air", value: `${Math.round(entry.temp)}°F` });
-  if (entry.waterTemp != null) conds.push({ label: "Water", value: `${Math.round(entry.waterTemp)}°F`, sub: waterSource || undefined });
-  if (entry.windSpeed != null) conds.push({ label: "Wind", value: `${Math.round(entry.windSpeed)} mph`, sub: entry.windDir || undefined });
-  if (entry.pressure != null) conds.push({ label: "Pressure", value: `${mbToInHg(entry.pressure)}`, sub: "inHg" });
-
   return (
-    <div className="c2 c2-cd">
-      {/* Back and ••• sit over the photo, outside the shareable card */}
-      <div className="c2-cd__bar">
-        <button onClick={onBack} className="c2-cd__iconbtn" aria-label={readOnly ? "Close" : "Back"}>
+    <div className="catch-detail-container">
+      {/* Action bar - outside shareable area */}
+      <div className="catch-action-bar">
+        <button onClick={onBack} className="catch-icon-btn glass">
           {readOnly ? <CloseIcon size={20} /> : <BackIcon size={20} />}
         </button>
         {!readOnly && (onEdit || onDelete) && (
-          <div className="c2-cd__menuwrap">
-            <button className="c2-cd__iconbtn" onClick={() => setShowMenu(!showMenu)} aria-label="Catch options"><MoreVerticalIcon size={20} /></button>
+          <div className="catch-menu-wrapper">
+            <button
+              className="catch-icon-btn glass"
+              onClick={() => setShowMenu(!showMenu)}
+            >
+              <MoreVerticalIcon size={20} />
+            </button>
             {showMenu && (
-              <div className="c2-cd__menu">
-                {onEdit && <button onClick={() => { onEdit(); setShowMenu(false); }}><EditIcon size={16} /> Edit catch</button>}
-                {onDelete && <button className="is-danger" onClick={() => { onDelete(); setShowMenu(false); }}><TrashIcon size={16} /> Delete catch</button>}
+              <div className="catch-menu-dropdown">
+                {onEdit && (
+                  <button onClick={() => { onEdit(); setShowMenu(false); }} className="catch-menu-item">
+                    <EditIcon size={16} /> Edit
+                  </button>
+                )}
+                {onDelete && (
+                  <button onClick={() => { onDelete(); setShowMenu(false); }} className="catch-menu-item danger">
+                    <TrashIcon size={16} /> Delete
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
       </div>
 
-      {/* SHAREABLE CARD (captured for Share): gradients only, no CSS masks (html2canvas) */}
-      <div ref={shareCardRef} className="c2-cd__card">
-        <div className={`c2-cd__hero${photo ? "" : " is-lure"}`}>
-          {photo
-            ? <div className="c2-cd__photo" style={{ backgroundImage: `url(${photo})` }} />
-            : lureId ? <LureImage id={lureId} finish={entry.color} className="c2-cd__lureimg" tagClassName="c2-lure-example c2-cd__herotag" /> : <div className="c2-cd__blank"><FishIcon size={48} /></div>}
-          <div className="c2-cd__fade" />
-          <div className="c2-cd__headline">
-            <span className="c2-cd__eyebrow">{species}{isPB ? " · Personal best" : ""}</span>
-            <strong className="c2-cd__weight">{entry.weight ? lbOz(Number(entry.weight)) : species}</strong>
-            <span className="c2-cd__when">{when}</span>
-          </div>
+      {/* SHAREABLE CARD - This gets captured for sharing */}
+      <div ref={shareCardRef} className="catch-share-card">
+        {/* Hero Image - Using background-image so html2canvas captures the cropped version */}
+        <div className="catch-hero">
+          {entry.imageData || entry.photoUrl ? (
+            <div
+              className="catch-hero-image"
+              style={{ backgroundImage: `url(${entry.imageData || entry.photoUrl})` }}
+            />
+          ) : (
+            <div className="catch-hero-placeholder">
+              <FishIcon size={48} style={{ opacity: 0.3 }} />
+            </div>
+          )}
+          <div className="catch-hero-gradient" />
         </div>
 
-        <div className="c2-cd__body">
-          {(entry.lure || entry.color) && (
-            <div className="c2-cd__lure">
-              {photo && lureId && <span className="c2-cd__lurethumb"><LureImage id={lureId} finish={entry.color} size="small" tagClassName="c2-lure-example c2-cd__thumbtag" /></span>}
-              <span className="c2-cd__luretext">
-                <strong>{formatLureName(entry.lure)}</strong>
-                {entry.color && <span>{formatLureName(entry.color)}</span>}
-              </span>
+        {/* Catch Info Container - Compact */}
+        <div className="catch-info-container">
+          {/* Primary Stats Row */}
+          <div className="catch-primary-row">
+            <div className="catch-species-lure">
+              <span className="catch-species">{getSpeciesLabel(entry.species)} Bass</span>
+              <span className="catch-lure">{formatLureName(entry.lure)}{entry.color ? ` (${formatLureName(entry.color)})` : ''}</span>
+            </div>
+            {entry.weight && (
+              <div className="catch-weight-block">
+                {isPB && (
+                  <div className="catch-pb-badge">
+                    <TrophyIcon size={12} /> PB
+                  </div>
+                )}
+                <span className="catch-weight-value">{entry.weight}</span>
+                <span className="catch-weight-unit">LBS</span>
+              </div>
+            )}
+          </div>
+
+          {/* Date & Season */}
+          <div className="catch-meta-row">
+            <span>{formatCatchDate(entry.caughtAt)} • {formatCatchTime(entry.caughtAt)}</span>
+            <span className="catch-season-badge">{season}</span>
+          </div>
+
+          {/* Conditions - Table format */}
+          {(entry.temp || entry.windSpeed || entry.pressure || entry.skyCondition) && (
+            <div className="catch-conditions-grid">
+              {entry.temp && (
+                <div className="cond-item">
+                  <span className="cond-label">Temp</span>
+                  <span className="cond-value">{Math.round(entry.temp)}°</span>
+                </div>
+              )}
+              {entry.windSpeed && (
+                <div className="cond-item">
+                  <span className="cond-label">Wind</span>
+                  <span className="cond-value">{Math.round(entry.windSpeed)}mph</span>
+                </div>
+              )}
+              {entry.pressure && (
+                <div className="cond-item">
+                  <span className="cond-label">Pressure</span>
+                  <span className="cond-value">{mbToInHg(entry.pressure)} inHg</span>
+                </div>
+              )}
+              {entry.skyCondition && (
+                <div className="cond-item">
+                  <span className="cond-label">Conditions</span>
+                  <span className="cond-icon">
+                    {entry.skyCondition.includes('Rain') ? (
+                      <DropletsIcon size={18} />
+                    ) : entry.skyCondition.includes('Cloud') ? (
+                      <CloudIcon size={18} />
+                    ) : (
+                      <SunIcon size={18} />
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           )}
 
-          {(conds.length > 0 || entry.skyCondition) && (
-            <section className="c2-cd__conds">
-              <div className="c2-cd__label">At the catch{entry.skyCondition ? ` · ${entry.skyCondition}` : ""}</div>
-              {conds.length > 0 && (
-                <div className="c2-cd__tiles">
-                  {conds.map((c) => (
-                    <div key={c.label} className="c2-cd__tile">
-                      <span>{c.label}</span><strong>{c.value}</strong>{c.sub && <small>{c.sub}</small>}
-                    </div>
-                  ))}
-                </div>
-              )}
-              {weatherNote && <p className="c2-cd__note">{weatherNote}</p>}
-            </section>
-          )}
-
-          <div className="c2-cd__place">
-            <LocationIcon size={16} />
-            <span>{entry.lakeName}</span>
+          {/* Location - Lake name only, no coords for privacy */}
+          <div className="catch-location-row">
+            <LocationIcon size={14} />
+            <span className="catch-loc-name">{entry.lakeName}</span>
           </div>
 
-          <div className="c2-cd__brand">
-            <img src="/images/splash-logo.png" alt="" />
-            <span><strong>Bass Clarity</strong> · bassclarity.com</span>
+          {/* Brand Footer - Centered */}
+          <div className="catch-brand-footer">
+            <img src="/images/splash-logo.png" alt="" className="brand-logo" />
+            <div className="brand-text-col">
+              <span className="brand-text">Bass Clarity</span>
+              <span className="brand-url">bassclarity.com</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Outside the shareable card */}
-      <div className="c2-cd__actions">
-        <button className="c2-cd__btn is-primary" onClick={handleShare} disabled={isSharing}>
-          {isSharing ? "Preparing…" : (
+      {/* Share & Location Buttons - Outside shareable card */}
+      <div className="catch-actions-footer">
+        {(onLocationClick || onFlyToLocation) && entry.catchLat != null && entry.catchLng != null && (
+          <button
+            className="catch-action-btn secondary"
+            onClick={() => onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)}
+          >
+            <LocationIcon size={18} />
+            View on Map
+          </button>
+        )}
+        <button className="catch-action-btn primary" onClick={handleShare} disabled={isSharing}>
+          {isSharing ? (
+            <>Generating...</>
+          ) : (
             <>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
               </svg>
-              Share catch
+              Share Catch
             </>
           )}
         </button>
-        {(onLocationClick || onFlyToLocation) && entry.catchLat != null && entry.catchLng != null && (
-          <button className="c2-cd__btn" onClick={() => onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)}>
-            <LocationIcon size={18} /> View on map
-          </button>
-        )}
       </div>
 
-      {entry.notes && (
-        <section className="c2-cd__section">
-          <div className="c2-cd__label">Notes</div>
-          <p className="c2-cd__notes">{entry.notes}</p>
-        </section>
-      )}
-
-      {/* Catch Highlights: clips for this catch */}
+      {/* Catch Highlights: clips for this catch (outside the share card) */}
       {entry.source !== "demo" && (
-        <div className="c2-cd__section">
+        <div style={{ padding: "0 16px 20px" }}>
           <CatchHighlights catchId={entry.id} clientId={entry.clientId}
             context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
             photoTime={entry.caughtAt} />
         </div>
       )}
+
+      <style>{`
+        /* BRANDED CATCH CARD STYLES */
+        .catch-detail-container { position: relative; display: flex; flex-direction: column; height: 100%; background: #0a0a0a; overflow-y: auto; }
+
+        /* Action Bar */
+        .catch-action-bar { display: flex; justify-content: space-between; padding: 12px 16px; background: transparent; position: absolute; top: 0; left: 0; right: 0; z-index: 30; }
+        .catch-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; transition: all 0.2s; }
+        .catch-icon-btn.glass { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); }
+
+        /* Menu dropdown */
+        .catch-menu-wrapper { position: relative; }
+        .catch-menu-dropdown { position: absolute; top: 100%; right: 0; margin-top: 8px; background: rgba(15,15,18,0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 4px; min-width: 120px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+        .catch-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: none; background: transparent; color: #fff; font-size: 0.9rem; cursor: pointer; border-radius: 8px; transition: background 0.15s; }
+        .catch-menu-item:hover { background: rgba(255,255,255,0.08); }
+        .catch-menu-item.danger { color: #ef4444; }
+        .catch-menu-item.danger:hover { background: rgba(239, 68, 68, 0.15); }
+
+        /* Shareable Card Container */
+        .catch-share-card { position: relative; margin: 0 8px 8px 8px; border-radius: 16px; overflow: hidden; background: #0f0f12; }
+
+        /* Hero Image - Using background-image for proper html2canvas capture */
+        .catch-hero { position: relative; width: 100%; height: 380px; background: #000; }
+        .catch-hero-image { width: 100%; height: 100%; background-size: cover; background-position: center 20%; background-repeat: no-repeat; }
+        .catch-hero-gradient { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 0%, transparent 70%, #0f0f12 100%); pointer-events: none; }
+        .catch-hero-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #0f0f12; color: rgba(255,255,255,0.1); }
+
+        /* Orb - Radar ping style watermark that doubles as edit menu */
+        .catch-orb-wrapper { position: absolute; bottom: 50px; left: 14px; z-index: 20; }
+        .catch-orb-btn {
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: transparent;
+          position: relative;
+          padding: 0;
+          cursor: pointer;
+        }
+        .catch-orb-core {
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          background: #4A90E2;
+          box-shadow: 0 0 12px rgba(74, 144, 226, 0.9), 0 0 4px rgba(74, 144, 226, 1);
+          z-index: 10;
+          position: relative;
+        }
+        /* Radar ping rings - expanding outward */
+        .catch-orb-ping {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          border: 1.5px solid rgba(74, 144, 226, 0.7);
+          background: transparent;
+          pointer-events: none;
+          animation: radar-ping 2.4s infinite cubic-bezier(0.2, 0, 0.4, 1);
+        }
+        .catch-orb-ping.ping-1 { animation-delay: 0s; }
+        .catch-orb-ping.ping-2 { animation-delay: 0.8s; }
+        .catch-orb-ping.ping-3 { animation-delay: 1.6s; }
+        @keyframes radar-ping {
+          0% {
+            width: 16px;
+            height: 16px;
+            opacity: 0.8;
+            border-color: rgba(74, 144, 226, 0.8);
+          }
+          100% {
+            width: 44px;
+            height: 44px;
+            opacity: 0;
+            border-color: rgba(74, 144, 226, 0);
+          }
+        }
+        .catch-orb-dropdown { position: absolute; top: 100%; left: 0; margin-top: 8px; background: rgba(15,15,18,0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 4px; min-width: 100px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+        .orb-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: none; color: #fff; font-size: 0.85rem; font-weight: 500; text-align: left; border-radius: 8px; cursor: pointer; }
+        .orb-menu-item:hover { background: rgba(255,255,255,0.1); }
+        .orb-menu-item.danger { color: #f87171; }
+
+        .catch-pb-overlay { position: absolute; top: 12px; right: 12px; background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.4); z-index: 10; }
+
+        /* Info Container - Compact padding */
+        .catch-info-container { padding: 8px 14px 8px; position: relative; margin-top: -30px; z-index: 5; }
+
+        /* Primary Row - Species/Lure + Weight */
+        .catch-primary-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+        .catch-species-lure { display: flex; flex-direction: column; gap: 1px; flex: 1; padding-right: 10px; }
+        .catch-species { font-size: 0.75rem; font-weight: 700; color: #4A90E2; text-transform: uppercase; letter-spacing: 0.05em; }
+        .catch-lure { font-size: 1rem; font-weight: 700; color: #fff; line-height: 1.2; }
+        .catch-weight-block { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+        .catch-pb-badge { background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #fff; padding: 3px 8px; border-radius: 12px; font-weight: 800; font-size: 0.65rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
+        .catch-weight-value { font-size: 2.2rem; font-weight: 900; color: #fff; line-height: 1; letter-spacing: -0.02em; }
+        .catch-weight-unit { font-size: 0.65rem; color: #4A90E2; font-weight: 800; letter-spacing: 0.1em; }
+
+        /* Meta Row - Date & Season */
+        .catch-meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.75rem; color: rgba(255,255,255,0.5); }
+        .catch-season-badge { background: rgba(74, 144, 226, 0.15); color: #4A90E2; padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em; }
+
+        /* Conditions - Grid/Table format */
+        .catch-conditions-grid { display: flex; justify-content: space-around; margin-bottom: 6px; padding: 6px 0; }
+        .cond-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+        .cond-label { font-size: 0.65rem; font-weight: 600; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.05em; }
+        .cond-value { font-size: 0.95rem; font-weight: 700; color: #4A90E2; }
+        .cond-icon { color: #4A90E2; display: flex; align-items: center; }
+
+        /* Location Row - Lake name only */
+        .catch-location-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; }
+        .catch-location-row svg { color: #4A90E2; flex-shrink: 0; }
+        .catch-loc-name { font-size: 0.85rem; font-weight: 600; color: #fff; }
+
+        /* Brand Footer - Centered */
+        .catch-brand-footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0; margin-top: -4px; }
+        .brand-text-col { display: flex; flex-direction: column; gap: 1px; }
+        .brand-text { font-size: 1.1rem; font-weight: 700; color: rgba(255,255,255,0.8); letter-spacing: 0.02em; }
+        .brand-url { font-size: 0.7rem; color: rgba(255,255,255,0.35); font-weight: 500; }
+        .brand-logo { width: 56px; height: 56px; object-fit: contain; }
+
+        /* Action Footer */
+        .catch-actions-footer { display: flex; gap: 10px; padding: 12px 16px 20px; }
+        .catch-action-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; border-radius: 12px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
+        .catch-action-btn.primary { background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%); color: #fff; box-shadow: 0 4px 16px rgba(74, 144, 226, 0.3); }
+        .catch-action-btn.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .catch-action-btn.secondary { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.1); }
+        .catch-action-btn:active:not(:disabled) { transform: scale(0.98); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+      `}</style>
     </div>
   );
 }
