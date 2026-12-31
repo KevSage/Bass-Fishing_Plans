@@ -65,6 +65,8 @@ import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 import { canAddClips } from "@/lib/highlights/native";
 import { suggestedCatchLure } from "@/features/fish/fish-plan";
+import { useCatchVideos } from "@/lib/highlights/catch-videos";
+import { CatchMediaHero } from "@/features/highlights/CatchMedia";
 import { AddVideoButton, CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
@@ -187,6 +189,9 @@ export type CatchEntry = {
   weatherSource?: string; // 'backfill' | 'manual' | legacy undefined
   waterTemp?: number; // °F, measured by a nearby USGS gauge
   waterTempSource?: string;
+  /** Catch Highlights on this catch (from the clip list; never saved on the catch). */
+  videoPoster?: string;
+  videoCount?: number;
   // Stable water key (cat:/custom:/gnis:/nhd:). Group by this, not lakeName:
   // catalog names repeat across states (e.g. Lake Marion SC / FL).
   lakeKey?: string;
@@ -429,9 +434,10 @@ export const SPECIES_OPTIONS: { value: BassSpecies; label: string }[] = [
   { value: "spotted", label: "Spotted" },
 ];
 const DENSITY_CONFIG = {
-  sparse: { min: 1, max: 3, color: "#F59E0B", pingSpeed: 3.0, pingCount: 1, glowRadius: 6 },
-  moderate: { min: 4, max: 9, color: "#F97316", pingSpeed: 2.2, pingCount: 2, glowRadius: 8 },
-  hot: { min: 10, max: Infinity, color: "#E25555", pingSpeed: 1.6, pingCount: 3, glowRadius: 12 },
+  // Smaller and calmer (Kevin, Dec 31 2026: "pins are too big")
+  sparse: { min: 1, max: 3, color: "#F59E0B", pingSpeed: 3.0, pingCount: 1, glowRadius: 3 },
+  moderate: { min: 4, max: 9, color: "#F97316", pingSpeed: 2.2, pingCount: 2, glowRadius: 4 },
+  hot: { min: 10, max: Infinity, color: "#E25555", pingSpeed: 1.6, pingCount: 3, glowRadius: 6 },
 };
 const DENSITY_RADIUS_METERS = 100;
 const ENTRIES_PER_PAGE = 10;
@@ -1380,12 +1386,19 @@ export function useCatchLog(
     [getOfflineCatches, fetchCatches, nativeAuth.userEmail, nativeAuth.userId],
   );
 
+  // Video: a catch without a photo shows its clip's still; catches with clips carry the count (▶)
+  const videos = useCatchVideos(state.entries.length > 0);
+  const entriesWithVideo = useMemo(() => (videos.size === 0 ? state.entries : state.entries.map((e) => {
+    const v = videos.get(e.id);
+    return v ? { ...e, videoPoster: v.poster || undefined, videoCount: v.count } : e;
+  })), [state.entries, videos]);
+
   return {
     isOpen: state.isOpen,
     view: state.view,
     selectedEntry: state.selectedEntry,
     isEditing: state.isEditing,
-    entries: state.entries,
+    entries: entriesWithVideo,
     lakeCatches,
     entriesVersion, // Version counter to detect when entries update
     visibleCatches: todayCatches.slice(0, state.visibleCount),
@@ -1571,7 +1584,7 @@ export function CatchLogModal(props: CatchLogModalProps) {
 /** "Catch saved" (Dec 31 2026, ChatGPT catch board 06). Says "saved on this phone" only when the
  *  catch is waiting to sync; it's durably written either way. */
 function CatchSavedView({ entry, lake, onBack, onAnother }: { entry: CatchEntry; lake: string; onBack: () => void; onAnother: () => void }) {
-  const photo = entry.imageData || entry.photoUrl || null;
+  const photo = entry.imageData || entry.photoUrl || entry.videoPoster || null;
   const w = Number(entry.weight) > 0 ? `${Number(entry.weight).toFixed(2)} lb · ` : "";
   return (
     <div className="c2 c2-cform">
@@ -1760,8 +1773,11 @@ export function CatchListView(props: CatchListViewProps) {
                 {list.map((c) => (
                   <div key={c.id} className="c2-clog__row">
                     <button className="c2-clog__rowmain" onClick={() => onSelectCatch(c)}>
-                      {c.imageData || c.photoUrl ? <img className="c2-clog__thumb" src={c.imageData || c.photoUrl} alt="" loading="lazy" />
-                        : <span className="c2-clog__fishtile"><FishGlyph /></span>}
+                      <span className="c2-vwrap">
+                        {c.imageData || c.photoUrl || c.videoPoster ? <img className="c2-clog__thumb" src={c.imageData || c.photoUrl || c.videoPoster} alt="" loading="lazy" />
+                          : <span className="c2-clog__fishtile"><FishGlyph /></span>}
+                        {c.videoCount ? <span className="c2-vbadge" aria-label={`${c.videoCount} video${c.videoCount > 1 ? "s" : ""}`}>▶</span> : null}
+                      </span>
                       <span className="c2-clog__text">
                         <strong>{getSpeciesLabel(c.species)}</strong>
                         <span>{formatCatchTime(c.caughtAt)}{c.lure ? ` · ${formatLureName(c.lure)}` : ""}</span>
@@ -1827,7 +1843,9 @@ export function CatchDetailView({
   const [sharing, setSharing] = React.useState(false);
   const [askDelete, setAskDelete] = React.useState(false);
   const [lureOpen, setLureOpen] = React.useState(false);
-  const photo = entry.imageData || entry.photoUrl || null;
+  // The card's picture: the photo, else a clip's still (the media viewer plays the clips)
+  const realPhoto = entry.imageData || entry.photoUrl || null;
+  const photo = realPhoto || entry.videoPoster || null;
   const lureId = (entry.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
   const hasLure = !!LURE_CATALOG[lureId];
   const lurePic = useLureImage(lureId, entry.color).src;
@@ -1892,7 +1910,9 @@ export function CatchDetailView({
 
       {photo ? (
         <>
-          <div className="c2-cdx__photo"><img src={photo} alt="" />{headline}</div>
+          <div className="c2-cdx__photo">
+            <CatchMediaHero catchId={entry.source === "demo" ? null : entry.id} clientId={entry.clientId} photo={realPhoto} poster={entry.videoPoster} overlay={headline} />
+          </div>
           {weight ? null : canEdit && <button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button>}
           <div className="c2-cdx__pad">{lureRow}</div>
         </>
@@ -1934,6 +1954,10 @@ export function CatchDetailView({
           <div className="c2-cdx__lake">{entry.lakeName}</div>
           {mapImg && <img className="c2-cdx__map" src={mapImg} alt="" loading="lazy" />}
           {coordLine && <p className="c2-cdx__note">{coordLine}</p>}
+          {entry.catchLat == null && entry.source !== "demo" && (
+            <p className="c2-cdx__note">No location saved, so this catch has no pin on the map.
+              {!readOnly && onEdit && <> <button className="c2-cdx__link" onClick={onEdit}>Set location</button></>}</p>
+          )}
         </section>
 
         {entry.notes && (
@@ -1945,7 +1969,7 @@ export function CatchDetailView({
 
         {entry.source !== "demo" && (
           <div style={{ marginTop: 18 }}>
-            <CatchHighlights catchId={entry.id} clientId={entry.clientId}
+            <CatchHighlights manageOnly catchId={entry.id} clientId={entry.clientId}
               context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
               photoTime={entry.caughtAt} />
           </div>
@@ -3125,6 +3149,10 @@ export function CatchFormView({
         </>
       )}
 
+      {!hasPosition && lure && (
+        <p className="c2-cform__nopin">No location: this catch won't appear on the map.{" "}
+          <button type="button" className="c2-cdx__link" onClick={() => { setShowMore(true); setDetailsPage(true); }}>Set on map</button></p>
+      )}
       <button type="button" className="c2-btn c2-ins__primary c2-cform__save" onClick={handleSubmit} disabled={!canSubmit}>
         {isUploading ? "Uploading photo…" : isResolving ? "Checking the lake…" : isEditing ? "Save changes" : "Save catch"}
       </button>
@@ -3407,12 +3435,12 @@ export function createCatchMarker(
   visual.className = "catch-pin-visual";
   visual.style.position = "relative";
   visual.style.overflow = "visible";
-  visual.style.width = "16px";
-  visual.style.height = "16px";
+  visual.style.width = "12px";
+  visual.style.height = "12px";
   visual.style.background = `radial-gradient(circle at 35% 35%, ${config.color}ff, ${config.color}cc 60%, ${config.color}99)`;
   visual.style.borderRadius = "50%";
-  visual.style.boxShadow = `0 0 ${config.glowRadius}px ${config.color}, 0 0 ${config.glowRadius * 2}px ${config.color}60`;
-  visual.style.border = "2px solid rgba(255, 255, 255, 0.85)";
+  visual.style.boxShadow = `0 0 ${config.glowRadius}px ${config.color}, 0 0 ${config.glowRadius * 2}px ${config.color}40`;
+  visual.style.border = "1.5px solid rgba(255, 255, 255, 0.85)";
 
   visual.style.transition =
     "transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s ease";
@@ -3434,8 +3462,8 @@ export function createCatchMarker(
       width: 100%;
       height: 100%;
       border-radius: 50%;
-      border: ${tier === "hot" ? "2.5px" : "2px"} solid ${config.color};
-      box-shadow: 0 0 8px ${config.color}90, inset 0 0 4px ${config.color}40;
+      border: 1.5px solid ${config.color};
+      box-shadow: 0 0 4px ${config.color}80;
       -webkit-animation: catch-ping-${tier} ${config.pingSpeed}s infinite cubic-bezier(0, 0.5, 0.5, 1);
       animation: catch-ping-${tier} ${config.pingSpeed}s infinite cubic-bezier(0, 0.5, 0.5, 1);
       -webkit-animation-delay: ${ringDelay}s;
@@ -3471,34 +3499,34 @@ export function injectCatchPinStyles(): void {
     @-webkit-keyframes catch-ping-sparse {
       0% { -webkit-transform: translate(-50%, -50%) scale(0.5); transform: translate(-50%, -50%) scale(0.5); opacity: 0.9; }
       20% { opacity: 0.8; }
-      100% { -webkit-transform: translate(-50%, -50%) scale(3.0); transform: translate(-50%, -50%) scale(3.0); opacity: 0; }
+      100% { -webkit-transform: translate(-50%, -50%) scale(2.2); transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
     }
     @keyframes catch-ping-sparse {
       0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.9; }
       20% { opacity: 0.8; }
-      100% { transform: translate(-50%, -50%) scale(3.0); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
     }
     /* Moderate: Double ping - orange rings */
     @-webkit-keyframes catch-ping-moderate {
       0% { -webkit-transform: translate(-50%, -50%) scale(0.5); transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; }
       15% { opacity: 0.85; }
-      100% { -webkit-transform: translate(-50%, -50%) scale(3.5); transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+      100% { -webkit-transform: translate(-50%, -50%) scale(2.4); transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
     }
     @keyframes catch-ping-moderate {
       0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; }
       15% { opacity: 0.85; }
-      100% { transform: translate(-50%, -50%) scale(3.5); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
     }
     /* Hot: Triple ping - red rings, maximum visibility */
     @-webkit-keyframes catch-ping-hot {
       0% { -webkit-transform: translate(-50%, -50%) scale(0.5); transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
       10% { opacity: 0.9; }
-      100% { -webkit-transform: translate(-50%, -50%) scale(4.0); transform: translate(-50%, -50%) scale(4.0); opacity: 0; }
+      100% { -webkit-transform: translate(-50%, -50%) scale(2.6); transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
     }
     @keyframes catch-ping-hot {
       0% { transform: translate(-50%, -50%) scale(0.5); opacity: 1; }
       10% { opacity: 0.9; }
-      100% { transform: translate(-50%, -50%) scale(4.0); opacity: 0; }
+      100% { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
     }
   `;
   document.head.appendChild(style);
@@ -3545,14 +3573,12 @@ function updateCatchMarkersForZoom(
 ): void {
   const zoom = map.getZoom();
   const MIN_ZOOM = 9;
-  const MAX_ZOOM = 14;
+  const MAX_ZOOM = 15;
 
   if (typeof zoom !== "number") return;
 
-  const scale = Math.min(
-    1,
-    Math.max(0.4, ((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 0.6 + 0.4),
-  );
+  // 55% at the lake-overview zoom up to full size close in; hidden when zoomed far out
+  const scale = Math.min(1, Math.max(0.55, 0.55 + ((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 0.45));
   const opacity = zoom < MIN_ZOOM ? 0 : 1;
 
   markers.forEach((marker) => {
