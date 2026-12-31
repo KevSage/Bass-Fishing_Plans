@@ -10,6 +10,7 @@
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import { CatchWall, ProNote, ShareBars, Strip, SubHead, lbShort, photoOf, shortDate } from "./parts";
+import { OneDayCheck } from "./SimilarDays";
 import {
   NO_CONDITIONS, RANGE_FIELDS, extent, isActive, matchConditions, shares, skyOf, techniqueCounts, totals, weightOf,
   type Conditions, type RangeField,
@@ -39,7 +40,7 @@ export function MatchConditions({ ctx, cond, setCond }: { ctx: Ctx; cond: Condit
   const [editing, setEditing] = useState(!isActive(cond));
   const [draft, setDraft] = useState<Conditions>(cond);
   const [tab, setTab] = useState<"lures" | "techniques">("lures");
-  const scoped = ctx.scoped;
+  const scoped = ctx.analysis;   // the one-day check can set an outing aside
 
   const ext = useMemo(() => Object.fromEntries(RANGE_FIELDS.map((f) => [f.key, extent(scoped, f.key)])) as Record<RangeField, [number, number] | null>, [scoped]);
   const skies = useMemo(() => {
@@ -126,6 +127,9 @@ export function MatchConditions({ ctx, cond, setCond }: { ctx: Ctx; cond: Condit
   const lureRows = shares(m, "lure").slice(0, 6);
   const techRows = techniqueCounts(m);
   const techTotal = techRows.reduce((s, r) => s + r.count, 0);
+  const topLure = lureRows[0];
+  const topOutings = topLure ? new Set(topLure.catches.map(ctx.outingOf)).size : 0;
+  const findingOk = !!topLure && m.length >= 10 && t.outings >= 3 && topLure.count >= 5 && topOutings >= 3;
   return (
     <>
       <SubHead back="Patterns" onBack={ctx.back} kicker="Match conditions" title={`${m.length} ${m.length === 1 ? "match" : "matches"}`} scope={ctx.scopeBar} />
@@ -147,6 +151,8 @@ export function MatchConditions({ ctx, cond, setCond }: { ctx: Ctx; cond: Condit
             { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
           ]} />
           <p className="c2-ins__meta">{t.weighed} of {t.fish} fish weighed</p>
+          {findingOk && <h2 className="c2-ins__headline" style={{ fontSize: "var(--fs-title2)" }}>{topLure!.count} of {m.length} fish were logged on {/^[aeiou]/i.test(topLure!.label) ? "an" : "a"} {topLure!.label.toLowerCase()} across {topOutings} trips.</h2>}
+          {findingOk ? <OneDayCheck ctx={ctx} group={topLure!.catches} /> : ctx.excluded && <OneDayCheck ctx={ctx} group={[]} />}
           <div className="c2-seg c2-ins__seg" role="tablist">
             <button role="tab" aria-selected={tab === "lures"} className={tab === "lures" ? "is-on" : ""} onClick={() => setTab("lures")}>Lures</button>
             <button role="tab" aria-selected={tab === "techniques"} className={tab === "techniques" ? "is-on" : ""} onClick={() => setTab("techniques")}>Techniques</button>

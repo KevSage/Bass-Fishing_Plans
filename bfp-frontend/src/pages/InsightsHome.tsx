@@ -26,8 +26,12 @@ import {
   DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, lbOz, leadFinding, outingUnit, countOutings, personalBest,
   readiness, scope, speciesRecords, totals, tripSummary, unitWord, weightOf, type Conditions, type DateRange, type Dim,
 } from "@/lib/insights/engine";
-import { nextMilestone, storyIn } from "@/lib/insights/journey";
-import type { Ctx, JournalFilter, Sub } from "@/features/insights/ctx";
+import { nextMilestone, seasonOf, storyIn } from "@/lib/insights/journey";
+import { dayOuting, withoutOutings } from "@/lib/insights/similar";
+import { tripOfCatch, useTrips } from "@/lib/insights/trips";
+import { PlanCatches, PlanComparisonsPage, TripRecap, TripsView } from "@/features/insights/TripViews";
+import { OneDayCheck, SimilarDaysPage } from "@/features/insights/SimilarDays";
+import type { Ctx, JournalFilter, SimilarQuery, Sub } from "@/features/insights/ctx";
 import { CatchWall, ScopeBar, SectionHead, Strip, lb, lbShort, longDate, lureId as toLureId } from "@/features/insights/parts";
 import { BestDayPage, LakePage, LakesPage, NumbersPage, RecordsPage } from "@/features/insights/StatsPages";
 import { PatternsView } from "@/features/insights/PatternsView";
@@ -109,7 +113,14 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
 
   const fromLake = (location.state as { lake?: string } | null)?.lake;
   const [tab, setTab] = useState<Tab>(fromLake ? "journal" : "overview");
-  const [stack, setStack] = useState<Sub[]>(() => (location.pathname === "/journey" ? [{ kind: "journey" }] : []));
+  const navState = location.state as { similar?: SimilarQuery; trip?: string } | null;
+  const [stack, setStack] = useState<Sub[]>(() => (location.pathname === "/journey" ? [{ kind: "journey" }]
+    : navState?.similar ? [{ kind: "similar", query: navState.similar }] : navState?.trip ? [{ kind: "trip", id: navState.trip }] : []));
+  const [journalMode, setJournalMode] = useState<"catches" | "trips">("catches");
+  const [excluded, setExcluded] = useState<{ key: string; label: string } | null>(null);
+  const { trips, error: tripsError } = useTrips();
+  const tripMap = useMemo(() => tripOfCatch(trips), [trips]);
+  const outingOf = useMemo(() => (e: CatchEntry) => tripMap.get(e.id)?.id ?? dayOuting(e), [tripMap]);
   const scrolls = useRef<number[]>([]);
   const [lake, setLake] = useState<string | null>(null);
   const [range, setRange] = useState<DateRange>("all");
@@ -135,10 +146,12 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   }, [fromLake, lakes]);
 
   const scoped = useMemo(() => scope(entries, lake, range), [entries, lake, range]);
-  const unit = outingUnit(scoped);
-  const outings = countOutings(scoped, unit);
-  const ready = readiness(scoped);
-  const finding = useMemo(() => (ready.ok ? leadFinding(scoped) : null), [scoped, ready.ok]);
+  // The one-day check sets an outing aside for analysis only (Journal, numbers and records keep it)
+  const analysis = useMemo(() => withoutOutings(scoped, excluded ? new Set([excluded.key]) : new Set(), outingOf), [scoped, excluded, outingOf]);
+  const unit = outingUnit(analysis);
+  const outings = countOutings(analysis, unit);
+  const ready = readiness(analysis);
+  const finding = useMemo(() => (ready.ok ? leadFinding(analysis) : null), [analysis, ready.ok]);
   const tripInfo = useMemo(() => tripSummary(sessions, entries, lake, range), [sessions, entries, lake, range]);
   const pb = personalBest(scoped);
   const lakeName = lake ? lakes.find((l) => l.key === lake)?.name || "Lake" : "All lakes";
@@ -154,6 +167,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   };
   const back = () => {
     const top = stack[stack.length - 1];
+    if (stack.length === 1 && (navState?.similar || navState?.trip) && (top?.kind === "similar" || top?.kind === "trip")) { navigate(-1); return; }
     if (top?.kind === "lake") setLake(top.prevLake);
     setStack((st) => st.slice(0, -1));
     const y = scrolls.current.pop() ?? 0;
@@ -166,7 +180,13 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   const ctx: Ctx = {
     entries, scoped, sessions, lake, range, lakeName, rangeLabel, unit, isPro, scopeBar, push, back,
     openCatch: setViewing, openJournal, openPatterns, openLure: setLureOpen, logCatch, upgrade: () => navigate("/upgrade"),
+    go: (path) => navigate(path), outingOf, tripOf: (e) => tripMap.get(e.id), analysis, excluded,
+    exclude: (key, label) => setExcluded({ key, label }), restore: () => setExcluded(null),
   };
+  const similarFromOverview = (): SimilarQuery => ({
+    lake, lakeName: lake ? lakeName : (lakeStats(scoped)[0]?.name || ""), season: seasonOf(new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)).name,
+    sky: null, label: "Today", from: "insights",
+  });
 
   // ---------------------------------------------------------------- header + filters
   const head = (
@@ -252,6 +272,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
             {finding.lure && <span className="c2-ins__findlure"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
             <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={18} /></button>
           </div>
+          <OneDayCheck ctx={ctx} group={finding.group.catches} />
         </section>
       ) : (
         <section className="c2-ins__finding">
@@ -266,6 +287,13 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           )}
         </section>
       )}
+
+      {!finding && excluded && isPro && <OneDayCheck ctx={ctx} group={[]} />}
+      <button className="c2-btn c2-ins__primary c2-ins__similar" onClick={() => {
+        const q = similarFromOverview();
+        if (!q.lakeName) { setPicker("lake"); return; }
+        push({ kind: "similar", query: q });
+      }}>Find similar days <Chevron size={18} /></button>
 
       <SectionHead title="Your numbers" link="All catches" onLink={() => push({ kind: "numbers" })} />
       <Strip items={[
@@ -324,7 +352,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
             <Row icon={<Clock size={22} />} label="Catch rate" value={`${tripInfo.rate.toFixed(2)} fish / hr`} onClick={() => push({ kind: "trips" })} />
           )}
           {tripInfo.trips > 0 && (
-            <Row icon={<ClipIcon />} label="Trip history" value={`${Math.round(tripInfo.hours)} hr · ${tripInfo.trips} ${unitWord("trip", tripInfo.trips)}`} onClick={() => push({ kind: "trips" })} />
+            <Row icon={<ClipIcon />} label="Trip history" value={`${Math.round(tripInfo.hours)} hr · ${tripInfo.trips} ${unitWord("trip", tripInfo.trips)}`} onClick={() => { setJournalMode("trips"); toTab("journal"); }} />
           )}
         </div>
       )}
@@ -356,8 +384,17 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
     if (last && last[0] === m) last[1].push(e); else months.push([m, [e]]);
   }
 
-  const journal = scoped.length === 0 && entries.length === 0 ? emptyAll : (
+  const journalSeg = entries.length > 0 && !jFilter && (
+    <div className="c2-seg c2-ins__seg" role="tablist" aria-label="Journal">
+      <button role="tab" aria-selected={journalMode === "catches"} className={journalMode === "catches" ? "is-on" : ""} onClick={() => setJournalMode("catches")}>Catches</button>
+      <button role="tab" aria-selected={journalMode === "trips"} className={journalMode === "trips" ? "is-on" : ""} onClick={() => setJournalMode("trips")}>Trips</button>
+    </div>
+  );
+  const journal = scoped.length === 0 && entries.length === 0 ? emptyAll : journalMode === "trips" && !jFilter ? (
+    <>{journalSeg}<TripsView ctx={ctx} trips={trips} error={tripsError} /></>
+  ) : (
     <>
+      {journalSeg}
       {!jFilter && addPast}
       {jFilter && (
         <div className="c2-lib__chips c2-lib__applied">
@@ -446,6 +483,10 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
     : sub.kind === "bestday" ? <BestDayPage ctx={ctx} />
     : sub.kind === "match" ? <MatchConditions ctx={ctx} cond={cond} setCond={setCond} />
     : sub.kind === "journey" ? <JourneyPage ctx={ctx} />
+    : sub.kind === "trip" ? <TripRecap key={sub.id} ctx={ctx} id={sub.id} />
+    : sub.kind === "tripplan" ? <PlanCatches ctx={ctx} id={sub.id} />
+    : sub.kind === "comparisons" ? <PlanComparisonsPage ctx={ctx} />
+    : sub.kind === "similar" ? <SimilarDaysPage ctx={ctx} query={sub.query} onQuery={(q) => setStack((st) => [...st.slice(0, -1), { kind: "similar", query: q }])} />
     : tripsPage;
 
   return (

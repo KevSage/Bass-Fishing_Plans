@@ -230,3 +230,221 @@ def trips_for(email: str) -> List[Dict[str, Any]]:
         print(f"[Trips] sessions unavailable: {e}")
         sessions = []
     return build_trips(catches, sessions)
+
+
+# ---------------------------------------------------------------- recap extras (Dec 31 2026, ChatGPT recap boards 02–03, 18)
+# A session recap draws the recorded route in segments (never bridging a pause or a long GPS gap),
+# shows each weather snapshot with its own time, lists the plans opened during the trip, and sorts
+# the trip's catches by the plan open before each one: primary, pivot, a different known lure, or
+# unknown. Catches before any plan was opened stay in the recap but out of the comparison. Plans
+# are stored once when generated and never edited, so the plan opened is the plan compared.
+
+SEGMENT_GAP_S = 120
+MAX_ROUTE_POINTS = 500
+
+
+def _norm_lure(name: Any) -> str:
+    """'Drop Shot Rig', 'dropshot', 'drop_shot' -> 'dropshot': letters and digits only, no trailing 'rig'."""
+    import re
+    s = re.sub(r"[^a-z0-9]", "", str(name or "").lower().split(" (")[0])
+    return s[:-3] if s.endswith("rig") and len(s) > 3 else s
+
+
+def _to_utc(v: Any) -> Optional[datetime]:
+    try:
+        if isinstance(v, (int, float)):
+            return datetime.fromtimestamp(v / 1000 if v > 1e12 else v, tz=timezone.utc)
+        d = datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError, OSError):
+        return None
+
+
+def _zone(session: Dict[str, Any], catches: List[Dict[str, Any]]):
+    """The trip's local time zone (from the track's middle, else a located catch); None when unknown."""
+    from zoneinfo import ZoneInfo
+    from app.services.catch_dates import zone_for
+    pt = None
+    track = session.get("track")
+    if isinstance(track, list) and track:
+        mid = track[len(track) // 2]
+        if isinstance(mid, dict) and mid.get("lat") is not None:
+            pt = (float(mid["lat"]), float(mid["lng"]))
+    if pt is None:
+        placed = [c for c in catches if c.get("lat") is not None and c.get("lng") is not None]
+        if placed:
+            pt = (float(placed[0]["lat"]), float(placed[0]["lng"]))
+    if pt is None:
+        return None
+    try:
+        return ZoneInfo(zone_for(None, pt[0], pt[1])[0])
+    except Exception:
+        return None
+
+
+def _local(v: Any, zone) -> Optional[datetime]:
+    u = _to_utc(v)
+    if u is None:
+        return None
+    return (u.astimezone(zone) if zone else u).replace(tzinfo=None)
+
+
+def route_segments(track: Any, events: List[Dict[str, Any]]) -> List[List[Dict[str, float]]]:
+    """The recorded route split at pauses and GPS gaps longer than SEGMENT_GAP_S, thinned to fit."""
+    pts = [p for p in (track or []) if isinstance(p, dict) and p.get("lat") is not None and p.get("lng") is not None]
+    if not pts:
+        return []
+    pauses: List[Tuple[float, float]] = []
+    start = None
+    for e in events:
+        t = _to_utc(e.get("ts"))
+        if t is None:
+            continue
+        if e.get("type") == "pause":
+            start = t.timestamp()
+        elif e.get("type") == "resume" and start is not None:
+            pauses.append((start, t.timestamp()))
+            start = None
+    segs: List[List[Dict[str, Any]]] = []
+    prev_t = None
+    for p in pts:
+        t = _to_utc(p.get("ts"))
+        ts = t.timestamp() if t else None
+        breaks = (prev_t is not None and ts is not None and
+                  (ts - prev_t > SEGMENT_GAP_S or any(prev_t <= a < ts for a, _ in pauses)))
+        if not segs or breaks:
+            segs.append([])
+        segs[-1].append(p)
+        if ts is not None:
+            prev_t = ts
+    total = sum(len(s) for s in segs)
+    step = max(1, -(-total // MAX_ROUTE_POINTS))
+    out = []
+    for s in segs:
+        kept = s[::step] + ([s[-1]] if (len(s) - 1) % step else [])
+        if len(kept) >= 2:
+            out.append([{"lat": float(p["lat"]), "lng": float(p["lng"])} for p in kept])
+    return out
+
+
+def _plan_lures(email: str, plan_ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    """plan_history id -> {token, primary, pivot} for the owner's plans (None when it can't be found)."""
+    if not plan_ids:
+        return {}
+    from app.services.plan_history import plan_history_store
+    from app.services.plan_links import PlanLinkStore
+    wanted = set(plan_ids)
+    rows = [r for r in plan_history_store.get_user_plans(email, limit=200, include_deleted=True) if str(r.get("id")) in wanted]
+    links = PlanLinkStore()
+    out: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        token = r.get("plan_link_id")
+        plan = None
+        try:
+            data = links.get_plan(token) if token else None
+            plan = (data or {}).get("plan") if isinstance(data, dict) else None
+        except Exception as e:
+            print(f"[Trips] plan {token} unavailable: {e}")
+        out[str(r["id"])] = {
+            "token": token, "lake_name": r.get("lake_name"), "generation_date": str(r.get("generation_date") or ""),
+            "primary": ((plan or {}).get("primary") or {}).get("base_lure"),
+            "pivot": ((plan or {}).get("secondary") or {}).get("base_lure"),
+        }
+    return out
+
+
+def classify_catches(catches: List[Dict[str, Any]], opens: List[Dict[str, Any]]) -> Dict[str, str]:
+    """catch id -> primary | pivot | other | unknown | before | no_plan_snapshot, by the most recent
+    plan opened before the catch (local times). Each catch counts once."""
+    opens = sorted((o for o in opens if o.get("at_local")), key=lambda o: (o["at_local"], o.get("event_id") or ""))
+    out: Dict[str, str] = {}
+    for c in catches:
+        at, timed = catch_local_dt(c)
+        prior = [o for o in opens if timed and o["at_local"] <= _iso_local(at)]
+        if not prior:
+            out[c["id"]] = "before"
+            continue
+        o = prior[-1]
+        if not o.get("primary") and not o.get("pivot"):
+            out[c["id"]] = "no_plan_snapshot"
+            continue
+        lure = _norm_lure(c.get("lure"))
+        if not lure:
+            out[c["id"]] = "unknown"
+        elif lure == _norm_lure(o.get("primary")):
+            out[c["id"]] = "primary"
+        elif lure == _norm_lure(o.get("pivot")):
+            out[c["id"]] = "pivot"
+        else:
+            out[c["id"]] = "other"
+    return out
+
+
+def recap_extras(email: str, trip: Dict[str, Any], catches: List[Dict[str, Any]], session: Optional[Dict[str, Any]],
+                 events: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Route segments, pauses, timed weather snapshots, plans opened and plan accounting for a session."""
+    if not session:
+        return {"segments": [], "pauses": 0, "conditions": [], "plan_opens": [], "plan_use": None}
+    zone = _zone(session, catches)
+    snaps = []
+    for e in events:
+        if e.get("type") != "env_snapshot":
+            continue
+        p = dict(e.get("payload") or {})
+        p.pop("lat", None); p.pop("lng", None)
+        src = p.get("water_temp_source") or {}
+        if not (isinstance(src, dict) and src.get("type") == "usgs"):
+            p["water_temp_f"] = None            # catches and recaps show measured water only
+        lt = _local(e.get("ts"), zone)
+        snaps.append({**p, "at_local": _iso_local(lt) if lt else None})
+    raw_opens = [e for e in events if e.get("type") == "plan_open" and (e.get("payload") or {}).get("plan_id")]
+    lures = _plan_lures(email, [str(e["payload"]["plan_id"]) for e in raw_opens])
+    opens = []
+    for e in raw_opens:
+        pid = str(e["payload"]["plan_id"])
+        lt = _local(e.get("ts"), zone)
+        info = lures.get(pid) or {}
+        opens.append({"event_id": e.get("id"), "plan_id": pid, "at_local": _iso_local(lt) if lt else None,
+                      "token": info.get("token"), "primary": info.get("primary"), "pivot": info.get("pivot"),
+                      "plan_date": (e.get("payload") or {}).get("plan_date")})
+    classes = classify_catches(catches, opens) if opens else {}
+    counts = Counter(classes.values())
+    return {
+        "segments": route_segments(session.get("track"), events),
+        "pauses": sum(1 for e in events if e.get("type") == "pause"),
+        "conditions": snaps,
+        "plan_opens": opens,
+        "plan_use": {"by_catch": classes, **{k: counts.get(k, 0) for k in ("primary", "pivot", "other", "unknown", "before", "no_plan_snapshot")}}
+        if opens else None,
+    }
+
+
+def plan_comparisons(email: str, lake_key: Optional[str] = None, year: Optional[int] = None) -> Dict[str, Any]:
+    """Across session trips where a plan was opened: fish on primary, pivot, other known lures, unknown."""
+    from dataclasses import asdict
+    from app.services.catches import CatchStore
+    from app.services.fishing_sessions import SessionStore
+    store = SessionStore()
+    catches = [asdict(c) for c in CatchStore().list_by_user(email, limit=100_000)]
+    by_id = {c["id"]: c for c in catches}
+    sessions = {s["id"]: s for s in store.list(email, limit=10_000, include_track=True)}
+    totals = Counter()
+    rows = []
+    for t in build_trips(catches, sessions.values()):
+        if t["kind"] != "session" or (lake_key and t.get("lake_key") != lake_key) or (year and not str(t["date"]).startswith(str(year))):
+            continue
+        events = store.events(t["session_id"])
+        if not any(e.get("type") == "plan_open" for e in events):
+            continue
+        cs = [by_id[i] for i in t["catch_ids"] if i in by_id]
+        x = recap_extras(email, t, cs, sessions.get(t["session_id"]), events)
+        use = x["plan_use"] or {}
+        for k in ("primary", "pivot", "other", "unknown", "before", "no_plan_snapshot"):
+            totals[k] += use.get(k, 0)
+        rows.append({"id": t["id"], "date": t["date"], "lake_name": t.get("lake_name"), "catch_count": t["catch_count"],
+                     "counts": {k: use.get(k, 0) for k in ("primary", "pivot", "other", "unknown", "before", "no_plan_snapshot")},
+                     "by_catch": use.get("by_catch", {})})
+    return {
+        "trips": rows, "trips_with_plan": len(rows), "zero_fish_trips": sum(1 for r in rows if r["catch_count"] == 0),
+        **{k: totals.get(k, 0) for k in ("primary", "pivot", "other", "unknown", "before", "no_plan_snapshot")},
+    }

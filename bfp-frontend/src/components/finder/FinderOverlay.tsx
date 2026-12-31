@@ -31,7 +31,8 @@ import { openWaypointList, setMapTools, useMapTools } from "@/lib/map-tools";
 import { useFishLayers } from "@/lib/fish-layers";
 import { FishTop } from "@/features/fish/FishTop";
 import { FishPanel, type DepthView, type Tile } from "@/features/fish/FishPanel";
-import { BandSheet, CheckSheet, EndReview, GoToSheet, TripSheet, type TripTotals } from "@/features/fish/FishSheets";
+import { BandSheet, CheckSheet, EndReview, GoToSheet, TripSaved, TripSheet, type TripTotals } from "@/features/fish/FishSheets";
+import { routeMapUrl } from "@/lib/static-map";
 import { setFishSheet, useFishSheet } from "@/features/fish/fish-ui";
 import { useWaypoints } from "@/lib/waypoints";
 import type { CatchEntry } from "@/components/CatchLog";
@@ -570,18 +571,42 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
 
     const fishPrompt = prompt && <div className="c2-fprompt">{prompt}</div>;
 
+    if (s.status === "ended" && s.endedReason !== "left_lake") {
+      // Trip saved (recap boards 05–06): from what's on the phone; the recap opens from the server
+      const segs: { lat: number; lng: number }[][] = [];
+      let prevTs: number | null = null;
+      for (const p of s.trail) {
+        if ((p.acc ?? 0) > 30) continue;
+        if (!segs.length || (prevTs != null && p.ts - prevTs > 120000)) segs.push([]);
+        segs[segs.length - 1].push({ lat: p.lat, lng: p.lng });
+        prevTs = p.ts;
+      }
+      const ordered = [...tripCatches].sort((a, b) => a.caughtAt.localeCompare(b.caughtAt));
+      const pins = ordered.map((e, i) => ({ e, n: i + 1 })).filter(({ e }) => e.catchLat != null && e.catchLng != null).map(({ e, n }) => ({ lat: e.catchLat!, lng: e.catchLng!, n }));
+      const sid = s.id;
+      return (
+        <TripSaved lake={lakeName} seconds={d.recorded_s} distanceMi={s.distanceM / 1609.34} fish={totals.fish} weighed={totals.weighed} bagLb={totals.bagLb}
+          mapUrl={routeMapUrl({ segments: segs.filter((x) => x.length >= 2), pins })} hasRoute={segs.some((x) => x.length >= 2)}
+          syncing={!online || s.pendingSync > 0}
+          extra={<>
+            {unidentified && !s.nameDismissed && naming === null && (
+              <div className="c2-fended__row"><button onClick={() => setNaming("")}>Name this water</button><button onClick={dismissNamePrompt}>Not now</button></div>
+            )}
+            {fishPrompt}
+          </>}
+          onRecap={() => { dismissEndedSession(); navigate("/insights", { state: { trip: `s_${sid}` } }); }}
+          onDone={dismissEndedSession} />
+      );
+    }
     if (s.status === "ended") {
       return (
         <div className="c2 c2-fended" role="status">
           <strong>Trip saved · {lakeName}</strong>
           <span>{fmtLong(d.recorded_s)} fished · {(s.distanceM / 1609.34).toFixed(1)} mi{d.paused_s > 60 ? ` · ${fmtLong(d.paused_s)} paused` : ""}</span>
-          {s.endedReason === "left_lake" && s.endedAt && <span>Ended when you left at {new Date(s.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</span>}
+          {s.endedAt && <span>Ended when you left at {new Date(s.endedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.</span>}
           {s.pendingSync > 0 && <span>Saved on this phone · uploads when you have signal</span>}
-          {unidentified && !s.nameDismissed && naming === null && (
-            <div className="c2-fended__row"><button onClick={() => setNaming("")}>Name this water</button><button onClick={dismissNamePrompt}>Not now</button></div>
-          )}
           {fishPrompt}
-          {s.endedReason === "left_lake" && s.identity && s.lastFix ? (
+          {s.identity && s.lastFix ? (
             <div className="c2-fended__row">
               <button onClick={dismissEndedSession}>Done</button>
               <button className="is-primary" onClick={() => { const id = s.identity!, at = { lat: s.lastFix!.lat, lng: s.lastFix!.lng }; dismissEndedSession(); void startSession(id, at); }}>Keep fishing</button>
@@ -624,10 +649,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
             onEnd={async () => {
               setEnding(true);
               try {
-                await endSession();
+                await endSession();      // written on the phone first; the Trip saved screen follows
                 setFishSheet(null);
-                const after = getSessionState();
-                if (!(after?.identity?.lakeType === "unidentified" && !after.nameDismissed)) dismissEndedSession();
               } finally { setEnding(false); }
             }} />
         )}
