@@ -1,9 +1,12 @@
 // src/pages/Terms.tsx
 import React from "react";
 import { Link } from "react-router-dom";
+import { PageHead } from "@/design/PageHead";
 
 export function Terms() {
   return (
+    <>
+    <PageHead />
     <div
       style={{
         minHeight: "100vh",
@@ -81,13 +84,10 @@ export function Terms() {
             <Link to="/refunds" className="btn" style={{ opacity: 0.95 }}>
               Refunds
             </Link>
-            <Link to="/contact" className="btn" style={{ opacity: 0.95 }}>
+            <Link to="/support" className="btn" style={{ opacity: 0.95 }}>
               Contact
             </Link>
           </div>
-          <p style={{ marginTop: 14, textAlign: "center", opacity: 0.65 }}>
-            Tip: Keep these pages linked in the site footer.
-          </p>
         </section>
 
         {/* Content blocks */}
@@ -234,7 +234,7 @@ export function Terms() {
           </h2>
           <p style={{ fontSize: "1.05rem", lineHeight: 1.8, opacity: 0.85 }}>
             Questions about these Terms? Use the{" "}
-            <Link to="/contact" style={{ color: "#4A90E2" }}>
+            <Link to="/support" style={{ color: "#4A90E2" }}>
               Contact page
             </Link>
             .
@@ -257,5 +257,6 @@ export function Terms() {
         </section>
       </div>
     </div>
+    </>
   );
 }

@@ -1,4 +1,5 @@
 // src/pages/RefundPolicy.tsx
+import { PageHead } from "@/design/PageHead";
 import React from "react";
 
 export function RefundPolicyPage() {
@@ -6,6 +7,7 @@ export function RefundPolicyPage() {
 
   return (
     <div className="page">
+      <PageHead />
       <main className="page__main">
         <section className="page__hero">
           <div className="container">

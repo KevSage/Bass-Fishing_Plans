@@ -50,13 +50,14 @@ import { Overlay } from "@/design/Overlay";
 import { openMapAt } from "@/features/explore/open-map";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
+import { markLakeSubpage, takeLakeSubpage } from "@/lib/explore-return";
 
 const TOKEN = import.meta.env.VITE_MAPBOX_TOKEN;
 const CURATED_MIN_POINTS = 60;   // same rule as the server (services/my_waters.py)
 const STYLES = MAP_STYLES.map((s) => s.url);
 const CAM_KEY = "bc_explore_camera";          // sessionStorage: where the map was
 const CLEARED_KEY = "bc_explore_cleared";     // sessionStorage: the angler cleared the selection
-const DETENT_KEY = "bc_explore_detent";       // sessionStorage: drawer height, restored on return
+const DETENT_KEY = "bc_explore_detent";       // sessionStorage: drawer height, restored on return from a lake sub-page
 const SRC = "c2-selected-water";
 
 type Sel =
@@ -172,7 +173,11 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const tok = useRef(tokens());
-  const firstDetent = useRef<Detent>((ss.get(DETENT_KEY) as Detent | null) || initialDetent);
+  // Returning from the lake's own page (Lake Builder, import) keeps the drawer where it was; any
+  // other return (a plan, Insights, Account...) opens the lake collapsed: weather only, pull up for more.
+  const fromSubpage = useRef<boolean | null>(null);
+  if (fromSubpage.current === null) fromSubpage.current = takeLakeSubpage();
+  const firstDetent = useRef<Detent>(fromSubpage.current ? ((ss.get(DETENT_KEY) as Detent | null) || initialDetent) : initialDetent);
   const [ready, setReady] = useState(false);
   const [gallery, setGallery] = useState<ClipItem[] | null>(null);
   const [sel, setSel] = useState<Sel | null>(null);
@@ -352,6 +357,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     if (ss.get(CLEARED_KEY)) return;
     const w = findWater(s.currentKey, s) || homeWater(s);
     if (!w) return;
+    if (!fromSubpage.current) firstDetent.current = "collapsed";   // re-entering Explore: the general lake view
     select(w);
     if (mapRef.current) frame(mapRef.current, w, (box.current?.clientHeight || 600) - 200, { animate: false });   // collapsed drawer ~200 px; refined when it settles
   }, [s, select]);
@@ -432,8 +438,10 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     if ((location.state as any)?.openSearch) setPanel("search");
   }, [location.state]);
 
-  const addInBuilder = (lat: number, lng: number, label: string | null) =>
+  const addInBuilder = (lat: number, lng: number, label: string | null) => {
+    markLakeSubpage();
     navigate("/lake-builder", { state: { mode: "add", lat, lng, suggestedName: label || "", returnTo: "/explore" } });
+  };
 
   return (
     <div className="c2 c2-xmap" ref={box}>
@@ -569,7 +577,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
             <span className={`c2-switch${layers.catches ? " is-on" : ""}`} aria-hidden><span /></span>
           </button>
           {discovery && water && savedRec && (
-            <button className="c2-list-row" style={{ marginTop: 10 }} onClick={() => { setPanel(null); navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`); }}>
+            <button className="c2-list-row" style={{ marginTop: 10 }} onClick={() => { setPanel(null); markLakeSubpage(); navigate(`/depth/import?lake=${encodeURIComponent(waterKey(water))}`); }}>
               <Sonar />
               <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Map the bottom of {water.name}</span>
                 <span className="c2-list-row__sub">Add fishfinder data · review your scans</span></span>

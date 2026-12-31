@@ -50,7 +50,7 @@ export default function TabBar() {
     }
     if (id === "fish") {
       if (!running) {   // "Where are you fishing?": Explore's selected lake first, never silently
-        openFishSheet(pathname === "/explore" ? getExploreChosen() : null);
+        openFishSheet(pathname === "/explore" || (import.meta.env.DEV && pathname === "/dev/explore") ? getExploreChosen() : null);
         return;
       }
       const a = fishAction(running);

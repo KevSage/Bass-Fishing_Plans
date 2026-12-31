@@ -5,6 +5,9 @@ import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { usePlatformAuth } from "@/hooks/usePlatformAuth";
 import { isNativePlatform, getApiBaseUrl } from "@/lib/platform";
+import { PageHead } from "@/design/PageHead";
+import { useNewShell } from "@/hooks/useNewShell";
+import { mapHome } from "@/lib/shell-nav";
 import { useStoreKitPurchases } from "@/hooks/useStoreKitPurchases";
 import { useNativeAuth } from "@/context/NativeAuthContext";
 
@@ -260,6 +263,7 @@ const upgradeStyles = `
 // ============================================================================
 
 export function Upgrade() {
+  const shell = useNewShell();   // 2.0: the Plans-style title replaces the hero heading and the shared header
   const { isSignedIn } = usePlatformAuth();
   const navigate = useNavigate();
   const isNative = isNativePlatform();
@@ -428,8 +432,9 @@ export function Upgrade() {
   if (isNative && isCheckingStatus) {
     return (
       <div className="upgrade-page">
+        <PageHead kicker="Clarity Pro" />
         <section className="hero">
-          <div className="hero-badge">BASS CLARITY PRO</div>
+          {!shell && <div className="hero-badge">BASS CLARITY PRO</div>}
           <div style={{ padding: "60px 0", textAlign: "center" }}>
             <div className="loading-spinner" />
             <p style={{ color: "rgba(255,255,255,0.5)", marginTop: 16 }}>
@@ -446,7 +451,9 @@ export function Upgrade() {
   if (isAlreadyPro) {
     return (
       <div className="upgrade-page">
+        <PageHead kicker="Clarity Pro" title="You're Pro" lead="You have full access to every Clarity Pro feature. Thank you for being a Pro member." />
         <section className="hero">
+          {!shell && (<>
           <div className="hero-badge" style={{ background: "linear-gradient(135deg, rgba(34, 197, 94, 0.2) 0%, rgba(16, 185, 129, 0.2) 100%)", borderColor: "rgba(34, 197, 94, 0.3)", color: "#22c55e" }}>
             PRO MEMBER
           </div>
@@ -458,13 +465,14 @@ export function Upgrade() {
             You have full access to all Bass Clarity Pro features.
             Thank you for being a Pro member!
           </p>
+          </>)}
 
           <div className="hero-ctas">
             <button
               className="cta-primary"
-              onClick={() => navigate("/members")}
+              onClick={() => navigate(mapHome())}
             >
-              Go to Map
+              {shell ? "Go to Explore" : "Go to Map"}
             </button>
             <button
               className="cta-secondary"
@@ -517,8 +525,11 @@ export function Upgrade() {
 
   return (
     <div className="upgrade-page">
+      <PageHead kicker="Clarity Pro" title="Fish smarter. Catch more."
+        lead="Fishing plans for your water, live conditions, and patterns from your own catches." />
       {/* HERO SECTION */}
       <section className="hero">
+        {!shell && (<>
         <div className="hero-badge">BASS CLARITY PRO</div>
         <h1 className="hero-title">
           Fish Smarter.<br />
@@ -528,6 +539,7 @@ export function Upgrade() {
           AI-powered fishing plans, real-time conditions, and pattern intelligence
           that turns every trip into an opportunity.
         </p>
+        </>)}
 
         {/* PRICE DISPLAY */}
         <div className="price-display">

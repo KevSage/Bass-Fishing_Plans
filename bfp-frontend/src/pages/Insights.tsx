@@ -1,7 +1,8 @@
 // src/pages/Insights.tsx
 
 import { lureDisplayName } from "@/data/lures";
-import { mapHome } from "@/lib/shell-nav";
+import { hideSharedHeader, mapHome } from "@/lib/shell-nav";
+import { useNewShell } from "@/hooks/useNewShell";
 import React, { useMemo, useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { InsightsLoadingScreen } from "@/components/InsightsLoadingScreen";
@@ -763,6 +764,10 @@ const BestDayPBCard = ({
 export function Insights() {
   const navigate = useNavigate();
   const { isActive } = useMemberStatus(); // PRO CHECK
+  const shell = useNewShell();
+  const allStats = useLocation().pathname === "/insights/all";
+  // "All stats" under the new Insights: no shared header, its own way back (Dec 30 2026)
+  useEffect(() => (shell && allStats ? hideSharedHeader() : undefined), [shell, allStats]);
 
   // VIEWING STATE
   const [activeView, setActiveView] = useState<ViewMode>("total");
@@ -1023,9 +1028,10 @@ export function Insights() {
       />
 
       {/* Reached from the new Insights' "All stats" (Dec 30 2026 redesign): a way back */}
-      {routeLocation.pathname === "/insights/all" && (
+      {allStats && (
         <button onClick={() => navigate("/insights")} className="c2"
-          style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, margin: "0 0 6px", padding: "0 4px",
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, padding: "0 4px",
+            margin: shell ? "calc(-1 * (env(safe-area-inset-top, 0px) + 56px) + env(safe-area-inset-top, 0px) + 8px) 0 6px" : "0 0 6px",
             color: "#39BFFF", fontSize: 17, fontWeight: 600, background: "none", border: 0 }}>
           ‹ Insights
         </button>

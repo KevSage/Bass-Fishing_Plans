@@ -2,7 +2,9 @@
 //
 // Fish with no session running (Clarity 2.0): "Where are you fishing?"
 //   on recognized water   → Fish [lake] (confirm) · Choose another lake · Start without a lake
-//   off recognized water  → Start here anyway (the chosen lake within 1 km, else no lake)
+//   off recognized water  → with a chosen lake you're not at: Fish [lake] from here (a preview on that
+//                           lake: your spot follows the map, nothing recorded), or record here without it;
+//                           otherwise Start here anyway (the chosen lake within 1 km, else no lake)
 //   no location           → why, and what still works (log a catch, choose a lake)
 // Nothing starts until the angler taps; a suggestion never becomes the lake on its own.
 // Sessions record a GPS track, so a session can't start without location.
@@ -10,6 +12,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { begin, offWaterIdentity, onFishSheet, unassigned, whereAmI, type Chosen, type Here } from "@/lib/session/start-flow";
+import { startPreview } from "@/lib/session/session-service";
 import { openCapture } from "@/lib/capture";
 import { Close } from "@/design/icons";
 
@@ -39,6 +42,15 @@ export default function FishSheet() {
     close();
     navigate("/members", { state: { resumeFish: true } });
   };
+  // Away from the chosen lake (Kevin, Dec 30): put the angler on that lake. A preview: no GPS track or
+  // sync, the spot follows the map's centre, so they can stand anywhere on the water.
+  const fishRemote = async (c: Chosen) => {
+    setBusy(true);
+    await startPreview({ lakeType: "known", lakeId: null, lakeName: c.name, source: "selected" }, { lat: c.lat, lng: c.lng });
+    setBusy(false);
+    close();
+    navigate("/members", { state: { resumeFish: true } });
+  };
   const chooseLake = () => { close(); navigate("/explore", { state: { openSearch: Date.now() } }); };
 
   return (
@@ -62,7 +74,21 @@ export default function FishSheet() {
             </div>
           )}
 
-          {here?.kind === "off-water" && (
+          {here?.kind === "off-water" && chosen && offWaterIdentity(here.at, chosen).lakeType === "unidentified" && (
+            <div className="c2-stack">
+              <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
+                You're not at <strong style={{ color: "var(--text)" }}>{chosen.name}</strong> right now. Fish it from here: you'll be placed
+                on the lake, and moving the map sets your spot. Nothing is recorded until you're on the water.
+              </p>
+              <button className="c2-btn c2-btn--primary" disabled={busy} onClick={() => fishRemote(chosen)}>
+                {busy ? "Opening…" : `Fish ${chosen.name} from here`}
+              </button>
+              <button className="c2-btn c2-btn--secondary" disabled={busy} onClick={() => start(unassigned(), here.at)}>Record a trip here without a lake</button>
+              <button className="c2-btn c2-btn--outline" onClick={chooseLake}>Choose another lake</button>
+            </div>
+          )}
+
+          {here?.kind === "off-water" && !(chosen && offWaterIdentity(here.at, chosen).lakeType === "unidentified") && (
             <div className="c2-stack">
               <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
                 {chosen ? `You don't seem to be on ${chosen.name} or other mapped water.` : "You don't seem to be on mapped water."}

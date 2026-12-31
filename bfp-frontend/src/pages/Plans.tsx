@@ -13,6 +13,7 @@ import { getAccount } from "@/lib/account-scope";
 import { carousel, findWater, loadMyWaters, useMyWaters, waterKey, type Water } from "@/lib/my-waters";
 import { useLakeHome } from "@/lib/lake-home-api";
 import { fishAction } from "@/lib/shell-nav";
+import { PageHead } from "@/design/PageHead";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
 import { cap } from "@/features/plans/plan-view";
@@ -60,13 +61,8 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
   };
 
   return (
-    <div className="c2 c2-page" style={{ paddingTop: 16, paddingBottom: 40 }}>
-      <div className="c2-row-between" style={{ alignItems: "flex-end", marginBottom: 6 }}>
-        <div>
-          <h1 className="c2-display">Plans</h1>
-          <p className="c2-muted" style={{ margin: 0 }}>Strategies for your trips, by the day you're fishing.</p>
-        </div>
-      </div>
+    <div className="c2 c2-page c2-plans" style={{ paddingBottom: 40 }}>
+      <PageHead kicker="Clarity" title="Plans" lead="Strategies for your trips, by the day you're fishing." back={false} always inset={false} />
 
       {fishing && (
         <button className="c2-resume" onClick={() => { const a = fishAction(true); navigate(a.path, { state: a.state }); }}>

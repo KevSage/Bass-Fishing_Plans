@@ -16,6 +16,7 @@ import { currentWind, useLiveWeather } from "@/lib/live-weather";
 import { selectionToWater, type Official } from "@/lib/map-selection";
 import { getLakesSync } from "@/hooks/useLakes";
 import { getMyWatersState, loadMyWaters, saveWater, scout, setHome, unsaveWater, useMyWaters, waterKey, type Water } from "@/lib/my-waters";
+import { markLakeSubpage } from "@/lib/explore-return";
 
 const BLUE = "#328BDC";
 const MUTED = "rgba(238,242,247,0.65)";
@@ -90,6 +91,7 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
   };
 
   const addInBuilder = () => {
+    markLakeSubpage();
     navigate("/lake-builder", { state: {
       mode: "add", lat, lng, city, state,
       suggestedName: name && !/^unnamed|pinned location$/i.test(name) ? name : "",
