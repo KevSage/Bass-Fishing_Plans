@@ -4,7 +4,7 @@
 // duration and upload state, the full-screen player, a catch's Highlights section, and the
 // Lake Home tile (one muted inline clip, Wi-Fi only; poster and tap to play otherwise).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 import { Overlay } from "@/design/Overlay";
@@ -26,8 +26,12 @@ export function catchLine(c?: { species?: string | null; weight?: number | null;
 
 // ---------------------------------------------------------------- Add video
 /** "Add video": Pro and the iOS app. Picks a video, opens the editor, hands back the saved clip. */
-export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn c2-btn--outline" }: {
+export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn c2-btn--outline", label, onUpgrade }: {
   context?: string | null; photoTime?: string | null; onClip: (clip: EditedClip) => void; className?: string;
+  /** Custom content for the button (pro: whether the angler can add video). */
+  label?: (o: { pro: boolean; busy: boolean }) => ReactNode;
+  /** Free users: instead of going to the upgrade page. */
+  onUpgrade?: () => void;
 }) {
   const navigate = useNavigate();
   const { status } = useMemberStatus();
@@ -37,7 +41,7 @@ export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn
   if (!canAddClips()) return null;
   const pro = !!status?.is_member;
   const pick = async () => {
-    if (!pro) { navigate("/upgrade"); return; }
+    if (!pro) { if (onUpgrade) onUpgrade(); else navigate("/upgrade"); return; }
     setErr(null);
     setBusy(true);
     try {
@@ -52,7 +56,7 @@ export function AddVideoButton({ context, photoTime, onClip, className = "c2-btn
   return (
     <>
       <button className={className} onClick={pick} disabled={busy}>
-        <Plus size={18} /> {busy ? "Opening video…" : pro ? "Add video" : "Add video · Pro"}
+        {label ? label({ pro, busy }) : <><Plus size={18} /> {busy ? "Opening video…" : pro ? "Add video" : "Add video · Pro"}</>}
       </button>
       {err && <p className="c2-caption" style={{ color: "var(--amber)" }}>{err}</p>}
       {picked && (
@@ -80,7 +84,7 @@ export function discardClip(clip: EditedClip) {
 }
 
 /** Re-trim a clip from its source video (still on the phone until another video is picked). */
-function ReEdit({ mediaId, context, photoTime, onCancel, onDone }: {
+export function ReEdit({ mediaId, context, photoTime, onCancel, onDone }: {
   mediaId: string; context?: string | null; photoTime?: string | null; onCancel: () => void; onDone: (clip: EditedClip) => void;
 }) {
   const e = editableClip(mediaId);
@@ -141,10 +145,12 @@ export function ClipThumb({ poster, duration, state, note, progress, onClick, la
   );
 }
 
-export function ClipPlayer({ item, onClose, onChanged, onOpenCatch, onTrimAgain }: {
+export function ClipPlayer({ item, onClose, onChanged, onOpenCatch, onTrimAgain, onCover }: {
   item: ClipItem; onClose: () => void; onChanged?: () => void; onOpenCatch?: (catchId: string) => void;
   /** Shown when this clip's source video is still on the phone. */
   onTrimAgain?: () => void;
+  /** Make this clip's still lead the catch. */
+  onCover?: () => Promise<unknown>;
 }) {
   const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -170,6 +176,12 @@ export function ClipPlayer({ item, onClose, onChanged, onOpenCatch, onTrimAgain 
               <button className="c2-list-row" disabled={busy} onClick={() => { setMenu(false); onTrimAgain(); }}>
                 <span className="c2-list-row__body"><span className="c2-list-row__title">Trim again</span>
                   <span className="c2-list-row__sub">Change the start, end, cover or sound</span></span>
+              </button>
+            )}
+            {onCover && !item.cover && (
+              <button className="c2-list-row" disabled={busy} onClick={() => run(onCover)}>
+                <span className="c2-list-row__body"><span className="c2-list-row__title">Use as catch cover</span>
+                  <span className="c2-list-row__sub">Its still leads this catch in your log and on the map</span></span>
               </button>
             )}
             <button className="c2-list-row" disabled={busy} onClick={() => run(() => featureClip(item.id, !item.featured))}>
@@ -205,9 +217,9 @@ export function CatchHighlights({ catchId, clientId, context, photoTime, manageO
   }, [realId]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => onClipUploaded((_item, q) => { if (q.catchId === realId || (clientId && q.catchClientId === clientId)) void load(); }), [load, realId, clientId]);
-  const mine = queue.filter((q) => (realId && q.catchId === realId) || (clientId && q.catchClientId === clientId));
+  const mine = queue.filter((q) => q.kind !== "photo" && ((realId && q.catchId === realId) || (clientId && q.catchClientId === clientId)));
   if (!canAddClips() && (manageOnly || !items.length)) return null;
-  const shown = manageOnly ? [] : items;
+  const shown = manageOnly ? [] : items.filter((i) => i.kind === "video");
   return (
     <div className="c2 c2-hl-section">
       <div className="c2-micro">{manageOnly ? "Videos" : "Highlights"}</div>

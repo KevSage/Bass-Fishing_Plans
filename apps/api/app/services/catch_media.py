@@ -1,13 +1,15 @@
 # apps/api/app/services/catch_media.py
 """
-Catch Highlights (Clarity 2.0, March): video clips attached to a catch.
+Catch Highlights (Clarity 2.0, March): video clips and extra photos attached to a catch.
 
 A clip is trimmed and compressed on the phone (at most 30 s, 1080p), uploaded straight
 to private object storage with a presigned PUT, then confirmed here: the server reads
 the MP4's own duration from its header (no ffmpeg) and refuses anything over the limit.
 Media never changes the catch it belongs to (time, place, counts). The catch's one
-primary photo stays in catches.photo_url; this table holds the clips (kind "video";
-"photo" is reserved for extra photos later).
+primary photo stays in catches.photo_url; this table holds the clips (kind "video") and the
+extra photos (kind "photo", Dec 31 2026: free, up to six photos per catch counting the primary).
+One item per catch may be its cover (is_cover); with none, the primary photo leads, else the first
+clip's still. The cover never changes the catch itself.
 
 Rules (Kevin, Dec 28 2026): adding a clip is Pro; clips already added stay playable and
 in the export if Pro lapses; private, expiring links only; owner-only reads and writes.
@@ -25,6 +27,8 @@ MAX_SECONDS = 30.0
 DURATION_SLACK_S = 0.6          # encoders round the last frame; 30.4 s is a 30 s clip
 MAX_VIDEO_BYTES = 40 * 1024 * 1024
 MAX_POSTER_BYTES = 2 * 1024 * 1024
+MAX_PHOTO_BYTES = 10 * 1024 * 1024
+MAX_PHOTOS_PER_CATCH = 6         # the primary photo plus extras
 MEDIA_ID_RE = re.compile(r"^med_[A-Za-z0-9]{12,40}$")
 KINDS = ("video", "photo")
 
@@ -35,6 +39,14 @@ def video_key(media_id: str) -> str:
 
 def poster_key(media_id: str) -> str:
     return f"media/{media_id}.jpg"
+
+
+def photo_key(media_id: str) -> str:
+    return f"media/{media_id}.photo.jpg"
+
+
+def is_jpeg(head: bytes) -> bool:
+    return head[:3] == b"\xff\xd8\xff"
 
 
 # ---------------------------------------------------------------- MP4 duration
@@ -122,12 +134,13 @@ class MediaStore:
         audio INTEGER NOT NULL DEFAULT 1,
         source_capture_at TEXT,
         featured INTEGER NOT NULL DEFAULT 0,
+        is_cover INTEGER NOT NULL DEFAULT 0,
         created_at REAL NOT NULL,
         updated_at REAL NOT NULL
     )"""
     COLUMNS = ("id", "email", "catch_id", "kind", "status", "storage_key", "poster_key", "duration_s", "width",
                "height", "bytes", "trim_start_s", "trim_end_s", "cover_s", "audio", "source_capture_at",
-               "featured", "created_at", "updated_at")
+               "featured", "is_cover", "created_at", "updated_at")
 
     def __init__(self, sqlite_path: Optional[str] = None) -> None:
         import os
@@ -141,6 +154,7 @@ class MediaStore:
             with self._connect() as conn:
                 conn.execute(self.DDL)
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_catch_media_catch ON catch_media(email, catch_id)")
+                conn.execute("ALTER TABLE catch_media ADD COLUMN IF NOT EXISTS is_cover INTEGER NOT NULL DEFAULT 0")
                 conn.commit()
             self._ph = "%s"
         else:
@@ -150,6 +164,9 @@ class MediaStore:
             with sqlite3.connect(self._path) as conn:
                 conn.execute(self.DDL)
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_catch_media_catch ON catch_media(email, catch_id)")
+                cols = {r[1] for r in conn.execute("PRAGMA table_info(catch_media)")}
+                if "is_cover" not in cols:
+                    conn.execute("ALTER TABLE catch_media ADD COLUMN is_cover INTEGER NOT NULL DEFAULT 0")
             self._ph = "?"
 
     def _q(self, sql: str, args: tuple = ()) -> List[Dict[str, Any]]:
@@ -180,13 +197,16 @@ class MediaStore:
         if existing:
             return existing
         now = time.time()
+        photo = kind == "photo"
         row = {
             "id": media_id, "email": email, "catch_id": catch_id, "kind": kind, "status": "pending",
-            "storage_key": video_key(media_id), "poster_key": poster_key(media_id),
+            "storage_key": photo_key(media_id) if photo else video_key(media_id),
+            "poster_key": None if photo else poster_key(media_id),
             "duration_s": None, "width": meta.get("width"), "height": meta.get("height"), "bytes": None,
             "trim_start_s": meta.get("trim_start_s"), "trim_end_s": meta.get("trim_end_s"),
             "cover_s": meta.get("cover_s"), "audio": 1 if meta.get("audio", True) else 0,
-            "source_capture_at": meta.get("source_capture_at"), "featured": 0, "created_at": now, "updated_at": now,
+            "source_capture_at": meta.get("source_capture_at"), "featured": 0, "is_cover": 0,
+            "created_at": now, "updated_at": now,
         }
         cols = ", ".join(self.COLUMNS)
         self._q(f"INSERT INTO catch_media ({cols}) VALUES ({', '.join('?' for _ in self.COLUMNS)})",
@@ -194,7 +214,7 @@ class MediaStore:
         return row
 
     def update(self, email: str, media_id: str, **fields: Any) -> Optional[Dict[str, Any]]:
-        allowed = {"status", "duration_s", "bytes", "featured", "cover_s", "width", "height", "audio"}
+        allowed = {"status", "duration_s", "bytes", "featured", "cover_s", "width", "height", "audio", "is_cover"}
         fields = {k: v for k, v in fields.items() if k in allowed}
         if fields:
             sets = ", ".join(f"{k} = ?" for k in fields) + ", updated_at = ?"
@@ -222,6 +242,20 @@ class MediaStore:
         out.sort(key=lambda r: -(r.get("created_at") or 0))
         return out
 
+    def photo_count(self, email: str, catch_id: str) -> int:
+        """Extra photos on a catch, counting ones still uploading (not failed ones)."""
+        rows = self._q("SELECT COUNT(*) AS n FROM catch_media WHERE email = ? AND catch_id = ? AND kind = 'photo' AND status <> 'failed'",
+                       (email.lower().strip(), catch_id))
+        return int(rows[0]["n"]) if rows else 0
+
+    def set_cover(self, email: str, catch_id: str, media_id: Optional[str]) -> None:
+        """Make one item the catch's cover (None: back to the primary photo)."""
+        email = email.lower().strip()
+        self._q("UPDATE catch_media SET is_cover = 0 WHERE email = ? AND catch_id = ? AND is_cover <> 0", (email, catch_id))
+        if media_id:
+            self._q("UPDATE catch_media SET is_cover = 1, updated_at = ? WHERE id = ? AND email = ? AND catch_id = ?",
+                    (time.time(), media_id, email, catch_id))
+
     def all_for(self, email: str) -> List[Dict[str, Any]]:
         return self._q("SELECT * FROM catch_media WHERE email = ?", (email.lower().strip(),))
 
@@ -234,7 +268,7 @@ def public_item(row: Dict[str, Any], catch: Optional[Dict[str, Any]] = None) -> 
         "id": row["id"], "catch_id": row["catch_id"], "kind": row["kind"], "status": row["status"],
         "duration_s": row.get("duration_s"), "width": row.get("width"), "height": row.get("height"),
         "cover_s": row.get("cover_s"), "audio": bool(row.get("audio", 1)), "featured": bool(row.get("featured")),
-        "source_capture_at": row.get("source_capture_at"), "created_at": row.get("created_at"),
+        "cover": bool(row.get("is_cover")), "source_capture_at": row.get("source_capture_at"), "created_at": row.get("created_at"),
         "url": signed_key_url(row["storage_key"]) if row.get("status") == "ready" else None,
         "poster_url": signed_key_url(row["poster_key"]) if row.get("poster_key") and row.get("status") == "ready" else None,
     }

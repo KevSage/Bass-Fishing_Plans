@@ -190,5 +190,61 @@ class RouteTests(unittest.TestCase):
         self.assertIn("media/med_abcdefghijkl03.mp4", self.s3.deleted)
 
 
+    # ------------------------------------------------------------ extra photos + cover (Dec 31 2026)
+    def photo(self, n: int, who=ME, **kw):
+        mid = f"med_photo{n:07d}xx"
+        r = self.post("/mobile-auth/media/upload", {"media_id": mid, "catch_id": self.catch_id, "kind": "photo",
+                                                     "bytes": 2000, "width": 2048, "height": 1536, **kw}, who=who)
+        return mid, r
+
+    def test_extra_photos_are_free_and_capped_at_six(self):
+        self.pro[ME] = False
+        for n in range(6):
+            mid, r = self.photo(n)
+            self.assertEqual(r.status_code, 200, r.text)
+            self.assertEqual(r.json()["upload_url"], f"https://put/media/{mid}.photo.jpg")
+            self.assertIsNone(r.json()["poster_upload_url"])
+        mid, r = self.photo(6)
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()["detail"]["code"], "photo_limit")
+        self.assertEqual(self.photo(0)[1].status_code, 200)        # a retry of one already counted is fine
+
+    def test_primary_photo_counts_toward_six(self):
+        self.cmod.CatchStore().update(self.catch_id, ME, photo_url="https://example.com/p.jpg")
+        for n in range(5):
+            self.assertEqual(self.photo(n)[1].status_code, 200)
+        self.assertEqual(self.photo(5)[1].status_code, 409)
+
+    def test_photo_confirm_checks_jpeg(self):
+        good, _ = self.photo(1)
+        self.s3.objects[f"media/{good}.photo.jpg"] = b"\xff\xd8\xff\xe0" + b"\0" * 500
+        r = self.post(f"/mobile-auth/media/{good}/confirm", {})
+        self.assertEqual(r.status_code, 200, r.text)
+        item = r.json()["item"]
+        self.assertEqual((item["kind"], item["status"], item["poster_url"]), ("photo", "ready", None))
+        bad, _ = self.photo(2)
+        self.s3.objects[f"media/{bad}.photo.jpg"] = b"<html>not a photo</html>"
+        self.assertEqual(self.post(f"/mobile-auth/media/{bad}/confirm", {}).status_code, 422)
+        self.assertIn(f"media/{bad}.photo.jpg", self.s3.deleted)
+        self.assertEqual(self.post(f"/mobile-auth/media/{good}/feature", {"on": True}).status_code, 404)   # photos aren't featured
+
+    def test_cover_is_one_item_and_owner_only(self):
+        self.upload()
+        self.s3.objects["media/med_abcdefghijkl01.mp4"] = mp4(9.0)
+        self.post("/mobile-auth/media/med_abcdefghijkl01/confirm", {})
+        mid, _ = self.photo(1)
+        self.s3.objects[f"media/{mid}.photo.jpg"] = b"\xff\xd8\xff" + b"\0" * 100
+        self.post(f"/mobile-auth/media/{mid}/confirm", {})
+        cover = lambda: {i["id"]: i["cover"] for i in self.post("/mobile-auth/media/list", {"catch_ids": [self.catch_id]}).json()["items"]}
+        self.assertEqual(self.post("/mobile-auth/media/cover", {"catch_id": self.catch_id, "media_id": "med_abcdefghijkl01"}).status_code, 200)
+        self.assertEqual(cover(), {"med_abcdefghijkl01": True, mid: False})
+        self.post("/mobile-auth/media/cover", {"catch_id": self.catch_id, "media_id": mid})
+        self.assertEqual(cover(), {"med_abcdefghijkl01": False, mid: True})
+        self.post("/mobile-auth/media/cover", {"catch_id": self.catch_id, "media_id": None})
+        self.assertEqual(cover(), {"med_abcdefghijkl01": False, mid: False})
+        self.assertEqual(self.post("/mobile-auth/media/cover", {"catch_id": self.catch_id, "media_id": mid}, who=OTHER).status_code, 404)
+        self.assertEqual(self.post("/mobile-auth/media/cover", {"catch_id": self.catch_id, "media_id": "med_nothere0000001"}).status_code, 404)
+
+
 if __name__ == "__main__":
     unittest.main()

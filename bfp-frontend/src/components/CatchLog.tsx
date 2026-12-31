@@ -66,8 +66,11 @@ import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlig
 import { canAddClips } from "@/lib/highlights/native";
 import { suggestedCatchLure } from "@/features/fish/fish-plan";
 import { useCatchVideos } from "@/lib/highlights/catch-videos";
-import { CatchMediaHero } from "@/features/highlights/CatchMedia";
-import { AddVideoButton, CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
+import { AddFirstMedia, AddMediaSheet, CatchMediaViewer, CatchPinCard, ManageMedia, MediaBadge, useCatchMedia } from "@/features/highlights/CatchMedia";
+import { AddVideoButton, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
+import { canAddClips as canAddMedia } from "@/lib/highlights/native";
+import { VideoHighlight, type PickedPhoto } from "@/lib/highlights/native";
+import { enqueuePhotos } from "@/lib/highlights/queue";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
@@ -192,6 +195,9 @@ export type CatchEntry = {
   /** Catch Highlights on this catch (from the clip list; never saved on the catch). */
   videoPoster?: string;
   videoCount?: number;
+  /** Extra photos (beyond the catch's own) and the chosen cover's picture (Dec 31 2026). */
+  extraPhotos?: number;
+  coverSrc?: string;
   // Stable water key (cat:/custom:/gnis:/nhd:). Group by this, not lakeName:
   // catalog names repeat across states (e.g. Lake Marion SC / FL).
   lakeKey?: string;
@@ -1390,7 +1396,7 @@ export function useCatchLog(
   const videos = useCatchVideos(state.entries.length > 0);
   const entriesWithVideo = useMemo(() => (videos.size === 0 ? state.entries : state.entries.map((e) => {
     const v = videos.get(e.id);
-    return v ? { ...e, videoPoster: v.poster || undefined, videoCount: v.count } : e;
+    return v ? { ...e, videoPoster: v.poster || undefined, videoCount: v.count, extraPhotos: v.photos, coverSrc: v.cover || undefined } : e;
   })), [state.entries, videos]);
 
   return {
@@ -1774,9 +1780,9 @@ export function CatchListView(props: CatchListViewProps) {
                   <div key={c.id} className="c2-clog__row">
                     <button className="c2-clog__rowmain" onClick={() => onSelectCatch(c)}>
                       <span className="c2-vwrap">
-                        {c.imageData || c.photoUrl || c.videoPoster ? <img className="c2-clog__thumb" src={c.imageData || c.photoUrl || c.videoPoster} alt="" loading="lazy" />
+                        {c.coverSrc || c.imageData || c.photoUrl || c.videoPoster ? <img className="c2-clog__thumb" src={c.coverSrc || c.imageData || c.photoUrl || c.videoPoster} alt="" loading="lazy" />
                           : <span className="c2-clog__fishtile"><FishGlyph /></span>}
-                        {c.videoCount ? <span className="c2-vbadge" aria-label={`${c.videoCount} video${c.videoCount > 1 ? "s" : ""}`}>▶</span> : null}
+                        <MediaBadge videos={c.videoCount} photos={(c.extraPhotos || 0) + (c.imageData || c.photoUrl ? 1 : 0)} />
                       </span>
                       <span className="c2-clog__text">
                         <strong>{getSpeciesLabel(c.species)}</strong>
@@ -1845,7 +1851,13 @@ export function CatchDetailView({
   const [lureOpen, setLureOpen] = React.useState(false);
   // The card's picture: the photo, else a clip's still (the media viewer plays the clips)
   const realPhoto = entry.imageData || entry.photoUrl || null;
-  const photo = realPhoto || entry.videoPoster || null;
+  const photo = entry.coverSrc || realPhoto || entry.videoPoster || null;
+  // Photos and clips (ChatGPT catch media boards, Dec 31 2026): the viewer, Add media and Manage media
+  const manageable = !readOnly && entry.source !== "demo";
+  const canAdd = manageable && canAddMedia();
+  const media = useCatchMedia(entry.source === "demo" ? null : entry.id, entry.clientId, realPhoto);
+  const [adding, setAdding] = React.useState<null | "menu" | "photo" | "video">(null);
+  const [managing, setManaging] = React.useState(false);
   const lureId = (entry.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
   const hasLure = !!LURE_CATALOG[lureId];
   const lurePic = useLureImage(lureId, entry.color).src;
@@ -1872,6 +1884,7 @@ export function CatchDetailView({
   const openMap = where && (onLocationClick || onFlyToLocation)
     ? () => (onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)) : null;
 
+  const mediaContext = catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) });
   const lureRow = (entry.lure || entry.color) && (
     <button className="c2-cdx__lure" onClick={() => hasLure && setLureOpen(true)} disabled={!hasLure}>
       {photo && hasLure && <span className="c2-cdx__lurethumb"><LureImage id={lureId} finish={entry.color} size="small" tagClassName="c2-lure-example c2-cd__thumbtag" /></span>}
@@ -1908,12 +1921,30 @@ export function CatchDetailView({
         <h1 className="c2-lib__title">Catch details</h1>
       </header>
 
-      {photo ? (
+      {media.slides.length > 0 || photo ? (
         <>
-          <div className="c2-cdx__photo">
-            <CatchMediaHero catchId={entry.source === "demo" ? null : entry.id} clientId={entry.clientId} photo={realPhoto} poster={entry.videoPoster} overlay={headline} />
+          {media.slides.length > 0
+            ? <div className="c2-cdx__media"><CatchMediaViewer media={media} canEdit={canAdd} onAdd={() => setAdding("menu")} context={mediaContext} photoTime={entry.caughtAt} label="Photos and videos" /></div>
+            : <div className="c2-cdx__photo"><img src={photo!} alt="" /></div>}
+          <div className="c2-cdx__pad">{headline}</div>
+          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
+          <div className="c2-cdx__pad">
+            {lureRow}
+            {manageable && media.slides.length > 0 && (
+              <button className="c2-cdx__managerow" onClick={() => setManaging(true)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+                <span>Manage media</span>
+                <span className="c2-cdx__managecount">{media.slides.length === 1 ? (media.slides[0].kind === "video" ? "1 video" : "1 photo") : `${media.slides.length} items`}</span>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
+            )}
           </div>
-          {weight ? null : canEdit && <button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button>}
+        </>
+      ) : canAdd ? (
+        <>
+          <div className="c2-cdx__pad"><AddFirstMedia onAdd={(w) => setAdding(w)} /></div>
+          <div className="c2-cdx__pad">{headline}</div>
+          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
           <div className="c2-cdx__pad">{lureRow}</div>
         </>
       ) : (
@@ -1967,14 +1998,6 @@ export function CatchDetailView({
           </section>
         )}
 
-        {entry.source !== "demo" && (
-          <div style={{ marginTop: 18 }}>
-            <CatchHighlights manageOnly catchId={entry.id} clientId={entry.clientId}
-              context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
-              photoTime={entry.caughtAt} />
-          </div>
-        )}
-
         <button className="c2-btn c2-ins__primary" style={{ marginTop: 20 }} onClick={() => setSharing(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
@@ -2010,6 +2033,14 @@ export function CatchDetailView({
       )}
 
       {lureOpen && <Overlay><LureSheet lureId={lureId} onClose={() => setLureOpen(false)} backLabel="Catch" /></Overlay>}
+      {adding && (
+        <AddMediaSheet media={media} clientId={entry.clientId} context={mediaContext} photoTime={entry.caughtAt}
+          start={adding === "menu" ? undefined : adding} onClose={() => setAdding(null)} />
+      )}
+      {managing && (
+        <ManageMedia media={media} clientId={entry.clientId} context={mediaContext} photoTime={entry.caughtAt}
+          onEditCatch={canEdit ? onEdit : undefined} onClose={() => setManaging(false)} />
+      )}
       {sharing && (
         <ShareCatch onClose={() => setSharing(false)} facts={{
           photo, lurePicture: !photo && hasLure ? lurePic : null,
@@ -2087,14 +2118,38 @@ export function CatchFormView({
   // gets its client id now, so its clips can find it even if it saves offline.
   const formClientId = useRef(entry?.clientId || newClientId()).current;
   const [clips, setClips] = useState<EditedClip[]>([]);
+  // Extra photos (free, up to five beside the catch's own photo; ChatGPT media board 09): kept in the
+  // form, queued on save, deleted on cancel
+  const [extraPhotos, setExtraPhotos] = useState<PickedPhoto[]>([]);
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const addExtraPhotos = async () => {
+    setPhotoErr(null);
+    const room = 5 - extraPhotos.length;
+    if (room <= 0) return;
+    try {
+      const { photos } = await VideoHighlight.pickPhotos({ limit: room });
+      setExtraPhotos((l) => [...l, ...photos].slice(0, 5));
+    } catch (e: any) {
+      setPhotoErr(e?.message || "Those photos couldn't be opened.");
+    }
+  };
+  const dropExtraPhoto = (p: PickedPhoto) => {
+    void VideoHighlight.remove({ paths: [p.path] }).catch(() => {});
+    setExtraPhotos((l) => l.filter((x) => x.path !== p.path));
+  };
   const queueFormClips = () => {
     const saved = entry?.id && !entry.id.startsWith("offline-") ? entry.id : null;
-    for (const c of clips) queueClip(c, { catchId: saved, catchClientId: entry?.clientId || (entry?.id ? null : formClientId) });
+    const target = { catchId: saved, catchClientId: entry?.clientId || (entry?.id ? null : formClientId) };
+    for (const c of clips) queueClip(c, target);
+    enqueuePhotos(extraPhotos, target);
     setClips([]);
+    setExtraPhotos([]);
   };
   const cancelForm = () => {
     clips.forEach(discardClip);
     setClips([]);
+    if (extraPhotos.length) void VideoHighlight.remove({ paths: extraPhotos.map((p) => p.path) }).catch(() => {});
+    setExtraPhotos([]);
     onCancel();
   };
   const [source, setSource] = useState<"camera" | "library" | "manual">(
@@ -3049,6 +3104,27 @@ export function CatchFormView({
             <span>{isUploading ? "Uploading…" : exifStatus === "extracting" ? "Reading photo…" : timeFromPhoto ? "From photo" : ""}</span>
           </div>
           {uploadFailed && pendingPhotoBase64 && <p className="c2-cdx__note">Photo saved on this phone. It uploads when you're back online.</p>}
+          {canAddMedia() && (
+            <div className="c2-cform__photos">
+              <div className="c2-row-between">
+                <span className="c2-micro">Photos · {1 + extraPhotos.length} of 6</span>
+                {extraPhotos.length < 5 && <button type="button" className="c2-cdx__link" onClick={addExtraPhotos}>Add photos</button>}
+              </div>
+              {extraPhotos.length > 0 && (
+                <div className="c2-cform__photostrip">
+                  {extraPhotos.map((p) => (
+                    <span key={p.path} className="c2-cform__xphoto">
+                      <img src={p.webPath} alt="" />
+                      <button type="button" onClick={() => dropExtraPhoto(p)} aria-label="Remove this photo">×</button>
+                    </span>
+                  ))}
+                  {extraPhotos.length < 5 && <button type="button" className="c2-cmv__add" onClick={addExtraPhotos} aria-label="Add photos"><span aria-hidden>+</span></button>}
+                </div>
+              )}
+              <span className="c2-caption">{extraPhotos.length ? "The first photo is the catch's own. Extras upload after you save." : "Add up to five more. They keep the catch's time and place."}</span>
+              {photoErr && <span className="c2-caption" style={{ color: "var(--amber)" }}>{photoErr}</span>}
+            </div>
+          )}
           <button type="button" className="c2-cdx__link c2-cform__remove" onClick={() => {
             setPhotoPreview(""); setPhotoUrl(""); setPendingPhotoBase64(""); setUploadFailed(false); setExifStatus("idle"); restoreBeforePhoto();
           }}>Remove photo</button>
@@ -3530,6 +3606,19 @@ export function injectCatchPinStyles(): void {
     }
   `;
   document.head.appendChild(style);
+}
+
+/** A catch pin's compact card (ChatGPT media boards 22–23): the catch's media and key facts over the
+ *  map; Open catch shows the full card. */
+export function CatchPinSheet({ entry, onOpen, onClose }: { entry: CatchEntry; onOpen: () => void; onClose: () => void }) {
+  const w = Number(entry.weight) > 0 ? `${Number(entry.weight).toFixed(2)} lb` : null;
+  const day = new Date(entry.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return (
+    <CatchPinCard key={entry.id} title={[getSpeciesLabel(entry.species), w].filter(Boolean).join(" · ")}
+      line={[day, formatCatchTime(entry.caughtAt), entry.lure ? formatLureName(entry.lure) : null].filter(Boolean).join(" · ")}
+      catchId={entry.source === "demo" ? null : entry.id} clientId={entry.clientId} photo={entry.imageData || entry.photoUrl || null}
+      onOpen={onOpen} onClose={onClose} />
+  );
 }
 
 export function createCatchMarkers(

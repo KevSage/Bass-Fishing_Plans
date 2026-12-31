@@ -63,6 +63,7 @@ import {
   CatchLogModal,
   useCatchLog,
   createCatchMarkers,
+  CatchPinSheet,
   removeCatchMarkers,
   onEntriesUpdate,
   getGlobalEntries,
@@ -1367,6 +1368,7 @@ export function Members() {
   }, [currentFavorite, waterName, selectedCoords, sessionLake]);
 
   const catchLog = useCatchLog(activeLake);
+  const [pinCatch, setPinCatch] = useState<CatchEntry | null>(null);
   const isCatchLogOpenRef = useRef(false);
   const lastDraftOpenedRef = useRef<string | null>(null);
 
@@ -1500,7 +1502,7 @@ export function Members() {
     catchMarkersRef.current = createCatchMarkers(
       map,
       catches,
-      (entry) => catchLog.showDetail(entry),
+      (entry) => setPinCatch(entry),
     );
 
     return () => {
@@ -2872,6 +2874,12 @@ export function Members() {
 
       {/* FINDER SESSION (instruments / hybrid / map) */}
       <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} catches={catchLog.entries} onCatchLog={() => catchLog.open()} />
+
+      {/* A catch pin: compact media card first, Open catch for the full card (media boards 22–23) */}
+      {pinCatch && !catchLog.isOpen && (
+        <CatchPinSheet entry={pinCatch} onClose={() => setPinCatch(null)}
+          onOpen={() => { const e = pinCatch; setPinCatch(null); catchLog.showDetail(e); }} />
+      )}
 
       {/* Clarity 2.0 Fish Mode: Waypoints · Plan | Camera | Catch log, map rail */}
       {fishDock && !catchLog.isOpen && !showWeather && (
