@@ -45,7 +45,7 @@ export default function FishPreview() {
     <div style={{ position: "fixed", inset: 0, background: "#0a0a0a" }}>
       <div ref={box} style={{ position: "absolute", inset: 0 }} />
       <WaypointsPanel map={map} mapReady={ready} inSession dock />
-      <FinderOverlay map={map} mapReady={ready} onOpenOverview={() => {}} dock />
+      <FinderOverlay map={map} mapReady={ready} onOpenOverview={() => {}} dock catches={catchLog.entries} onCatchLog={() => catchLog.open()} />
       {sessionRunning(s) && !catchLog.isOpen && (
         <FishDock map={map} onCamera={() => openCapture("camera")} onCatchLog={() => catchLog.open()} devPro />
       )}
