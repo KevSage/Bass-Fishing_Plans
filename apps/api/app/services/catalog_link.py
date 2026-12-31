@@ -39,6 +39,35 @@ MANUAL_LINKS: Dict[str, str] = {
     # inside GNIS Black Shoals Reservoir (578 ac; catalog says 890), so the matcher said "none" and the
     # app drew the catalog's 16-point trace instead of the official shoreline.
     "parkers-lake-ga": "00320229",
+    # Dec 31 2026 (Kevin: "Fox Lake in Mansfield GA" still drew its hand trace). Each catalog trace's box
+    # overlaps the official lake's box by 76–98% (IoU), checked against the live water index. Names
+    # differ (NHD or dam-inventory naming) or the index id is a newer dam-inventory id the automatic
+    # matcher never saw, so these never linked and the app drew the catalog's few-point trace.
+    # Charlie Elliott Wildlife Center / Clybel WMA, Mansfield (NHD "Boyle" lakes):
+    "fox-lake-ga": "00336603",               # live index already names it Fox Lake (IoU 0.94)
+    "margery-lake-ga": "00340050",           # Boyle Murder Lake (0.87)
+    "bennet-lake-ga": "00336597",            # Murder Creek Lake (0.87)
+    "lower-raleigh-lake-ga": "00336607",     # Boyle Lake Number Four (0.98)
+    "dairy-lake-ga": "00336599",             # Boyle Lake Number Three (0.96)
+    "shepherd-lake-ga": "00336595",          # Sheppard Lake (0.76)
+    # Elsewhere in Georgia:
+    "lake-varner-ga": "00337387",            # live name Lake Varner (0.96)
+    "hard-labor-creek-lake-ga": "00322024",  # the state park's Lake Rutledge (0.93); not Hard Labor Creek Reservoir
+    "cole-reservoir-ga": "02571264",         # Upper Towaliga Reservoir (0.90)
+    "lake-juliette-ga": "nid-GA04557",       # (0.95)
+    "lake-harding-ga": "01945742",           # Bartletts Ferry Lake, same 4,978 acres
+    "lake-summergrove-ga": "nid-GA05504",    # (0.88)
+    "lake-redwine-ga": "nid-GA05297",        # (0.89)
+    "hollis-g-latham-reservoir-ga": "nid-GA04495",  # Cherokee County Reservoir Lake (0.86)
+    "lake-spivey-ga": "nid-GA04533",         # Spivey Lake (0.63, same name)
+    # Other states:
+    "lake-fork-tx": "nid-TX04388",           # (0.95)
+    "lake-st-clair-mi": "01624888",          # (0.90)
+    "kentucky-lake-tn": "01269701",          # same name; the catalog trace is coarse (0.49)
+    "lake-eufaula-al": "00324814",           # Walter F George Reservoir (0.56)
+    "rodman-reservoir-fl": "nid-FL00156",    # Lake Ocklawaha, Rodman's official name
+    "clarks-hill-lake-sc": "00335836",       # J. Strom Thurmond Reservoir (indexed under GA)
+    "hiwassee-lake-nc": "01016964",          # NHD "Persimmon Lake", found by searching Hiwassee (0.77)
 }
 
 
