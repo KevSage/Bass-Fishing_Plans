@@ -441,7 +441,6 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
             <CatchDetailView entry={viewing} allEntries={entries} readOnly={false}
               onBack={() => setViewing(null)} onEdit={() => setEditing(true)}
               onDelete={async () => {
-                if (!confirm("Delete this catch? This can't be undone.")) return;
                 await deleteCatch(viewing.id); setViewing(null);
               }}
               onFlyToLocation={(lat, lng) => {

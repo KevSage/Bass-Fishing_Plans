@@ -1,7 +1,7 @@
 import { catchContext, getSessionState, recordCatch } from "@/lib/session/session-service";
 // src/components/CatchLog.tsx
 
-import { lureDisplayName } from "@/data/lures";
+import { LURE_CATALOG, lureDisplayName } from "@/data/lures";
 import React, {
   useState,
   useCallback,
@@ -65,6 +65,12 @@ import { compressImage } from "@/lib/image-utils";
 import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlights/queue";
 import { canAddClips } from "@/lib/highlights/native";
 import { CatchHighlights, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
+import { LureImage, useLureImage } from "@/features/lures/LureImage";
+import { LureSheet } from "@/features/lures/LureSheet";
+import { ShareCatch } from "@/features/catches/ShareCatch";
+import { Overlay } from "@/design/Overlay";
+import { Chevron } from "@/design/icons";
+import contoursUrl from "@/assets/lake-contours.svg";
 import type { EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
@@ -1561,10 +1567,7 @@ export function CatchLogModal(props: CatchLogModalProps) {
               allEntries={entries}
               onBack={showList}
               onEdit={() => showForm(selectedEntry)}
-              onDelete={() => {
-                if (confirm("Delete this catch?"))
-                  deleteCatch(selectedEntry.id);
-              }}
+              onDelete={() => deleteCatch(selectedEntry.id)}   // CatchDetailView asks first
               onFlyToLocation={handleFlyToLocation}
               readOnly={false}
             />
@@ -1608,7 +1611,7 @@ export function CatchLogModal(props: CatchLogModalProps) {
           )}
         </div>
       </div>
-      <style>{` .catch-modal-overlay { position: fixed; inset: 0; z-index: 2500; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 12px; padding-top: calc(env(safe-area-inset-top, 0px) + 12px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); } .catch-modal { width: 100%; max-width: 380px; max-height: 90vh; border-radius: 24px; background: rgba(18, 18, 24, 0.95); backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.08); box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; overflow: hidden; color: white; } `}</style>
+      <style>{` .catch-modal-overlay { position: fixed; inset: 0; z-index: 2600; background: #080F18; display: flex; justify-content: center; } .catch-modal { width: 100%; max-width: 520px; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: white; background: #080F18; } `}</style>
     </>
   );
 }
@@ -1767,401 +1770,181 @@ export function CatchDetailView({
   onFlyToLocation,
   readOnly = false,
   onLocationClick,
-}: CatchDetailViewProps) {
+  backLabel,
+}: CatchDetailViewProps & { backLabel?: string }) {
+  // Catch details (Dec 31 2026, ChatGPT screens 13–17). Deleting asks here (Cancel is the default),
+  // so callers delete without asking again.
   const isPB = isPersonalBest(entry, allEntries);
-  const [showMenu, setShowMenu] = React.useState(false);
-  const [isSharing, setIsSharing] = React.useState(false);
-  const shareCardRef = React.useRef<HTMLDivElement>(null);
+  const [sharing, setSharing] = React.useState(false);
+  const [askDelete, setAskDelete] = React.useState(false);
+  const [lureOpen, setLureOpen] = React.useState(false);
+  const photo = entry.imageData || entry.photoUrl || null;
+  const lureId = (entry.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
+  const hasLure = !!LURE_CATALOG[lureId];
+  const lurePic = useLureImage(lureId, entry.color).src;
+  const d = new Date(entry.caughtAt);
+  const month = d.getMonth();
+  const season = month >= 2 && month <= 4 ? "Spring" : month <= 7 && month >= 5 ? "Summer" : month >= 8 && month <= 10 ? "Fall" : "Winter";
+  const speciesName = `${getSpeciesLabel(entry.species)} bass`;
+  const sub = [speciesName, entry.length ? `${entry.length} in` : null].filter(Boolean).join(" · ");
+  const weight = entry.weight ? Number(entry.weight) : null;
+  const time = formatCatchTime(entry.caughtAt);
+  const dayShort = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const canEdit = !readOnly && !!onEdit;
+  const waterLabel = entry.waterTemp != null ? (entry.waterTempSource?.startsWith("usgs") ? "Measured · USGS gauge" : "Measured") : null;
+  const weatherNote = entry.weatherSource === "manual" ? "Weather entered by you."
+    : entry.weatherSource === "backfill" ? `Weather recorded for ${time}.` : null;
+  const hasWeather = entry.temp != null || entry.windSpeed != null || entry.pressure != null || !!entry.skyCondition;
+  const where = entry.catchLat != null && entry.catchLng != null;
+  const coordLine = where
+    ? `${Math.abs(entry.catchLat!).toFixed(2)}° ${entry.catchLat! >= 0 ? "N" : "S"} · ${Math.abs(entry.catchLng!).toFixed(2)}° ${entry.catchLng! >= 0 ? "E" : "W"}${entry.locationSource === "photo" ? " · From photo" : entry.locationSource === "gps" ? " · GPS" : entry.locationSource === "manual" ? " · Set on map" : ""}`
+    : null;
+  const mapImg = where && MAPBOX_TOKEN
+    ? `https://api.mapbox.com/styles/v1/kaiwenphoenix/cmlssh825005w01s6awzzdncn/static/pin-s+39bfff(${entry.catchLng},${entry.catchLat})/${entry.catchLng},${entry.catchLat},14,0/700x300@2x?access_token=${MAPBOX_TOKEN}&attribution=false&logo=false`
+    : null;
+  const openMap = where && (onLocationClick || onFlyToLocation)
+    ? () => (onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)) : null;
 
-  // Calculate season from catch date
-  const getSeason = (date: Date): string => {
-    const month = date.getMonth();
-    if (month >= 2 && month <= 4) return "Pre-Spawn";
-    if (month >= 5 && month <= 6) return "Spawn / Post-Spawn";
-    if (month >= 7 && month <= 9) return "Summer";
-    return "Winter";
-  };
-  const season = getSeason(new Date(entry.caughtAt));
-
-  // Convert mb to inHg for pressure display
-  const mbToInHg = (mb: number): string => (mb * 0.02953).toFixed(2);
-
-  // Build conditions string
-  const getConditionsString = (): string => {
-    const parts: string[] = [];
-    if (entry.temp) parts.push(`${Math.round(entry.temp)}°`);
-    if (entry.windSpeed) parts.push(`${Math.round(entry.windSpeed)}mph wind`);
-    if (entry.pressure) parts.push(`${mbToInHg(entry.pressure)} inHg`);
-    if (entry.skyCondition) parts.push(entry.skyCondition);
-    return parts.length > 0 ? parts.join(" • ") : "";
-  };
-
-  // Share as image
-  const handleShare = async () => {
-    if (!shareCardRef.current) return;
-    setIsSharing(true);
-
-    try {
-      const html2canvas = (await import('html2canvas')).default;
-
-      // Capture the card at high resolution - background-image is properly handled
-      const canvas = await html2canvas(shareCardRef.current, {
-        backgroundColor: '#0f0f12',
-        scale: 3, // 3x scale for high quality output
-        useCORS: true,
-        allowTaint: true,
-        onclone: () => {
-          // No longer need to hide orb - it's been removed from the hero
-        },
-      });
-
-      // Convert to PNG (lossless) for best quality
-      canvas.toBlob(async (blob) => {
-        if (!blob) {
-          setIsSharing(false);
-          return;
-        }
-
-        const file = new File([blob], 'bass-clarity-catch.png', { type: 'image/png' });
-
-        if (navigator.share && navigator.canShare?.({ files: [file] })) {
-          try {
-            await navigator.share({
-              files: [file],
-              title: 'My Bass Catch',
-            });
-          } catch (e) {
-            // User cancelled - that's ok
-          }
-        } else {
-          // Fallback: download the image
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'bass-clarity-catch.png';
-          a.click();
-          URL.revokeObjectURL(url);
-        }
-        setIsSharing(false);
-      }, 'image/png'); // PNG for lossless quality
-    } catch (e) {
-      console.error('Share failed:', e);
-      setIsSharing(false);
-    }
-  };
+  const lureRow = (entry.lure || entry.color) && (
+    <button className="c2-cdx__lure" onClick={() => hasLure && setLureOpen(true)} disabled={!hasLure}>
+      {photo && hasLure && <span className="c2-cdx__lurethumb"><LureImage id={lureId} finish={entry.color} size="small" tagClassName="c2-lure-example c2-cd__thumbtag" /></span>}
+      <span className="c2-cdx__luretext"><strong>{formatLureName(entry.lure)}</strong>{entry.color && <span>{formatLureName(entry.color)}</span>}</span>
+      {hasLure && <Chevron size={20} color="var(--muted)" />}
+    </button>
+  );
+  const headline = (
+    <div className="c2-cdx__head">
+      <div>
+        <strong className="c2-cdx__weight">{weight ? `${weight.toFixed(2)} lb` : speciesName}</strong>
+        {weight ? <span className="c2-cdx__sub">{sub}</span> : entry.length ? <span className="c2-cdx__sub">{entry.length} in</span> : null}
+      </div>
+      {isPB ? <span className="c2-cdx__pb">☆ Personal best</span> : <span className="c2-cdx__season">{season}</span>}
+    </div>
+  );
 
   return (
-    <div className="catch-detail-container">
-      {/* Action bar - outside shareable area */}
-      <div className="catch-action-bar">
-        <button onClick={onBack} className="catch-icon-btn glass">
-          {readOnly ? <CloseIcon size={20} /> : <BackIcon size={20} />}
+    <div className="c2 c2-cdx">
+      <header className="c2-lib__head c2-cdx__top">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <div className="c2-row-between" style={{ alignItems: "center" }}>
+          <button className="c2-detail__back" onClick={onBack}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />{backLabel || (readOnly ? "Close" : "Catch log")}</button>
+          <span className="c2-cdx__actions">
+            {canEdit && <button className="c2-cdx__edit" onClick={onEdit}>Edit</button>}
+            <button className="c2-cdx__shareicon" onClick={() => setSharing(true)} aria-label="Share catch">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+              </svg>
+            </button>
+          </span>
+        </div>
+        <div className="c2-lib__kicker">{dayShort} · {time}</div>
+        <h1 className="c2-lib__title">Catch details</h1>
+      </header>
+
+      {photo ? (
+        <>
+          <div className="c2-cdx__photo"><img src={photo} alt="" />{headline}</div>
+          {weight ? null : canEdit && <button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button>}
+          <div className="c2-cdx__pad">{lureRow}</div>
+        </>
+      ) : (
+        <>
+          <div className="c2-cdx__pad">{headline}</div>
+          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
+          {hasLure && <div className="c2-cdx__lurehero"><LureImage id={lureId} finish={entry.color} decorative={false} className="c2-cdx__lureimg" tagClassName="c2-lure-example c2-cd__herotag" /></div>}
+          <div className="c2-cdx__pad">{lureRow}</div>
+        </>
+      )}
+
+      <div className="c2-cdx__pad">
+        {(hasWeather || entry.waterTemp != null) && (
+          <section>
+            <h2 className="c2-detail__h2" style={{ marginTop: 20 }}>Conditions</h2>
+            <div className="c2-cdx__cond">
+              {hasWeather && (
+                <div className="c2-cdx__grid">
+                  {entry.temp != null && <div><span>Air</span><strong>{Math.round(entry.temp)}°F</strong></div>}
+                  {entry.windSpeed != null && <div><span>Wind</span><strong>{[entry.windDir, `${Math.round(entry.windSpeed)} mph`].filter(Boolean).join(" · ")}</strong></div>}
+                  {entry.pressure != null && <div><span>Pressure</span><strong>{(entry.pressure * 0.02953).toFixed(2)} inHg</strong></div>}
+                  {entry.skyCondition && <div><span>Sky</span><strong>{entry.skyCondition}</strong></div>}
+                </div>
+              )}
+              {entry.waterTemp != null && (
+                <div className="c2-cdx__water"><strong>Water</strong><span>{waterLabel}</span><strong>{Math.round(entry.waterTemp)}°F</strong></div>
+              )}
+            </div>
+            {weatherNote && <p className="c2-cdx__note">{weatherNote}</p>}
+          </section>
+        )}
+
+        <section>
+          <div className="c2-row-between" style={{ alignItems: "baseline", marginTop: 22 }}>
+            <h2 className="c2-detail__h2" style={{ margin: 0 }}>Location</h2>
+            {openMap && <button className="c2-cdx__link" onClick={openMap}>Open map</button>}
+          </div>
+          <div className="c2-cdx__lake">{entry.lakeName}</div>
+          {mapImg && <img className="c2-cdx__map" src={mapImg} alt="" loading="lazy" />}
+          {coordLine && <p className="c2-cdx__note">{coordLine}</p>}
+        </section>
+
+        {entry.notes && (
+          <section>
+            <h2 className="c2-detail__h2" style={{ marginTop: 22 }}>Notes</h2>
+            <p className="c2-detail__p" style={{ whiteSpace: "pre-wrap" }}>{entry.notes}</p>
+          </section>
+        )}
+
+        {entry.source !== "demo" && (
+          <div style={{ marginTop: 18 }}>
+            <CatchHighlights catchId={entry.id} clientId={entry.clientId}
+              context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
+              photoTime={entry.caughtAt} />
+          </div>
+        )}
+
+        <button className="c2-btn c2-ins__primary" style={{ marginTop: 20 }} onClick={() => setSharing(true)}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
+          </svg> Share catch
         </button>
         {!readOnly && (onEdit || onDelete) && (
-          <div className="catch-menu-wrapper">
-            <button
-              className="catch-icon-btn glass"
-              onClick={() => setShowMenu(!showMenu)}
-            >
-              <MoreVerticalIcon size={20} />
-            </button>
-            {showMenu && (
-              <div className="catch-menu-dropdown">
-                {onEdit && (
-                  <button onClick={() => { onEdit(); setShowMenu(false); }} className="catch-menu-item">
-                    <EditIcon size={16} /> Edit
-                  </button>
-                )}
-                {onDelete && (
-                  <button onClick={() => { onDelete(); setShowMenu(false); }} className="catch-menu-item danger">
-                    <TrashIcon size={16} /> Delete
-                  </button>
-                )}
-              </div>
+          <div className="c2-acct-group" style={{ marginTop: 12 }}>
+            {onEdit && (
+              <button className="c2-acct-row" onClick={onEdit}>
+                <span className="c2-acct-row__icon"><EditIcon size={20} /></span><span className="c2-acct-row__label">Edit catch</span><Chevron size={18} color="var(--muted)" />
+              </button>
+            )}
+            {onDelete && (
+              <button className="c2-acct-row" onClick={() => setAskDelete(true)}>
+                <span className="c2-acct-row__icon" style={{ color: "#F87171" }}><TrashIcon size={20} /></span>
+                <span className="c2-acct-row__label is-danger">Delete catch</span><Chevron size={18} color="var(--muted)" />
+              </button>
             )}
           </div>
         )}
       </div>
 
-      {/* SHAREABLE CARD - This gets captured for sharing */}
-      <div ref={shareCardRef} className="catch-share-card">
-        {/* Hero Image - Using background-image so html2canvas captures the cropped version */}
-        <div className="catch-hero">
-          {entry.imageData || entry.photoUrl ? (
-            <div
-              className="catch-hero-image"
-              style={{ backgroundImage: `url(${entry.imageData || entry.photoUrl})` }}
-            />
-          ) : (
-            <div className="catch-hero-placeholder">
-              <FishIcon size={48} style={{ opacity: 0.3 }} />
-            </div>
-          )}
-          <div className="catch-hero-gradient" />
-        </div>
-
-        {/* Catch Info Container - Compact */}
-        <div className="catch-info-container">
-          {/* Primary Stats Row */}
-          <div className="catch-primary-row">
-            <div className="catch-species-lure">
-              <span className="catch-species">{getSpeciesLabel(entry.species)} Bass</span>
-              <span className="catch-lure">{formatLureName(entry.lure)}{entry.color ? ` (${formatLureName(entry.color)})` : ''}</span>
-            </div>
-            {entry.weight && (
-              <div className="catch-weight-block">
-                {isPB && (
-                  <div className="catch-pb-badge">
-                    <TrophyIcon size={12} /> PB
-                  </div>
-                )}
-                <span className="catch-weight-value">{entry.weight}</span>
-                <span className="catch-weight-unit">LBS</span>
-              </div>
-            )}
+      {askDelete && (
+        <div className="c2-cdx__dialogback" role="alertdialog" aria-label="Delete this catch?">
+          <div className="c2-cdx__dialog">
+            <h2>Delete this catch?</h2>
+            <p>The {[weight ? `${weight.toFixed(2)} lb` : null, getSpeciesLabel(entry.species).toLowerCase()].filter(Boolean).join(" ")} from {dayShort} at {time} will be removed from your log and Insights.</p>
+            <p className="c2-cdx__dialognote">This cannot be undone.</p>
+            <button className="c2-btn c2-cdx__danger" onClick={() => { setAskDelete(false); onDelete?.(); }}>Delete catch</button>
+            <button className="c2-btn c2-ins__primary" autoFocus onClick={() => setAskDelete(false)}>Cancel</button>
           </div>
-
-          {/* Date & Season */}
-          <div className="catch-meta-row">
-            <span>{formatCatchDate(entry.caughtAt)} • {formatCatchTime(entry.caughtAt)}</span>
-            <span className="catch-season-badge">{season}</span>
-          </div>
-
-          {/* Conditions - Table format */}
-          {(entry.temp || entry.windSpeed || entry.pressure || entry.skyCondition) && (
-            <div className="catch-conditions-grid">
-              {entry.temp && (
-                <div className="cond-item">
-                  <span className="cond-label">Temp</span>
-                  <span className="cond-value">{Math.round(entry.temp)}°</span>
-                </div>
-              )}
-              {entry.windSpeed && (
-                <div className="cond-item">
-                  <span className="cond-label">Wind</span>
-                  <span className="cond-value">{Math.round(entry.windSpeed)}mph</span>
-                </div>
-              )}
-              {entry.pressure && (
-                <div className="cond-item">
-                  <span className="cond-label">Pressure</span>
-                  <span className="cond-value">{mbToInHg(entry.pressure)} inHg</span>
-                </div>
-              )}
-              {entry.skyCondition && (
-                <div className="cond-item">
-                  <span className="cond-label">Conditions</span>
-                  <span className="cond-icon">
-                    {entry.skyCondition.includes('Rain') ? (
-                      <DropletsIcon size={18} />
-                    ) : entry.skyCondition.includes('Cloud') ? (
-                      <CloudIcon size={18} />
-                    ) : (
-                      <SunIcon size={18} />
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Location - Lake name only, no coords for privacy */}
-          <div className="catch-location-row">
-            <LocationIcon size={14} />
-            <span className="catch-loc-name">{entry.lakeName}</span>
-          </div>
-
-          {/* Brand Footer - Centered */}
-          <div className="catch-brand-footer">
-            <img src="/images/splash-logo.png" alt="" className="brand-logo" />
-            <div className="brand-text-col">
-              <span className="brand-text">Bass Clarity</span>
-              <span className="brand-url">bassclarity.com</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Share & Location Buttons - Outside shareable card */}
-      <div className="catch-actions-footer">
-        {(onLocationClick || onFlyToLocation) && entry.catchLat != null && entry.catchLng != null && (
-          <button
-            className="catch-action-btn secondary"
-            onClick={() => onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)}
-          >
-            <LocationIcon size={18} />
-            View on Map
-          </button>
-        )}
-        <button className="catch-action-btn primary" onClick={handleShare} disabled={isSharing}>
-          {isSharing ? (
-            <>Generating...</>
-          ) : (
-            <>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-              </svg>
-              Share Catch
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* Notes: saved with the catch but never shown before (outside the share card) */}
-      {entry.notes && (
-        <div className="catch-notes-block">
-          <span className="catch-notes-label">Notes</span>
-          <p className="catch-notes-text">{entry.notes}</p>
         </div>
       )}
 
-      {/* Catch Highlights: clips for this catch (outside the share card) */}
-      {entry.source !== "demo" && (
-        <div style={{ padding: "0 16px 20px" }}>
-          <CatchHighlights catchId={entry.id} clientId={entry.clientId}
-            context={catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) })}
-            photoTime={entry.caughtAt} />
-        </div>
+      {lureOpen && <Overlay><LureSheet lureId={lureId} onClose={() => setLureOpen(false)} backLabel="Catch" /></Overlay>}
+      {sharing && (
+        <ShareCatch onClose={() => setSharing(false)} facts={{
+          photo, lurePicture: !photo && hasLure ? lurePic : null,
+          weight, species: speciesName, lure: entry.lure ? formatLureName(entry.lure) : null, color: entry.color ? formatLureName(entry.color) : null,
+          day: dayShort, personalBest: isPB, lake: entry.lakeType === "known" || entry.lakeKey?.startsWith("cat:") || entry.lakeKey?.startsWith("gnis:") ? entry.lakeName : null,
+          waterF: entry.waterTemp ?? null, wind: entry.windSpeed != null ? [entry.windDir, `${Math.round(entry.windSpeed)} mph`].filter(Boolean).join(" ") : null,
+        }} />
       )}
-
-      <style>{`
-        /* BRANDED CATCH CARD STYLES */
-        .catch-notes-block { margin: 0 16px 16px; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); }
-        .catch-notes-label { display: block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.45); margin-bottom: 4px; }
-        .catch-notes-text { margin: 0; font-size: 0.95rem; line-height: 1.45; color: rgba(255,255,255,0.85); white-space: pre-wrap; }
-        .catch-detail-container { position: relative; display: flex; flex-direction: column; height: 100%; background: #0a0a0a; overflow-y: auto; }
-
-        /* Action Bar */
-        .catch-action-bar { display: flex; justify-content: space-between; padding: 12px 16px; background: transparent; position: absolute; top: 0; left: 0; right: 0; z-index: 30; }
-        .catch-icon-btn { width: 36px; height: 36px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; color: #fff; transition: all 0.2s; }
-        .catch-icon-btn.glass { background: rgba(0, 0, 0, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.2); }
-
-        /* Menu dropdown */
-        .catch-menu-wrapper { position: relative; }
-        .catch-menu-dropdown { position: absolute; top: 100%; right: 0; margin-top: 8px; background: rgba(15,15,18,0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 4px; min-width: 120px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-        .catch-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 14px; border: none; background: transparent; color: #fff; font-size: 0.9rem; cursor: pointer; border-radius: 8px; transition: background 0.15s; }
-        .catch-menu-item:hover { background: rgba(255,255,255,0.08); }
-        .catch-menu-item.danger { color: #ef4444; }
-        .catch-menu-item.danger:hover { background: rgba(239, 68, 68, 0.15); }
-
-        /* Shareable Card Container */
-        .catch-share-card { position: relative; margin: 0 8px 8px 8px; border-radius: 16px; overflow: hidden; background: #0f0f12; }
-
-        /* Hero Image - Using background-image for proper html2canvas capture */
-        .catch-hero { position: relative; width: 100%; height: 380px; background: #000; }
-        .catch-hero-image { width: 100%; height: 100%; background-size: cover; background-position: center 20%; background-repeat: no-repeat; }
-        .catch-hero-gradient { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 0%, transparent 70%, #0f0f12 100%); pointer-events: none; }
-        .catch-hero-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: #0f0f12; color: rgba(255,255,255,0.1); }
-
-        /* Orb - Radar ping style watermark that doubles as edit menu */
-        .catch-orb-wrapper { position: absolute; bottom: 50px; left: 14px; z-index: 20; }
-        .catch-orb-btn {
-          width: 44px;
-          height: 44px;
-          border-radius: 50%;
-          border: none;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: transparent;
-          position: relative;
-          padding: 0;
-          cursor: pointer;
-        }
-        .catch-orb-core {
-          width: 16px;
-          height: 16px;
-          border-radius: 50%;
-          background: #4A90E2;
-          box-shadow: 0 0 12px rgba(74, 144, 226, 0.9), 0 0 4px rgba(74, 144, 226, 1);
-          z-index: 10;
-          position: relative;
-        }
-        /* Radar ping rings - expanding outward */
-        .catch-orb-ping {
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%);
-          width: 16px;
-          height: 16px;
-          border-radius: 50%;
-          border: 1.5px solid rgba(74, 144, 226, 0.7);
-          background: transparent;
-          pointer-events: none;
-          animation: radar-ping 2.4s infinite cubic-bezier(0.2, 0, 0.4, 1);
-        }
-        .catch-orb-ping.ping-1 { animation-delay: 0s; }
-        .catch-orb-ping.ping-2 { animation-delay: 0.8s; }
-        .catch-orb-ping.ping-3 { animation-delay: 1.6s; }
-        @keyframes radar-ping {
-          0% {
-            width: 16px;
-            height: 16px;
-            opacity: 0.8;
-            border-color: rgba(74, 144, 226, 0.8);
-          }
-          100% {
-            width: 44px;
-            height: 44px;
-            opacity: 0;
-            border-color: rgba(74, 144, 226, 0);
-          }
-        }
-        .catch-orb-dropdown { position: absolute; top: 100%; left: 0; margin-top: 8px; background: rgba(15,15,18,0.95); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 4px; min-width: 100px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-        .orb-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; background: transparent; border: none; color: #fff; font-size: 0.85rem; font-weight: 500; text-align: left; border-radius: 8px; cursor: pointer; }
-        .orb-menu-item:hover { background: rgba(255,255,255,0.1); }
-        .orb-menu-item.danger { color: #f87171; }
-
-        .catch-pb-overlay { position: absolute; top: 12px; right: 12px; background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #fff; padding: 4px 10px; border-radius: 20px; font-weight: 800; font-size: 0.7rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 4px; box-shadow: 0 2px 10px rgba(0,0,0,0.4); z-index: 10; }
-
-        /* Info Container - Compact padding */
-        .catch-info-container { padding: 8px 14px 8px; position: relative; margin-top: -30px; z-index: 5; }
-
-        /* Primary Row - Species/Lure + Weight */
-        .catch-primary-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
-        .catch-species-lure { display: flex; flex-direction: column; gap: 1px; flex: 1; padding-right: 10px; }
-        .catch-species { font-size: 0.75rem; font-weight: 700; color: #4A90E2; text-transform: uppercase; letter-spacing: 0.05em; }
-        .catch-lure { font-size: 1rem; font-weight: 700; color: #fff; line-height: 1.2; }
-        .catch-weight-block { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
-        .catch-pb-badge { background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%); color: #fff; padding: 3px 8px; border-radius: 12px; font-weight: 800; font-size: 0.65rem; letter-spacing: 0.05em; display: flex; align-items: center; gap: 4px; margin-bottom: 4px; }
-        .catch-weight-value { font-size: 2.2rem; font-weight: 900; color: #fff; line-height: 1; letter-spacing: -0.02em; }
-        .catch-weight-unit { font-size: 0.65rem; color: #4A90E2; font-weight: 800; letter-spacing: 0.1em; }
-
-        /* Meta Row - Date & Season */
-        .catch-meta-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 0.75rem; color: rgba(255,255,255,0.5); }
-        .catch-season-badge { background: rgba(74, 144, 226, 0.15); color: #4A90E2; padding: 2px 8px; border-radius: 10px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em; }
-
-        /* Conditions - Grid/Table format */
-        .catch-conditions-grid { display: flex; justify-content: space-around; margin-bottom: 6px; padding: 6px 0; }
-        .cond-item { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-        .cond-label { font-size: 0.65rem; font-weight: 600; color: rgba(255,255,255,0.7); text-transform: uppercase; letter-spacing: 0.05em; }
-        .cond-value { font-size: 0.95rem; font-weight: 700; color: #4A90E2; }
-        .cond-icon { color: #4A90E2; display: flex; align-items: center; }
-
-        /* Location Row - Lake name only */
-        .catch-location-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 6px 10px; background: rgba(255,255,255,0.03); border-radius: 8px; }
-        .catch-location-row svg { color: #4A90E2; flex-shrink: 0; }
-        .catch-loc-name { font-size: 0.85rem; font-weight: 600; color: #fff; }
-
-        /* Brand Footer - Centered */
-        .catch-brand-footer { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0; margin-top: -4px; }
-        .brand-text-col { display: flex; flex-direction: column; gap: 1px; }
-        .brand-text { font-size: 1.1rem; font-weight: 700; color: rgba(255,255,255,0.8); letter-spacing: 0.02em; }
-        .brand-url { font-size: 0.7rem; color: rgba(255,255,255,0.35); font-weight: 500; }
-        .brand-logo { width: 56px; height: 56px; object-fit: contain; }
-
-        /* Action Footer */
-        .catch-actions-footer { display: flex; gap: 10px; padding: 12px 16px 20px; }
-        .catch-action-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; border-radius: 12px; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; border: none; }
-        .catch-action-btn.primary { background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%); color: #fff; box-shadow: 0 4px 16px rgba(74, 144, 226, 0.3); }
-        .catch-action-btn.primary:disabled { opacity: 0.6; cursor: not-allowed; }
-        .catch-action-btn.secondary { background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.1); }
-        .catch-action-btn:active:not(:disabled) { transform: scale(0.98); }
-
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
-      `}</style>
     </div>
   );
 }
