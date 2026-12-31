@@ -74,6 +74,8 @@ import { enqueuePhotos } from "@/lib/highlights/queue";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
+import { ShareVideo, shareableClips } from "@/features/share-video/ShareVideo";
+import { canShareVideo } from "@/lib/highlights/native";
 import { Overlay } from "@/design/Overlay";
 import { Chevron, ChevronDown, Clock, Plus } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
@@ -1860,7 +1862,20 @@ export function CatchDetailView({
   const [managing, setManaging] = React.useState(false);
   const lureId = (entry.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
   const hasLure = !!LURE_CATALOG[lureId];
-  const lurePic = useLureImage(lureId, entry.color).src;
+  const lureInfo = useLureImage(lureId, entry.color);
+  const lurePic = lureInfo.src;
+  // Share video (social v2 boards): the catch's clips, the approved facts, and the lure art only when it shows the logged finish
+  const shareClips = entry.source !== "demo" && canShareVideo() ? shareableClips(media.slides) : [];
+  const [sharingVideo, setSharingVideo] = React.useState(false);
+  const publicLake = entry.lakeType === "known" || entry.lakeKey?.startsWith("cat:") || entry.lakeKey?.startsWith("gnis:") ? entry.lakeName : null;
+  const shareFacts = React.useMemo(() => ({
+    weight: entry.weight ? Number(entry.weight) : null,
+    species: getSpeciesLabel(entry.species),
+    lure: entry.lure ? formatLureName(entry.lure) : null,
+    finish: entry.color && lureInfo.art?.kind === "exact" ? formatLureName(entry.color) : null,
+    lake: publicLake || null,
+    lureArt: lureInfo.art && lureInfo.art.kind !== "example" ? lureInfo.art.full : null,
+  }), [entry.weight, entry.species, entry.lure, entry.color, lureInfo.art, publicLake]);
   const d = new Date(entry.caughtAt);
   const month = d.getMonth();
   const season = month >= 2 && month <= 4 ? "Spring" : month <= 7 && month >= 5 ? "Summer" : month >= 8 && month <= 10 ? "Fall" : "Winter";
@@ -1998,10 +2013,17 @@ export function CatchDetailView({
           </section>
         )}
 
-        <button className="c2-btn c2-ins__primary" style={{ marginTop: 20 }} onClick={() => setSharing(true)}>
+        {shareClips.length > 0 && (
+          <button className="c2-btn c2-ins__primary" style={{ marginTop: 20 }} onClick={() => setSharingVideo(true)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <rect x="3" y="6" width="13" height="12" rx="2" /><path d="M16 10l5-3v10l-5-3z" />
+            </svg> Share video
+          </button>
+        )}
+        <button className={`c2-btn ${shareClips.length ? "c2-ins__secondary" : "c2-ins__primary"}`} style={{ marginTop: shareClips.length ? 10 : 20 }} onClick={() => setSharing(true)}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8" /><polyline points="16 6 12 2 8 6" /><line x1="12" y1="2" x2="12" y2="15" />
-          </svg> Share catch
+          </svg> {shareClips.length ? "Share catch card" : "Share catch"}
         </button>
         {!readOnly && (onEdit || onDelete) && (
           <div className="c2-acct-group" style={{ marginTop: 12 }}>
@@ -2041,11 +2063,14 @@ export function CatchDetailView({
         <ManageMedia media={media} clientId={entry.clientId} context={mediaContext} photoTime={entry.caughtAt}
           onEditCatch={canEdit ? onEdit : undefined} onClose={() => setManaging(false)} />
       )}
+      {sharingVideo && shareClips.length > 0 && (
+        <ShareVideo clips={shareClips} facts={shareFacts} onClose={() => setSharingVideo(false)} />
+      )}
       {sharing && (
         <ShareCatch onClose={() => setSharing(false)} facts={{
           photo, lurePicture: !photo && hasLure ? lurePic : null,
           weight, species: speciesName, lure: entry.lure ? formatLureName(entry.lure) : null, color: entry.color ? formatLureName(entry.color) : null,
-          day: dayShort, personalBest: isPB, lake: entry.lakeType === "known" || entry.lakeKey?.startsWith("cat:") || entry.lakeKey?.startsWith("gnis:") ? entry.lakeName : null,
+          day: dayShort, personalBest: isPB, lake: publicLake || null,
           waterF: entry.waterTemp ?? null, wind: entry.windSpeed != null ? [entry.windDir, `${Math.round(entry.windSpeed)} mph`].filter(Boolean).join(" ") : null,
         }} />
       )}
