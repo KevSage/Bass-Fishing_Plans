@@ -155,6 +155,7 @@ catches.csv     Every catch you logged, one per row. photo_file is the catch's
 photos/         Your catch photos.
 videos/         Your Catch Highlights clips (data/catch_media.json names each
                 clip's file in video_file).
+photos/ also holds each catch's extra photos (photo_file in data/catch_media.json).
 waypoints.gpx   Your waypoints. Import into Garmin, Lowrance, Humminbird,
                 Navionics or Google Earth.
 sessions.gpx    GPS tracks recorded during Finder sessions.
@@ -212,9 +213,10 @@ def build_zip(email: str, data_dir: Optional[str] = None) -> bytes:
     from app.services.storage import sign_media
     photos = _fetch_photos(data.get("catches", []))
     # Highlight clips (up to the same size limit; beyond it, the files list them)
-    clips = data.get("catch_media", [])
-    photos.update(_copy_objects([(m, m["storage_key"]) for m in clips if m.get("storage_key") and m.get("status") == "ready"],
-                                "video_file", "videos/", [sum(len(b) for b in photos.values())]))
+    media = [m for m in data.get("catch_media", []) if m.get("storage_key") and m.get("status") == "ready"]
+    budget = [sum(len(b) for b in photos.values())]
+    photos.update(_copy_objects([(m, m["storage_key"]) for m in media if m.get("kind") == "photo"], "photo_file", "photos/", budget))
+    photos.update(_copy_objects([(m, m["storage_key"]) for m in media if m.get("kind") != "photo"], "video_file", "videos/", budget))
     data = sign_media(data)   # any photo link left in the files is a private, expiring one
     from app.services.trips import build_trips
     try:

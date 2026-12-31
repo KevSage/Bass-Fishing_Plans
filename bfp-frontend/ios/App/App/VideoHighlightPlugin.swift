@@ -4,6 +4,7 @@ import PhotosUI
 import UniformTypeIdentifiers
 import AVFoundation
 import Network
+import ImageIO
 
 /// Catch Highlights on iOS: pick a video already on the phone, make timeline frames, trim and
 /// compress a clip (ClipExporter), and upload it straight to storage. Video bytes stay native;
@@ -18,6 +19,7 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
     public let jsName = "VideoHighlight"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "pickVideo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pickPhotos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "thumbnails", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "exportClip", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancelExport", returnType: CAPPluginReturnPromise),
@@ -27,6 +29,7 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
     ]
 
     private var pendingPick: CAPPluginCall?
+    private var pendingPhotos: CAPPluginCall?
     private var exporters: [String: ClipExporter] = [:]
     private let monitor = NWPathMonitor()
     private var path: NWPath?
@@ -75,8 +78,72 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
         }
     }
 
+    // MARK: - Extra photos
+
+    /// { limit } → { photos: [{ path, webPath, width, height, bytes }] } (empty when cancelled).
+    /// Each photo is a new JPEG, at most 2048 px on its long side, written without the original's
+    /// metadata (no GPS, no camera details): the catch keeps its own time and place.
+    @objc func pickPhotos(_ call: CAPPluginCall) {
+        let limit = min(max(call.getInt("limit") ?? 1, 1), 6)
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController else { call.reject("No view controller available"); return }
+            var config = PHPickerConfiguration()      // no photo-library permission needed
+            config.filter = .images
+            config.selectionLimit = limit
+            config.selection = .ordered
+            let picker = PHPickerViewController(configuration: config)
+            picker.delegate = self
+            self.pendingPhotos = call
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    private func finishPhotos(_ call: CAPPluginCall, _ results: [PHPickerResult]) {
+        if results.isEmpty { call.resolve(["photos": []]); return }
+        let group = DispatchGroup()
+        var out = [[String: Any]?](repeating: nil, count: results.count)
+        for (i, r) in results.enumerated() {
+            let provider = r.itemProvider
+            let type = provider.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true } ?? UTType.image.identifier
+            group.enter()
+            provider.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+                defer { group.leave() }
+                guard let url, let made = Self.smallJPEG(from: url) else { return }
+                var item: [String: Any] = ["path": made.url.path, "width": made.width, "height": made.height, "bytes": made.bytes]
+                item["webPath"] = self.web(made.url)
+                out[i] = item
+            }
+        }
+        group.notify(queue: .main) {
+            let photos = out.compactMap { $0 }
+            if photos.isEmpty && !results.isEmpty { call.reject("Those photos couldn't be opened."); return }
+            call.resolve(["photos": photos])
+        }
+    }
+
+    static func smallJPEG(from src: URL) -> (url: URL, width: Int, height: Int, bytes: Int)? {
+        guard let source = CGImageSourceCreateWithURL(src as CFURL, nil) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,      // upright, like the Photos app shows it
+            kCGImageSourceThumbnailMaxPixelSize: 2048,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, opts as CFDictionary) else { return nil }
+        let dest = clips.appendingPathComponent("photo_\(UUID().uuidString).jpg")
+        guard let out = CGImageDestinationCreateWithURL(dest as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+        guard CGImageDestinationFinalize(out) else { return nil }
+        let bytes = ((try? FileManager.default.attributesOfItem(atPath: dest.path))?[.size] as? Int) ?? 0
+        return (dest, image.width, image.height, bytes)
+    }
+
     public func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
+        if let call = pendingPhotos {
+            pendingPhotos = nil
+            finishPhotos(call, results)
+            return
+        }
         guard let call = pendingPick else { return }
         pendingPick = nil
         guard let provider = results.first?.itemProvider else { call.resolve(["cancelled": true]); return }

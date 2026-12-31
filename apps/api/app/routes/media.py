@@ -2,14 +2,17 @@
 """
 Catch Highlights endpoints (services/catch_media.py).
 
-  POST /mobile-auth/media/upload            Pro. Reserve a clip on a catch; presigned PUTs
-                                            for the MP4 and its poster. Retries return the
-                                            same clip (the app makes the media id).
+  POST /mobile-auth/media/upload            Reserve a clip (Pro) or an extra photo (free, up to
+                                            six photos per catch with the primary) on a catch;
+                                            presigned PUTs. Retries return the same item (the
+                                            app makes the media id).
   POST /mobile-auth/media/{id}/confirm      After the upload: the server reads the MP4's
                                             duration and size and accepts it or refuses it.
   POST /mobile-auth/media/list              Ready clips for catches or a lake (signed links).
   POST /mobile-auth/media/{id}/feature      Feature one clip on its lake (Lake Home tile).
-  POST /mobile-auth/media/{id}/delete       Remove a clip and its files.
+  POST /mobile-auth/media/{id}/delete       Remove a clip or photo and its files.
+  POST /mobile-auth/media/cover             Choose the item that leads a catch (or none: the
+                                            primary photo leads).
 
 Every route is owner-only. Adding needs Pro; watching, featuring and deleting clips
 already added don't (Kevin, Dec 28 2026: lapsed Pro keeps its videos).
@@ -59,6 +62,13 @@ class FeatureRequest(Owner):
     on: bool = True
 
 
+class CoverRequest(Owner):
+    catch_id: str
+    media_id: Optional[str] = None
+
+PHOTO_LIMIT = {"code": "photo_limit", "message": "A catch can have up to six photos. Remove one to add another."}
+
+
 def _catch_dict(c) -> Dict[str, Any]:
     from dataclasses import asdict
     return asdict(c)
@@ -91,17 +101,20 @@ async def reserve_upload(body: UploadRequest, authorization: Optional[str] = Hea
 
     if not cm.MEDIA_ID_RE.match(body.media_id or ""):
         raise HTTPException(status_code=400, detail="Bad media id.")
-    if body.kind != "video":
-        raise HTTPException(status_code=400, detail="Only video clips can be added here.")
-    if body.bytes is not None and body.bytes > cm.MAX_VIDEO_BYTES:
+    if body.kind not in cm.KINDS:
+        raise HTTPException(status_code=400, detail="Only videos and photos can be added here.")
+    photo = body.kind == "photo"
+    if not photo and body.bytes is not None and body.bytes > cm.MAX_VIDEO_BYTES:
         raise HTTPException(status_code=413, detail="This clip is too large. Trim it to 30 seconds or less.")
+    if photo and body.bytes is not None and body.bytes > cm.MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="This photo is too large.")
     store = cm.MediaStore()
     if store.exists_for_other(owner, body.media_id):
         raise HTTPException(status_code=409, detail="Bad media id.")
     existing = store.get(owner, body.media_id)
     if existing and existing["status"] == "ready":
         return {"media_id": body.media_id, "status": "ready", "item": cm.public_item(existing)}
-    if not existing and not is_pro(owner):
+    if not existing and not photo and not is_pro(owner):     # extra photos are free
         raise HTTPException(status_code=403, detail=PRO_REQUIRED)
 
     catches = CatchStore()
@@ -114,13 +127,35 @@ async def reserve_upload(body: UploadRequest, authorization: Optional[str] = Hea
     if not catch and not existing:
         raise HTTPException(status_code=409, detail={"code": "catch_not_saved",
                                                      "message": "The catch hasn't reached Clarity yet. The clip will upload after it does."})
-    row = existing or store.create_pending(owner, body.media_id, catch.id, "video", body.model_dump())
-    up = presign_put(row["storage_key"], "video/mp4")
+    if not existing and photo:
+        room = cm.MAX_PHOTOS_PER_CATCH - (1 if catch.photo_url else 0)
+        if store.photo_count(owner, catch.id) >= room:
+            raise HTTPException(status_code=409, detail=PHOTO_LIMIT)
+    row = existing or store.create_pending(owner, body.media_id, catch.id, body.kind, body.model_dump())
+    up = presign_put(row["storage_key"], "image/jpeg" if row["kind"] == "photo" else "video/mp4")
     poster = presign_put(row["poster_key"], "image/jpeg") if row.get("poster_key") else None
     if not up:
         raise HTTPException(status_code=503, detail="Media storage isn't configured.")
     return {"media_id": row["id"], "catch_id": row["catch_id"], "status": row["status"],
             "upload_url": up, "poster_upload_url": poster, "max_seconds": cm.MAX_SECONDS}
+
+
+def _confirm_photo(store, owner: str, row: Dict[str, Any], svc) -> Dict[str, Any]:
+    """A photo is accepted when its file is a JPEG of a sensible size."""
+    try:
+        head = svc.s3.head_object(Bucket=svc.bucket_name, Key=row["storage_key"])
+    except Exception:
+        raise HTTPException(status_code=409, detail={"code": "not_uploaded", "message": "The photo hasn't finished uploading."})
+    size = int(head.get("ContentLength") or 0)
+    try:
+        start = svc.s3.get_object(Bucket=svc.bucket_name, Key=row["storage_key"], Range="bytes=0-15")["Body"].read()
+    except Exception:
+        start = b""
+    if size <= 0 or size > cm.MAX_PHOTO_BYTES or not cm.is_jpeg(start):
+        _remove_objects(row)
+        store.update(owner, row["id"], status="failed")
+        raise HTTPException(status_code=422, detail="Clarity couldn't read this photo.")
+    return store.update(owner, row["id"], status="ready", bytes=size)
 
 
 @router.post("/mobile-auth/media/{media_id}/confirm")
@@ -133,6 +168,8 @@ async def confirm_upload(media_id: str, body: Owner, authorization: Optional[str
     if row["status"] == "ready":
         return {"item": cm.public_item(row)}
     svc = _objects()
+    if row["kind"] == "photo":
+        return {"item": cm.public_item(_confirm_photo(store, owner, row, svc))}
     try:
         head = svc.s3.head_object(Bucket=svc.bucket_name, Key=row["storage_key"])
     except Exception:
@@ -196,7 +233,7 @@ async def feature_media(media_id: str, body: FeatureRequest, authorization: Opti
     from app.services.catches import CatchStore
     store = cm.MediaStore()
     row = store.get(owner, media_id)
-    if not row or row["status"] != "ready":
+    if not row or row["status"] != "ready" or row["kind"] != "video":
         raise HTTPException(status_code=404, detail="Clip not found.")
     if body.on:
         # One featured clip per lake: un-feature the angler's others on the same water
@@ -209,6 +246,21 @@ async def feature_media(media_id: str, body: FeatureRequest, authorization: Opti
                 store.update(owner, other["id"], featured=0)
     row = store.update(owner, media_id, featured=1 if body.on else 0)
     return {"item": cm.public_item(row)}
+
+
+@router.post("/mobile-auth/media/cover")
+async def set_cover(body: CoverRequest, authorization: Optional[str] = Header(None)):
+    owner = await authenticated_email(body.email, authorization, "media")
+    from app.services.catches import CatchStore
+    if not CatchStore().get(body.catch_id, owner):
+        raise HTTPException(status_code=404, detail="Catch not found.")
+    store = cm.MediaStore()
+    if body.media_id:
+        row = store.get(owner, body.media_id)
+        if not row or row["catch_id"] != body.catch_id or row["status"] != "ready":
+            raise HTTPException(status_code=404, detail="That photo or clip isn't on this catch.")
+    store.set_cover(owner, body.catch_id, body.media_id)
+    return {"catch_id": body.catch_id, "cover_id": body.media_id}
 
 
 @router.post("/mobile-auth/media/{media_id}/delete")

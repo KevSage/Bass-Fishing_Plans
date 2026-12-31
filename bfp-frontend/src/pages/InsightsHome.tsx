@@ -9,6 +9,7 @@
 // stack; Back restores the page and scroll. Lake and date filters apply everywhere. History and
 // Journey are free; analysis is Pro (Kevin, Dec 31: "keep Journey free, sell the next decision").
 
+import { MediaBadge } from "@/features/highlights/CatchMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -61,7 +62,7 @@ const shortDate = (e: CatchEntry) => {
   const [y, m, d] = localDateKey(e.caughtAt).split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 };
-const photoOf = (e: CatchEntry) => e.photoUrl || e.imageData || e.videoPoster || null;
+const photoOf = (e: CatchEntry) => e.coverSrc || e.photoUrl || e.imageData || e.videoPoster || null;
 const speciesLabel = (s?: string) => (s ? s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).replace(/ Bass$/, "") : "Bass");
 
 function Row({ icon, label, value, onClick }: { icon: React.ReactNode; label: string; value?: string; onClick?: () => void }) {
@@ -418,7 +419,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           <div className="c2-ins__grid">
             {list.map((e) => (
               <button key={e.id} className="c2-ins__card c2-vwrap" onClick={() => setViewing(e)}>
-                {e.videoCount ? <span className="c2-vbadge" aria-label="Has video">▶</span> : null}
+                <MediaBadge videos={e.videoCount} photos={(e.extraPhotos || 0) + (e.photoUrl || e.imageData ? 1 : 0)} />
                 {photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" />
                   : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={toLureId(e.lure)} size="small" /> : null}</span>}
                 <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : speciesLabel(e.species)}</strong>

@@ -11,10 +11,14 @@ import { Chevron, Close, Pin } from "@/design/icons";
 import { BAND_LIMITS, setDepthBand, useDepthBand } from "@/lib/depth-band";
 import contoursUrl from "@/assets/lake-contours.svg";
 
-export function FishSheetFrame({ title, onClose, children, tall, label }: { title: string; onClose: () => void; children: ReactNode; tall?: boolean; label?: string }) {
+export function FishSheetFrame({ title, onClose, children, tall, label, top }: {
+  title: string; onClose: () => void; children: ReactNode; tall?: boolean; label?: string;
+  /** Above full-screen views (the Insights catch card, Manage media); still under the trimmer and player. */
+  top?: boolean;
+}) {
   return (
     <Overlay>
-      <div className="c2 c2-fsheet-backdrop" role="dialog" aria-label={label || title} onClick={onClose}>
+      <div className={`c2 c2-fsheet-backdrop${top ? " is-top" : ""}`} role="dialog" aria-label={label || title} onClick={onClose}>
         <div className={`c2-fsheet${tall ? " is-tall" : ""}`} onClick={(e) => e.stopPropagation()}>
           <div className="c2-fsheet__handle" aria-hidden />
           <div className="c2-fsheet__head">

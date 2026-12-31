@@ -15,8 +15,12 @@ export type ExportedClip = {
   bytes: number; duration: number; width: number; height: number;
 };
 
+/** An extra photo: a new upright JPEG (≤2048 px) in the app's own folder, without the original's metadata. */
+export type PickedPhoto = { path: string; webPath: string; width: number; height: number; bytes: number };
+
 interface VideoHighlightPlugin {
   pickVideo(): Promise<PickedVideo | { cancelled: true }>;
+  pickPhotos(o: { limit: number }): Promise<{ photos: PickedPhoto[] }>;
   thumbnails(o: { path: string; count: number; height: number }): Promise<{ webPaths: string[] }>;
   exportClip(o: { id: string; path: string; start: number; end: number; audio: boolean; cover: number }): Promise<ExportedClip>;
   cancelExport(o: { id: string }): Promise<void>;
@@ -32,6 +36,9 @@ export const VideoHighlight = registerPlugin<VideoHighlightPlugin>("VideoHighlig
 export function canAddClips(): boolean {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("VideoHighlight");
 }
+
+/** Extra photos need the native picker too (the iOS app; Dec 31 2026). */
+export const canAddPhotos = canAddClips;
 
 /** Muted inline autoplay only on Wi-Fi with Low Data Mode off (web: not on cellular or Save-Data). */
 export async function mayAutoplay(): Promise<boolean> {

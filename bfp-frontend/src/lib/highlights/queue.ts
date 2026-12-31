@@ -1,8 +1,8 @@
 // src/lib/highlights/queue.ts
 //
-// Clips waiting to upload, kept on the phone per account so no signal on the water never
-// loses one: the catch saves right away, the clip follows when it can. Each clip has an
-// app-made media id, so a retry never makes a second clip on the server.
+// Clips and extra photos waiting to upload, kept on the phone per account so no signal on the
+// water never loses one: the catch saves right away, its media follows when it can. Each item
+// has an app-made media id, so a retry never makes a second one on the server.
 //
 // waiting    not sent yet (or the catch itself hasn't reached Clarity yet)
 // uploading  sending now
@@ -12,16 +12,19 @@ import { useSyncExternalStore } from "react";
 import { readScoped, writeScoped, onAccountChange } from "@/lib/account-scope";
 import { VideoHighlight, canAddClips } from "./native";
 import { MediaError, deleteClip, mediaPost, type ClipItem } from "./api";
+import { newMediaId } from "./trim";
 
 export type QueuedClip = {
   mediaId: string;
+  /** "photo": an extra photo (free; Dec 31 2026). Older entries have no kind: video. */
+  kind?: "video" | "photo";
   catchId?: string | null;          // server id, when the catch is already saved
   catchClientId?: string | null;    // a catch saved offline: matched by the server later
   clipPath: string;
   posterPath?: string | null;
   posterWebPath?: string | null;
-  meta: { bytes: number; width: number; height: number; duration: number; trim_start_s: number; trim_end_s: number;
-    cover_s: number; audio: boolean; source_capture_at?: string | null };
+  meta: { bytes: number; width: number; height: number; duration?: number; trim_start_s?: number; trim_end_s?: number;
+    cover_s?: number; audio?: boolean; source_capture_at?: string | null };
   /** A re-trimmed clip replacing one already uploaded: the old one is deleted once this one is up. */
   replaces?: string | null;
   state: "waiting" | "uploading" | "failed";
@@ -72,6 +75,27 @@ export function enqueueClip(c: Omit<QueuedClip, "state" | "createdAt">) {
   void processQueue();
 }
 
+/** Queue picked extra photos for a catch (server id, or the client id of a catch saved offline). */
+export function enqueuePhotos(photos: { path: string; webPath: string; width: number; height: number; bytes: number }[],
+  target: { catchId?: string | null; catchClientId?: string | null }) {
+  const now = Date.now();
+  const add: QueuedClip[] = photos.map((p, i) => ({
+    mediaId: newMediaId(), kind: "photo", catchId: target.catchId ?? null, catchClientId: target.catchClientId ?? null,
+    clipPath: p.path, posterWebPath: p.webPath, posterPath: null,
+    meta: { bytes: p.bytes, width: p.width, height: p.height }, state: "waiting", createdAt: now + i,
+  }));
+  if (!add.length) return;
+  save([...items, ...add]);
+  void processQueue();
+}
+
+/** Send a failed or waiting item again now. */
+export function retryItem(id: string) {
+  if (!items.some((x) => x.mediaId === id)) return;
+  patch(id, { state: "waiting", note: null });
+  void processQueue();
+}
+
 /** A catch saved offline got its server id: attach its waiting clips to it. */
 export function catchSaved(clientId: string | null | undefined, catchId: string) {
   if (!clientId || !items.some((x) => x.catchClientId === clientId && !x.catchId)) return;
@@ -88,13 +112,15 @@ export async function dropClip(id: string) {
 
 async function sendOne(it: QueuedClip): Promise<void> {
   let r: any;
+  const photo = it.kind === "photo";
   try {
     r = await mediaPost("/upload", {
       media_id: it.mediaId, catch_id: it.catchId || undefined, catch_client_id: it.catchClientId || undefined,
-      kind: "video", ...it.meta,
+      kind: photo ? "photo" : "video", ...it.meta,
     });
   } catch (e) {
     if (e instanceof MediaError && e.code === "catch_not_saved") { patch(it.mediaId, { state: "waiting", note: "Waiting for the catch to upload" }); return; }
+    if (e instanceof MediaError && e.code === "photo_limit") { patch(it.mediaId, { state: "failed", note: e.message }); return; }
     if (e instanceof MediaError && (e.status === 403 || e.status === 413 || e.status === 400)) {
       patch(it.mediaId, { state: "failed", note: e.message }); return;
     }
@@ -104,7 +130,7 @@ async function sendOne(it: QueuedClip): Promise<void> {
   if (r.status !== "ready") {
     patch(it.mediaId, { state: "uploading", note: null, progress: 0 });
     try {
-      await VideoHighlight.upload({ id: it.mediaId, path: it.clipPath, url: r.upload_url, contentType: "video/mp4" });
+      await VideoHighlight.upload({ id: it.mediaId, path: it.clipPath, url: r.upload_url, contentType: photo ? "image/jpeg" : "video/mp4" });
       if (it.posterPath && r.poster_upload_url) {
         await VideoHighlight.upload({ id: it.mediaId + ":poster", path: it.posterPath, url: r.poster_upload_url, contentType: "image/jpeg" }).catch(() => {});
       }
