@@ -69,8 +69,10 @@ import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
 import { Overlay } from "@/design/Overlay";
-import { Chevron } from "@/design/icons";
+import { Chevron, Plus } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
+import { LureChooser, QuickSetup } from "@/features/catches/LureChooser";
+import { localDateKey } from "@/lib/catch-dates";
 import type { EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
@@ -1551,10 +1553,14 @@ export function CatchLogModal(props: CatchLogModalProps) {
             <CatchListView
               catches={visibleCatches}
               allEntries={entries}
+              lakeCatches={props.lakeCatches}
               hasMore={hasMore}
               activeLake={activeLake}
               onSelectCatch={showDetail}
               onAddNew={() => showForm()}
+              onEdit={(e) => showForm(e)}
+              onQuickAdd={addCatch}
+              onDelete={deleteCatch}
               onLoadMore={loadMore}
               onClose={close}
               onSync={syncOfflineCatches}
@@ -1622,134 +1628,202 @@ export function CatchLogModal(props: CatchLogModalProps) {
 type CatchListViewProps = {
   catches: CatchEntry[];
   allEntries: CatchEntry[];
+  /** Every catch on this lake, newest first (earlier days). */
+  lakeCatches?: CatchEntry[];
   hasMore: boolean;
   activeLake: ActiveLake;
   onSelectCatch: (entry: CatchEntry) => void;
   onAddNew: () => void;
+  onEdit?: (entry: CatchEntry) => void;
+  onQuickAdd?: (data: Omit<CatchEntry, "id" | "createdAt">) => Promise<CatchEntry | null>;
+  onDelete?: (id: string) => Promise<void> | void;
   onLoadMore: () => void;
   onClose: () => void;
-  onSync?: () => void;
+  onSync?: () => Promise<void> | void;
   hasOffline?: boolean;
 };
-function CatchListView(props: CatchListViewProps) {
-  const {
-    catches,
-    hasMore,
-    activeLake,
-    onSelectCatch,
-    onAddNew,
-    onLoadMore,
-    onClose,
-    onSync,
-    hasOffline,
-  } = props;
 
-  // Calculate bag weight for today's catches
-  const bagWeight = catches.reduce((sum, c) => sum + (c.weight || 0), 0);
+const FishGlyph = ({ size = 26 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 16c4-6.5 12-8.5 19-3.5l6-4.5v16l-6-4.5C15 24.5 7 22.5 3 16z" /><circle cx="9.5" cy="15" r="1.3" fill="currentColor" /><path d="M14 11c1.5 3 1.5 7 0 10" />
+  </svg>
+);
+
+// Catch log (Dec 31 2026, ChatGPT catch boards 05 and 07–11): days of catches on this lake with the
+// day's count and bag (weighed fish only, "2 of 3 weighed"), Log a catch, +1 fish with the current
+// lure and species, the confirmation card (Undo · Add a photo · Add weight), offline and syncing.
+export function CatchListView(props: CatchListViewProps) {
+  const { catches, lakeCatches, allEntries, activeLake, onSelectCatch, onAddNew, onEdit, onQuickAdd, onDelete, onClose, onSync, hasOffline } = props;
+  const [days, setDays] = React.useState(3);
+  const [showEarlier, setShowEarlier] = React.useState(false);   // no catch today: earlier days on request
+  const [syncing, setSyncing] = React.useState(false);
+  const [quick, setQuick] = React.useState<{ clientId: string; at: string; species: string; lure: string } | null>(null);
+  const [setup, setSetup] = React.useState(false);
+  const [choosing, setChoosing] = React.useState(false);
+  const saved = React.useMemo(() => loadLastCatchDefaults(), []);
+  const [qLure, setQLure] = React.useState<string | null>(saved?.lure || null);
+  const [qColor, setQColor] = React.useState<string | null>(saved?.color || null);
+  const [qSpecies, setQSpecies] = React.useState<string>(saved?.species || "largemouth");
+  const [busy, setBusy] = React.useState(false);
+
+  const pool = lakeCatches && lakeCatches.length ? lakeCatches : catches;
+  const todayKey = localDateString(new Date());
+  const groups = React.useMemo(() => {
+    const m = new Map<string, CatchEntry[]>();
+    for (const c of [...pool].sort((a, b) => new Date(b.caughtAt).getTime() - new Date(a.caughtAt).getTime())) {
+      const k = localDateKey(c.caughtAt);
+      m.set(k, [...(m.get(k) || []), c]);
+    }
+    return [...m.entries()];
+  }, [pool]);
+  const today = groups.find(([k]) => k === todayKey);
+  const earlier = groups.filter(([k]) => k !== todayKey);
+  const shown = today ? [today, ...earlier.slice(0, Math.max(0, days - 1))] : showEarlier ? earlier.slice(0, days) : [];
+  const offlineCount = pool.filter((c) => c.isOffline).length;
+  const lureName = (id?: string | null) => (id ? formatLureName(id) : null);
+  const dayTitle = (k: string) => {
+    const [y, mo, d] = k.split("-").map(Number);
+    const date = new Date(y, mo - 1, d);
+    const label = date.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(y !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+    return k === todayKey ? `Today · ${label}` : label;
+  };
+  const daySummary = (list: CatchEntry[]) => {
+    const weighed = list.filter((c) => Number(c.weight) > 0);
+    const bag = Math.round(weighed.reduce((t, c) => t + Number(c.weight), 0) * 100) / 100;
+    return `${list.length} fish · ${weighed.length ? `${bag.toFixed(2)} lb bag` : "No weights yet"}`;
+  };
+
+  const plusOne = async () => {
+    if (!onQuickAdd || !activeLake) return;
+    if (!qLure) { setSetup(true); return; }
+    setBusy(true);
+    const clientId = newClientId();   // each deliberate tap is its own catch
+    const at = new Date().toISOString();
+    const r = await onQuickAdd({
+      lakeId: activeLake.id || null, lakeType: "known", lakeName: activeLake.name, lakeLat: activeLake.lat, lakeLng: activeLake.lng,
+      catchLat: null, catchLng: null, locationSource: "none", lure: qLure, color: qColor || undefined, species: qSpecies as BassSpecies,
+      caughtAt: at, source: "manual", clientId,
+    } as Omit<CatchEntry, "id" | "createdAt">);
+    setBusy(false);
+    if (r) setQuick({ clientId, at, species: qSpecies, lure: qLure });
+  };
+  const quickEntry = quick ? (allEntries.find((e) => e.clientId === quick.clientId) || pool.find((e) => e.clientId === quick.clientId)) : null;
+  const sync = async () => { if (!onSync) return; setSyncing(true); try { await onSync(); } finally { setSyncing(false); } };
+
   return (
-    <>
-      <div className="catch-modal-header">
-        <div className="catch-header-title">
-          <FishIcon size={20} /> <span>Catch Log</span>
+    <div className="c2 c2-clog">
+      <header className="c2-lib__head">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <button className="c2-detail__back" onClick={onClose}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />Back</button>
+        <div className="c2-lib__kicker">{activeLake?.name || "Fish"}</div>
+        <h1 className="c2-lib__title">Catch log</h1>
+      </header>
+
+      {!activeLake ? (
+        <div className="c2-lib__empty">
+          <span className="c2-clog__emptyicon"><LocationIcon size={34} /></span>
+          <h2>Select a lake</h2>
+          <p>Choose a lake to see its catch history or start a new log.</p>
+          <button className="c2-btn c2-ins__primary" onClick={onClose}>Select a lake</button>
         </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button onClick={onClose} className="catch-close-btn">
-            <CloseIcon />
-          </button>
-        </div>
-      </div>
-      {activeLake && (
-        <div className="catch-lake-context">{activeLake.name}</div>
-      )}
-      {hasOffline && onSync && (
-        <div className="catch-offline-banner">
-          <CloudOffIcon size={14} />
-          <span>You have offline catches waiting to sync</span>
-          <button className="catch-sync-btn" onClick={onSync} style={{ marginLeft: "auto" }}>
-            <RefreshIcon size={14} /> Sync Now
-          </button>
-        </div>
-      )}
-      <div className="catch-modal-body">
-        {!activeLake ? (
-          <div className="catch-empty-state">
-            <p>Select a lake to view catches</p>
+      ) : (
+        <>
+          <div className="c2-clog__actions">
+            <button className="c2-btn c2-ins__primary c2-clog__log" onClick={onAddNew}><Plus size={20} /> Log a catch</button>
+            {onQuickAdd && <button className="c2-btn c2-ins__secondary c2-clog__plus" onClick={plusOne} disabled={busy}>+1 fish</button>}
           </div>
-        ) : catches.length === 0 ? (
-          <div className="catch-empty-state">
-            <FishIcon size={48} /> <p>No catches today</p>
-          </div>
-        ) : (
-          <div className="catch-list">
-            {catches.map((entry) => (
-              <button
-                key={entry.id}
-                className={`catch-list-item ${entry.isOffline ? "is-offline" : ""}`}
-                onClick={() => onSelectCatch(entry)}
-              >
-                <div className="catch-item-thumb">
-                  {entry.imageData || entry.photoUrl ? (
-                    <img
-                      src={entry.imageData || entry.photoUrl}
-                      alt="Catch"
-                      style={{ opacity: entry.isOffline ? 0.7 : 1 }}
-                    />
-                  ) : (
-                    <div className="catch-item-no-img">
-                      <FishIcon size={20} />
-                    </div>
-                  )}
-                  {entry.isOffline && (
-                    <div className="catch-item-offline-badge">
-                      <CloudOffIcon size={10} />
-                    </div>
-                  )}
-                </div>
-                <div className="catch-item-info">
-                  <div className="catch-item-time">
-                    {formatCatchTime(entry.caughtAt)}{" "}
-                    {entry.species && entry.species !== "largemouth" && (
-                      <span className="catch-item-species">
-                        {getSpeciesLabel(entry.species)}
+          {onQuickAdd && (
+            <div className="c2-clog__current">
+              {qLure ? <span className="c2-cdx__lurethumb"><LureImage id={qLure.trim().toLowerCase().replace(/[-\s]+/g, "_")} finish={qColor} size="small" tagClassName="c2-lure-example c2-cd__thumbtag" /></span> : <span className="c2-clog__fishtile"><FishGlyph /></span>}
+              <span className="c2-cdx__luretext">
+                <strong>{lureName(qLure) || "No lure set"}</strong>
+                <span>{[qColor ? formatLureName(qColor) : null, getSpeciesLabel(qSpecies as BassSpecies)].filter(Boolean).join(" · ")}</span>
+              </span>
+              <button className="c2-cdx__link" onClick={() => setSetup(true)}>{qLure ? "Change" : "Set up"}</button>
+            </div>
+          )}
+
+          {quick && quickEntry && (
+            <div className="c2-detail__plan c2-clog__added">
+              <div className="c2-detail__planlabel">Added at {formatCatchTime(quick.at)}</div>
+              <div className="c2-row-between" style={{ alignItems: "center", marginTop: 6 }}>
+                <strong>1 {getSpeciesLabel(quick.species as BassSpecies).toLowerCase()} · {lureName(quick.lure)}</strong>
+                <button className="c2-cdx__link" onClick={async () => { const id = quickEntry.id; setQuick(null); await onDelete?.(id); }}>Undo</button>
+              </div>
+              <div className="c2-row-between" style={{ marginTop: 10 }}>
+                <button className="c2-cdx__link" onClick={() => onEdit?.(quickEntry)}>Add a photo</button>
+                <button className="c2-cdx__link" onClick={() => onEdit?.(quickEntry)}>Add weight</button>
+              </div>
+            </div>
+          )}
+
+          {(hasOffline || syncing) && onSync && (
+            <div className="c2-detail__plan c2-clog__offline">
+              <div className="c2-detail__planlabel">{syncing ? `Syncing ${offlineCount || ""} catch${offlineCount === 1 ? "" : "es"}` : `${offlineCount} catch${offlineCount === 1 ? "" : "es"} on this phone`}</div>
+              <div className="c2-row-between" style={{ alignItems: "center", marginTop: 4 }}>
+                <span className="c2-clog__muted">{syncing ? "You can keep fishing." : "Waiting for a connection."}</span>
+                {!syncing && <button className="c2-cdx__link" onClick={sync}>Sync</button>}
+              </div>
+            </div>
+          )}
+
+          {!today && shown.length === 0 && (
+            <div className="c2-lib__empty">
+              <span className="c2-clog__emptyicon"><FishGlyph size={34} /></span>
+              <h2>No catches today</h2>
+              <p>Log a catch or browse your earlier trips on this lake.</p>
+              <button className="c2-btn c2-ins__primary" onClick={onAddNew}>Log a catch</button>
+              {earlier.length > 0 && <button className="c2-btn c2-ins__secondary" onClick={() => setShowEarlier(true)}>View previous days</button>}
+            </div>
+          )}
+
+          {shown.map(([k, list]) => {
+            const weighed = list.filter((c) => Number(c.weight) > 0).length;
+            return (
+              <section key={k} className="c2-clog__day">
+                <div className="c2-clog__dayhead"><h2>{dayTitle(k)}</h2><span>{daySummary(list)}</span></div>
+                {list.map((c) => (
+                  <div key={c.id} className="c2-clog__row">
+                    <button className="c2-clog__rowmain" onClick={() => onSelectCatch(c)}>
+                      {c.imageData || c.photoUrl ? <img className="c2-clog__thumb" src={c.imageData || c.photoUrl} alt="" loading="lazy" />
+                        : <span className="c2-clog__fishtile"><FishGlyph /></span>}
+                      <span className="c2-clog__text">
+                        <strong>{getSpeciesLabel(c.species)}</strong>
+                        <span>{formatCatchTime(c.caughtAt)}{c.lure ? ` · ${formatLureName(c.lure)}` : ""}</span>
                       </span>
-                    )}
+                    </button>
+                    <span className="c2-clog__right">
+                      {Number(c.weight) > 0
+                        ? <button className="c2-clog__weight" onClick={() => onSelectCatch(c)}>{Number(c.weight).toFixed(2)} lb</button>
+                        : <button className="c2-clog__addw" onClick={() => (onEdit ? onEdit(c) : onSelectCatch(c))}>Add weight</button>}
+                      {c.isOffline && <small>{syncing ? "Syncing" : "Offline"}</small>}
+                    </span>
+                    <button className="c2-clog__chev" onClick={() => onSelectCatch(c)} aria-label="Catch details"><Chevron size={20} color="var(--muted)" /></button>
                   </div>
-                  <div className="catch-item-details">
-                    {entry.weight && `${entry.weight} lbs`}{" "}
-                    {entry.weight && entry.length && " • "}{" "}
-                    {entry.length && `${entry.length}"`}{" "}
-                    {!entry.weight &&
-                      !entry.length &&
-                      formatLureName(entry.lure)}
-                  </div>
-                </div>
-                <div className="catch-item-date">
-                  {formatCatchDate(entry.caughtAt)}
-                </div>
-              </button>
-            ))}
-            {hasMore && (
-              <button className="catch-load-more" onClick={onLoadMore}>
-                View More
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      {catches.length > 0 && bagWeight > 0 && (
-        <div className="catch-bag-weight">
-          <span className="bag-weight-label">Bag Weight</span>
-          <span className="bag-weight-value">{bagWeight.toFixed(2)} lbs</span>
-        </div>
+                ))}
+                {weighed > 0 && weighed < list.length && <p className="c2-clog__muted c2-clog__weighed">{weighed} of {list.length} weighed</p>}
+              </section>
+            );
+          })}
+          {shown.length > 0 && earlier.length > (today ? days - 1 : days) && (
+            <button className="c2-cdx__link c2-clog__more" onClick={() => setDays(days + 3)}>Load more</button>
+          )}
+        </>
       )}
-      <style>{` .catch-bag-weight { padding: 12px 24px; border-top: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; background: rgba(74, 144, 226, 0.05); } .bag-weight-label { font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); font-weight: 500; } .bag-weight-value { font-size: 1.1rem; color: #4A90E2; font-weight: 700; } .catch-modal-header { padding: 20px 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); display: flex; justify-content: space-between; align-items: center; color: white; } .catch-header-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; } .catch-close-btn { width: 36px; height: 36px; border-radius: 10px; border: none; background: rgba(255, 255, 255, 0.05); color: rgba(255, 255, 255, 0.6); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; } .catch-close-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } .catch-lake-context { padding: 12px 24px; background: rgba(74, 144, 226, 0.1); color: #4A90E2; font-size: 0.85rem; font-weight: 600; border-bottom: 1px solid rgba(255, 255, 255, 0.06); } .catch-modal-body { flex: 1; overflow-y: auto; padding: 16px; } .catch-empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 24px; color: rgba(255, 255, 255, 0.4); text-align: center; gap: 12px; } .catch-empty-state p { margin: 0; font-size: 1rem; color: rgba(255, 255, 255, 0.6); } .catch-empty-state span { font-size: 0.85rem; } .catch-list { display: flex; flex-direction: column; gap: 8px; } .catch-list-item { display: flex; align-items: center; gap: 12px; padding: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 14px; cursor: pointer; transition: all 0.2s; text-align: left; width: 100%; } .catch-list-item:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.1); } .catch-item-thumb { width: 52px; height: 52px; border-radius: 10px; overflow: hidden; flex-shrink: 0; background: rgba(0, 0, 0, 0.3); position: relative; object-fit: contain; } .catch-item-species { margin-left: 8px; font-size: 0.7rem; color: rgba(255, 255, 255, 0.4); text-transform: uppercase; letter-spacing: 0.05em; } .catch-item-thumb img { width: 100%; height: 100%; object-fit: cover; } .catch-item-no-img { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.2); } .catch-item-info { flex: 1; min-width: 0; } .catch-item-time { font-size: 0.95rem; font-weight: 600; color: #fff; } .catch-item-details { font-size: 0.8rem; color: rgba(255, 255, 255, 0.5); margin-top: 2px; } .catch-item-date { font-size: 0.75rem; color: rgba(255, 255, 255, 0.35); flex-shrink: 0; } .catch-load-more { width: 100%; padding: 14px; margin-top: 8px; border: 1px dashed rgba(255, 255, 255, 0.15); border-radius: 12px; background: transparent; color: rgba(255, 255, 255, 0.5); font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; } .catch-load-more:hover { border-color: rgba(255, 255, 255, 0.25); color: rgba(255, 255, 255, 0.7); background: rgba(255, 255, 255, 0.03); } .catch-modal-footer { padding: 16px 24px 24px; border-top: 1px solid rgba(255, 255, 255, 0.06); } .catch-add-btn { width: 100%; padding: 16px; border-radius: 14px; border: none; background: linear-gradient(135deg, #4A90E2 0%, #357ABD 100%); color: #fff; font-size: 1rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; box-shadow: 0 8px 24px rgba(74, 144, 226, 0.25); } .catch-sync-btn { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 36px; border-radius: 10px; border: 1px solid rgba(245, 158, 11, 0.3); background: rgba(245, 158, 11, 0.1); color: #FBBF24; font-size: 0.8rem; font-weight: 600; cursor: pointer; } .catch-offline-banner { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(245, 158, 11, 0.1); border: 1px dashed rgba(245, 158, 11, 0.3); color: #FBBF24; font-size: 0.75rem; display: flex; align-items: center; gap: 8px; } .catch-list-item.is-offline { border-style: dashed; border-color: rgba(245, 158, 11, 0.3); } .catch-item-offline-badge { position: absolute; bottom: 2px; right: 2px; background: #FBBF24; color: #000; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; } `}</style>
-    </>
+
+      {setup && !choosing && (
+        <QuickSetup species={qSpecies} onSpecies={setQSpecies} lureLabel={lureName(qLure)} onLure={() => setChoosing(true)}
+          onClose={() => setSetup(false)}
+          onDone={() => { if (qLure) saveLastCatchDefaults(qLure, qColor || "", qSpecies as BassSpecies); setSetup(false); }} />
+      )}
+      {choosing && (
+        <LureChooser current={qLure} currentColor={qColor} kicker="+1 fish" onClose={() => setChoosing(false)}
+          onPick={(id) => { if (id !== qLure) setQColor(null); setQLure(id); setChoosing(false); }} />
+      )}
+    </div>
   );
 }
 
-// =============================================================================
-// SUB-COMPONENT: CatchDetailView (Refined Detail View)
-// =============================================================================
 export type CatchDetailViewProps = {
   entry: CatchEntry;
   allEntries?: CatchEntry[];
