@@ -16,6 +16,10 @@ import { LureSheet } from "@/features/lures/LureSheet";
 import { TargetSheet } from "@/features/targets/TargetSheet";
 import { ConditionsPro } from "@/features/conditions/ConditionsPro";
 import { PlanSnapshotConditions } from "./PlanSnapshotConditions";
+import { getAccount } from "@/lib/account-scope";
+import { skyOf } from "@/lib/insights/engine";
+import { seasonOf } from "@/lib/insights/journey";
+import type { SimilarQuery } from "@/features/insights/ctx";
 import { iconFor, targetFor } from "@/data/targets";
 import { Overlay } from "@/design/Overlay";
 import { Arrow, Chevron, ChevronDown, Drop, SunCloud, Wind } from "@/design/icons";
@@ -48,6 +52,7 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
   const today = isForToday(plan);
   const url = planUrl || plan.plan_url;
   const toggle = (k: string) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const invite = useInvite();
 
   // This page has its own header (‹ lake, date, Saved, Share): the shared one steps aside
   useEffect(() => hideSharedHeader(), []);
@@ -95,6 +100,14 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
       </header>
 
       <main className="c2-plan__body">
+        {!shared && !fishing && planIsLive(plan) && !invite.dismissed && (
+          <div className="c2-invite" role="region" aria-label="Track this trip">
+            <div className="c2-row-between"><span className="c2-lib__eyebrow" style={{ margin: 0 }}>Track time and route</span>
+              <button className="c2-invite__x" onClick={invite.dismiss} aria-label="Dismiss">×</button></div>
+            <p>Record your fishing time and route, even on a slow day.</p>
+            <button className="c2-btn c2-ins__primary" onClick={fish}>Start trip <Arrow /></button>
+          </div>
+        )}
         {tab === "timeline" ? (
           <TimelineTab plan={plan} onTarget={(id) => setTarget({ id })} />
         ) : (
@@ -102,6 +115,15 @@ export function PlanResult({ plan, planUrl, lakeName, shared = false }: { plan: 
             onLure={(id) => setLure({ id, which: tab === "primary" ? "primary" : "secondary" })}
             onTarget={(t) => setTarget(t ? { ...t, which: tab === "primary" ? "primary" : "secondary" } : t)}
             onConditions={() => setConditions(true)} />
+        )}
+
+        {!shared && (
+          <button className="c2-simcard" onClick={() => navigate("/insights", { state: { similar: planSimilarQuery(plan, name) } })}>
+            <span className="c2-lib__eyebrow" style={{ margin: 0 }}>Similar days · Pro</span>
+            <strong>Your catches here on days like this</strong>
+            <span>{planSimilarQuery(plan, name).season}{planSimilarQuery(plan, name).sky && planSimilarQuery(plan, name).sky !== "any" ? ` · ${(planSimilarQuery(plan, name).sky as string[]).join(" or ")}` : ""}</span>
+            <Chevron size={18} />
+          </button>
         )}
 
         <div className="c2-plan__end">
@@ -377,4 +399,23 @@ function Row({ title, on, onClick, children }: { title: string; on: boolean; onC
       {on && <div className="c2-plan__rowbody">{children}</div>}
     </div>
   );
+}
+
+/** "Track time and route · Start trip": shown until the angler closes it, remembered per account. */
+function useInvite() {
+  const key = `bc_trip_invite_dismissed:${getAccount() || "anon"}`;
+  const [dismissed, setDismissed] = useState(() => { try { return localStorage.getItem(key) === "1"; } catch { return false; } });
+  return { dismissed, dismiss: () => { setDismissed(true); try { localStorage.setItem(key, "1"); } catch { /* optional */ } } };
+}
+
+/** Similar days for this plan: its lake, the season of its date and the forecast sky. */
+function planSimilarQuery(plan: Plan, name: string): SimilarQuery {
+  const c = plan.conditions || {};
+  const date = String(c.trip_date || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+  const sky = skyOf(c.sky_condition || c.cloud_cover || null);
+  return {
+    lake: c.lake_key ? String(c.lake_key).toLowerCase() : null, lakeName: c.location_name || name,
+    season: seasonOf(date).name, sky: sky ? [sky] : null,
+    label: `${new Date(`${date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} · Forecast`, from: "plan",
+  };
 }

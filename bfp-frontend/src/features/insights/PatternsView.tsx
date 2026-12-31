@@ -7,7 +7,9 @@
 
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
-import { CatchWall, ShareBars, Strip, lb, pct } from "./parts";
+import { CatchWall, ShareBars, Strip, lb, lbShort, pct, photoOf, shortDate } from "./parts";
+import { OneDayCheck } from "./SimilarDays";
+import { Chevron } from "@/design/icons";
 import { LureImage } from "@/features/lures/LureImage";
 import {
   countOutings, eligible, groups, qualifies, readiness, shares, techniqueCounts, top, totals, unitWord, type Dim,
@@ -65,7 +67,7 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
   const [wLure, setWLure] = useState<string | null>(null);
   const [wTech, setWTech] = useState<string | null>(null);
   const [pick, setPick] = useState<"lure" | "tech" | null>(null);
-  const scoped = ctx.scoped;
+  const scoped = ctx.analysis;   // the one-day check can set an outing aside
   const ready = readiness(scoped);
 
   // Weight: lure and technique filters narrow the population first
@@ -121,8 +123,29 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
         <div><div className="c2-lib__eyebrow">{DIM_META[dim].group}</div><h2>{DIM_META[dim].title}</h2></div>
         <button className="c2-ins__change" onClick={() => setChanging(true)}>Change <ChevronDown size={16} /></button>
       </div>
-      <p className="c2-ins__meta">{meta[dim]}</p>
+      {dim !== "water" && <p className="c2-ins__meta">{meta[dim]}</p>}
 
+      {dim === "water" && (
+        <>
+          <Strip items={[{ value: String(el.length), label: "Measured" }, { value: String(excluded), label: "No reading" }, { value: String(base.length), label: "Catches" }]} />
+          <p className="c2-fsheet__meta">Clarity only uses a USGS gauge on the same water. Missing readings stay empty.</p>
+          {el.length > 0 && <h2 className="c2-detail__h2" style={{ marginTop: 14 }}>Measured catches</h2>}
+          {el.slice(0, el.length > 8 ? 6 : 8).map((e) => (
+            <button key={e.id} className="c2-trips__catch" onClick={() => ctx.openCatch(e)}>
+              <span className="c2-trips__cthumb">{photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" /> : null}</span>
+              <span className="c2-trips__text"><strong>{shortDate(e)}{Number(e.weight) > 0 ? ` · ${lbShort(Number(e.weight))}` : ""}</strong><span>{e.lakeName}</span></span>
+              <span className="c2-trips__fish" style={{ color: "var(--lib-accent)" }}>{Math.round(Number(e.waterTemp))}°F</span>
+              <Chevron size={18} color="var(--muted)" />
+            </button>
+          ))}
+          {excluded > 0 && (
+            <button className="c2-fsheet__row" onClick={() => ctx.openJournal({ label: "No water reading", ids: base.filter((e) => e.waterTemp == null).map((e) => e.id) })}>
+              <span className="c2-fsheet__rowtext"><strong>Without a reading</strong></span><span className="c2-fsheet__value">{excluded} catches</span><Chevron size={18} color="var(--muted)" />
+            </button>
+          )}
+          {el.length < 10 && <p className="c2-fsheet__meta">More measured catches are needed to show a pattern.</p>}
+        </>
+      )}
       {dim === "weight" && (
         <div className="c2-lib__chips" style={{ marginTop: 10 }}>
           {selected && <button className="c2-lib__chip is-on" onClick={() => setSel(null)}>{selected.label} <Close size={13} /></button>}
@@ -139,7 +162,7 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
           <h3 className="c2-ins__headline" style={{ fontSize: "var(--fs-title2)" }}>{selected.count} of {el.length} weighed fish</h3>
           <p className="c2-detail__p">{excluded ? `${excluded} ${excluded === 1 ? "catch has" : "catches have"} no weight. ` : ""}Tap the range again to return to all weighed fish.</p>
         </div>
-      ) : rows.length === 0 || el.length === 0 ? (
+      ) : dim === "water" && el.length < 10 ? null : rows.length === 0 || el.length === 0 ? (
         <p className="c2-detail__p">{dim === "water" ? "None of these catches has a measured water temperature yet. Readings come from USGS gauges on the same water, so many lakes never have one." : "Nothing recorded for these catches yet."}</p>
       ) : (
         <ShareBars lures={dim === "lure"} selected={sel} onSelect={(k) => setSel(k)}
@@ -162,6 +185,7 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
           )}
         </div>
       )}
+      {selected && selOk ? <OneDayCheck ctx={ctx} group={selected.catches} /> : ctx.excluded && <OneDayCheck ctx={ctx} group={[]} />}
       {caveat && rows.length > 0 && <p className="c2-ins__caveat">{caveat}</p>}
       {CONDITIONS.includes(dim) && (
         <button className="c2-btn c2-ins__secondary c2-ins__match" onClick={() => ctx.push({ kind: "match" })}><SlidersIcon /> Match conditions</button>

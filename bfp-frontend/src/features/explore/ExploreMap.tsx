@@ -48,6 +48,8 @@ import { unsaveWater } from "@/lib/my-waters";
 import { LakeSheet } from "@/features/explore/LakeSheet";
 import { Overlay } from "@/design/Overlay";
 import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
+import { skyOf } from "@/lib/insights/engine";
+import { seasonOf } from "@/lib/insights/journey";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import { ZoomPill } from "@/features/explore/ZoomPill";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
@@ -547,6 +549,19 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
                 <button className="c2-btn c2-btn--primary" onClick={onFish}>{fishing ? "Back to fishing" : "Start fishing"} <Arrow /></button>
               </div>
               <InsightRow catches={mine} pro={pro} onOpen={viewCatches} />
+              {mine.length > 0 && (() => {
+                const sky = skyOf(home.data?.weather?.sky_condition || home.data?.weather?.description || null);
+                const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+                const q = { lake: (water.lake_key || water.name || "").toLowerCase(), lakeName: water.name, season: seasonOf(today).name, sky: sky ? [sky] : null, label: "Today", from: "explore" as const };
+                return (
+                  <button className="c2-simcard" onClick={() => navigate("/insights", { state: { similar: q } })}>
+                    <span className="c2-lib__eyebrow" style={{ margin: 0 }}>Similar days · Pro</span>
+                    <strong>Your catches here on days like today</strong>
+                    <span>{q.season}{sky ? ` · ${sky}` : ""}</span>
+                    <Chevron size={18} />
+                  </button>
+                );
+              })()}
               <CatchesBlock catches={mine} onViewAll={viewCatches} onImport={() => openCapture("library")} />
               <HighlightsTile lakeKey={waterKey(water)} onSeeAll={setGallery} />
               <WaypointsRow count={here.length} onOpen={openWaypoints} onSave={openWaypoints} />

@@ -205,3 +205,45 @@ export function GoToSheet({ preview, onClose }: { preview: boolean; onClose: () 
     </FishSheetFrame>
   );
 }
+
+// ---------------------------------------------------------------- trip saved (recap boards 05–06)
+
+export function TripSaved(p: {
+  lake: string; seconds: number; distanceMi: number; fish: number; weighed: number; bagLb: number;
+  mapUrl: string | null; hasRoute: boolean; syncing: boolean; onRecap: () => void; onDone: () => void; extra?: ReactNode;
+}) {
+  return (
+    <Overlay>
+      <div className="c2 c2-fend" role="dialog" aria-label="Trip saved">
+        <header className="c2-lib__head">
+          <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+          <div className="c2-lib__kicker">{p.lake}</div>
+          <h1 className="c2-lib__title">Trip saved</h1>
+        </header>
+        <p className="c2-trips__saved" style={{ margin: "6px 0 10px" }}>✓ Saved on this phone</p>
+        {p.mapUrl && <div className="c2-trips__map"><img src={p.mapUrl} alt="Your route" />{p.hasRoute && <span>GPS route</span>}</div>}
+        <div className="c2-ins__numbers" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+          <div><strong>{fmtHm(p.seconds)}</strong><span>Active</span></div>
+          <div><strong>{p.distanceMi >= 0.05 ? `${p.distanceMi.toFixed(1)} mi` : "–"}</strong><span>Distance</span></div>
+          <div><strong>{p.fish}</strong><span>{p.fish === 1 ? "Catch" : "Catches"}</span></div>
+        </div>
+        <h2 className="c2-ins__headline" style={{ fontSize: "var(--fs-title2)", marginTop: 12 }}>
+          {p.fish === 0 ? "No fish logged" : `${p.fish} bass${p.weighed ? ` · ${Math.round(p.bagLb * 10) / 10} lb weighed` : ""}`}
+        </h2>
+        <p className="c2-fsheet__note">
+          {p.fish === 0 ? `Your ${p.hasRoute ? "route and " : ""}fishing time are in Journal. Trips with no catches count toward your fishing hours.`
+            : `${p.weighed ? `${p.weighed === p.fish ? "All" : p.weighed} weighed. ` : ""}Your ${p.hasRoute ? "route, " : ""}catches and plan are in Journal.`}
+        </p>
+        {p.extra}
+        <button className="c2-btn c2-ins__primary" onClick={p.onRecap}>View trip recap</button>
+        <button className="c2-btn c2-ins__secondary" onClick={p.onDone}>Done</button>
+        {p.syncing && <p className="c2-fsheet__meta">Your trip will sync when you're back online.</p>}
+      </div>
+    </Overlay>
+  );
+}
+
+const fmtHm = (s: number) => {
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? `${h} h ${m} m` : `${m} m`;
+};
