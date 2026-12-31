@@ -1022,6 +1022,15 @@ export function Insights() {
         message={upgradeMessage}
       />
 
+      {/* Reached from the new Insights' "All stats" (Dec 30 2026 redesign): a way back */}
+      {routeLocation.pathname === "/insights/all" && (
+        <button onClick={() => navigate("/insights")} className="c2"
+          style={{ display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, margin: "0 0 6px", padding: "0 4px",
+            color: "#39BFFF", fontSize: 17, fontWeight: 600, background: "none", border: 0 }}>
+          ‹ Insights
+        </button>
+      )}
+
       {/* PILLS */}
       <div className="pills-scroll">
         {[
