@@ -403,7 +403,7 @@ function CastGuideCard(p: {
     }
     if (g.state === "weak" && g.accYd != null) status = `GPS ±${g.accYd} yd`;
     if (g.state === "stale") status = `Last GPS fix ${g.ageS} s ago`;
-    if (p.fix?.simulated) status = "Test position, not GPS";
+    if (p.fix?.simulated) status = p.fix.preview ? "Preview spot on the lake, not GPS" : "Test position, not GPS";
   }
   const clockNote = compass === "denied" ? "Compass not allowed: Settings › Clarity › Motion & Orientation"
     : compass === "unavailable" ? "No compass on this device"
