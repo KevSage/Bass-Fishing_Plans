@@ -1148,10 +1148,25 @@ export function Members() {
     }
   }, [favorites, dataVersion]);
 
+  // While fishing, the map belongs to the session: open on the angler (or the preview spot on the
+  // chosen lake), never on the last saved lake viewed here (Kevin, Dec 30: a remote start landed on
+  // Fox Lake, the favorite last opened in Lake Builder).
+  const sessionFramedRef = useRef(false);
+  useEffect(() => {
+    if (!mapReady || !finderRunning || sessionFramedRef.current || !mapRef.current) return;
+    const fix = finderSession.lastFix;
+    if (!fix) return;
+    sessionFramedRef.current = true;
+    initialSessionRestoreRef.current = true;
+    initialHomeLakeNavigatedRef.current = true;
+    mapRef.current.flyTo({ center: [fix.lng, fix.lat], zoom: Math.max(mapRef.current.getZoom(), 14.5), duration: 900, essential: true });
+  }, [mapReady, finderRunning, finderSession.lastFix]);
+
   // Restore stored lake view when returning from another page
   useEffect(() => {
     // Only run once after favorites load
     if (initialSessionRestoreRef.current) return;
+    if (finderRunning) { initialSessionRestoreRef.current = true; return; }   // fishing: the session frames the map
     if (favorites.length === 0) return;
     if (!mapRef.current) return;
 
@@ -1201,6 +1216,7 @@ export function Members() {
     if (initialHomeLakeNavigatedRef.current) return;
     // Wait for map to be ready and favorites to load
     if (!mapReady || favorites.length === 0) return;
+    if (finderRunning) { initialHomeLakeNavigatedRef.current = true; return; }   // fishing: the session frames the map
 
     // Don't navigate if we have URL params (those take priority)
     const urlLat = searchParams.get("lat");
