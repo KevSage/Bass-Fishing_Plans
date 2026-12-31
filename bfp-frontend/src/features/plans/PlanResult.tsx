@@ -15,6 +15,7 @@ import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { TargetSheet } from "@/features/targets/TargetSheet";
 import { ConditionsPro } from "@/features/conditions/ConditionsPro";
+import { PlanSnapshotConditions } from "./PlanSnapshotConditions";
 import { iconFor, targetFor } from "@/data/targets";
 import { Overlay } from "@/design/Overlay";
 import { Arrow, Chevron, ChevronDown, Drop, SunCloud, Wind } from "@/design/icons";
@@ -271,7 +272,7 @@ function ConditionsRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
   const water = typeof c.estimated_water_temp_f === "number" ? c.estimated_water_temp_f : typeof c.water_temp_f === "number" ? c.water_temp_f : null;
   const estimated = c.estimated_water_temp_f != null && c.water_temp_f == null;
   const wind = typeof c.wind_mph === "number" ? c.wind_mph : typeof c.wind_speed === "number" ? c.wind_speed : null;
-  const live = isForToday(plan) || (plan.strategy?.window?.start ? new Date(plan.strategy.window.start).getTime() > Date.now() : false);
+  const live = planIsLive(plan);
   if (water == null && wind == null) return null;
   return (
     <div className="c2-plan__cond">
@@ -281,30 +282,45 @@ function ConditionsRow({ plan, onOpen }: { plan: Plan; onOpen: () => void }) {
       {wind != null && (
         <div className="c2-plan__condcell"><Wind size={22} /><span><small>{c.wind_direction || "Wind"}</small>{Math.round(wind)} mph</span></div>
       )}
-      {live ? (
-        <button className="c2-plan__condlink" onClick={onOpen}><SunCloud size={24} /> Conditions <Chevron size={18} /></button>
-      ) : (
-        <span className="c2-plan__condnote">At plan time</span>
-      )}
+      <button className="c2-plan__condlink" onClick={onOpen}><SunCloud size={24} /> {live ? "Conditions" : "At plan time"} <Chevron size={18} /></button>
     </div>
   );
 }
 
+/** Live conditions while the trip is ahead or under way; otherwise (or for plans made before they
+ *  carried their lake) the conditions saved with the plan. Never "Loading…" forever. */
 function PlanConditions({ plan, name, onClose }: { plan: Plan; name: string; onClose: () => void }) {
   const c = plan.conditions || {};
-  const home = useLakeHome(c.lake_key ?? null, name, c.latitude, c.longitude);
+  const canLive = planIsLive(plan) && !!c.lake_key && c.latitude != null && c.longitude != null;
+  const home = useLakeHome(canLive ? c.lake_key : null, name, c.latitude, c.longitude, canLive);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { if (!canLive) return; const t = window.setTimeout(() => setSlow(true), 12000); return () => window.clearTimeout(t); }, [canLive]);
+  if (!canLive) return <PlanSnapshotConditions plan={plan} name={name} onClose={onClose} />;
+  if (!home.data && (home.error || slow)) {
+    return <PlanSnapshotConditions plan={plan} name={name} onClose={onClose} note="Live conditions aren't loading right now, so these are the ones saved with your plan." />;
+  }
   if (!home.data) {
     return (
       <Overlay>
         <div className="c2-sheet-backdrop" onClick={onClose} role="dialog" aria-label="Conditions">
           <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
-            <p className="c2-muted" style={{ margin: 0 }}>{home.error ? "Conditions aren't available right now." : "Loading conditions…"}</p>
+            <p className="c2-muted" style={{ margin: 0 }}>Loading conditions…</p>
           </div>
         </div>
       </Overlay>
     );
   }
   return <ConditionsPro data={home.data} lakeName={name} onClose={onClose} />;
+}
+
+/** The trip is still ahead or under way. A plan without a window counts only on its trip date. */
+function planIsLive(plan: Plan, now = new Date()): boolean {
+  const w = plan.strategy?.window || plan.conditions?.fishing_window;
+  if (w?.start && w?.end) return isForToday(plan, now) || new Date(w.start).getTime() > now.getTime();
+  const d = String(plan.conditions?.trip_date || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  return d >= today;
 }
 
 function TimelineTab({ plan, onTarget }: { plan: Plan; onTarget: (id: string) => void }) {

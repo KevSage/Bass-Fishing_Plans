@@ -636,6 +636,12 @@
 .c2-fedit__row.is-col textarea { text-align: left; resize: none; }
 .c2-fedit__row input::placeholder, .c2-fedit__row textarea::placeholder { color: var(--muted); }
 
+.c2-snaphours { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+.c2-snaphours > div { flex: 0 0 64px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 14px; background: var(--f-card); border: 1px solid var(--f-line); }
+.c2-snaphours span { font-size: var(--fs-caption1); color: var(--muted); }
+.c2-snaphours strong { font-size: var(--fs-headline); font-weight: 800; }
+.c2-fend__grid > div > span + strong + span { font-size: var(--fs-footnote); }
+
 /* Switch (list rows) */
 .c2-switch { position: relative; width: 44px; height: 26px; border-radius: 13px; flex: none; background: rgba(238, 242, 247, 0.2); transition: background 0.15s; }
 .c2-switch > span { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: transform 0.15s; }
