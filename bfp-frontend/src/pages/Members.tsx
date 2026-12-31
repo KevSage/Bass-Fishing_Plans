@@ -2871,7 +2871,7 @@ export function Members() {
       )}
 
       {/* FINDER SESSION (instruments / hybrid / map) */}
-      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} />
+      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} catches={catchLog.entries} onCatchLog={() => catchLog.open()} />
 
       {/* Clarity 2.0 Fish Mode: Waypoints · Plan | Camera | Catch log, map rail */}
       {fishDock && !catchLog.isOpen && !showWeather && (

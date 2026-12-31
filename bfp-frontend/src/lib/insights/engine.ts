@@ -20,8 +20,12 @@
 import type { CatchEntry } from "@/components/CatchLog";
 import { localDateKey } from "@/lib/catch-dates";
 import { lureDisplayName } from "@/data/lures";
+import { techniqueOf, TECHNIQUES } from "@/data/lure-options";
 
-export type Dim = "water" | "lure" | "color" | "time";
+export type Dim = "water" | "lure" | "color" | "time" | "technique" | "weight" | "air" | "pressure" | "wind" | "sky";
+
+/** Dimensions whose groups have a natural order (bands), shown in that order instead of by count. */
+export const ORDERED_DIMS: Dim[] = ["water", "time", "weight", "air", "pressure", "wind"];
 export type Unit = "trip" | "day";
 
 export const MIN_VIEW = 10;
@@ -108,6 +112,50 @@ function hourOf(e: CatchEntry): number | null {
   return Number.isNaN(d.getTime()) ? null : d.getHours();
 }
 
+/** Weight buckets: the lower bound is in, the upper bound out (exactly 5 lb is "5+ lb"). */
+export const WEIGHT_BANDS = [
+  { lo: 0, hi: 1, label: "0–1 lb" }, { lo: 1, hi: 1.5, label: "1–1.5 lb" }, { lo: 1.5, hi: 2, label: "1.5–2 lb" },
+  { lo: 2, hi: 2.5, label: "2–2.5 lb" }, { lo: 2.5, hi: 3, label: "2.5–3 lb" }, { lo: 3, hi: 4, label: "3–4 lb" },
+  { lo: 4, hi: 5, label: "4–5 lb" }, { lo: 5, hi: Infinity, label: "5+ lb" },
+];
+export const AIR_BANDS = [
+  { lo: -Infinity, hi: 50, label: "Below 50°F" }, { lo: 50, hi: 60, label: "50–59°F" }, { lo: 60, hi: 70, label: "60–69°F" },
+  { lo: 70, hi: 80, label: "70–79°F" }, { lo: 80, hi: 90, label: "80–89°F" }, { lo: 90, hi: Infinity, label: "90°F and up" },
+];
+/** Pressure in inHg (stored in hPa). */
+export const PRESSURE_BANDS = [
+  { lo: -Infinity, hi: 29.8, label: "Below 29.80 inHg" }, { lo: 29.8, hi: 30, label: "29.80–29.99 inHg" },
+  { lo: 30, hi: 30.2, label: "30.00–30.19 inHg" }, { lo: 30.2, hi: Infinity, label: "30.20 inHg and up" },
+];
+export const WIND_BANDS = [
+  { lo: 0, hi: 5, label: "0–4 mph" }, { lo: 5, hi: 10, label: "5–9 mph" }, { lo: 10, hi: 15, label: "10–14 mph" }, { lo: 15, hi: Infinity, label: "15 mph and up" },
+];
+
+export const HPA_TO_INHG = 0.02953;
+const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+/** A catch's weight in pounds, or null when it wasn't weighed (never 0). */
+export const weightOf = (e: CatchEntry) => { const w = num(e.weight); return w != null && w > 0 ? w : null; };
+export const inHg = (e: CatchEntry) => { const p = num(e.pressure); return p == null ? null : Math.round(p * HPA_TO_INHG * 100) / 100; };
+
+/** OpenWeather "main" values and older free text, in a few sky groups. */
+export function skyOf(raw?: string | null): string | null {
+  const s = (raw || "").toLowerCase();
+  if (!s) return null;
+  if (/thunder|storm/.test(s)) return "Storms";
+  if (/rain|drizzle|shower/.test(s)) return "Rain";
+  if (/snow|sleet/.test(s)) return "Snow";
+  if (/fog|mist|haze|smoke/.test(s)) return "Fog / Haze";
+  if (/overcast|cloud/.test(s)) return "Cloudy";
+  if (/clear|sun/.test(s)) return "Clear";
+  return null;
+}
+
+const band = (v: number | null, bands: { lo: number; hi: number; label: string }[], p: string) => {
+  if (v == null) return null;
+  const i = bands.findIndex((b) => v >= b.lo && v < b.hi);
+  return i < 0 ? null : { key: `${p}${i}`, label: bands[i].label, order: i };
+};
+
 const lureKey = (e: CatchEntry) => (e.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
 const colorKey = (e: CatchEntry) => (e.color || "").trim().toLowerCase();
 
@@ -124,6 +172,15 @@ export function groupOf(e: CatchEntry, dim: Dim): { key: string; label: string; 
     const hh = h < 5 ? h + 24 : h;
     const i = TIME_BANDS.findIndex((b) => hh >= b.lo && hh < b.hi);
     return i < 0 ? null : { key: `t${i}`, label: TIME_BANDS[i].label, order: i };
+  }
+  if (dim === "weight") return band(weightOf(e), WEIGHT_BANDS, "kg");
+  if (dim === "air") return band(num(e.temp), AIR_BANDS, "a");
+  if (dim === "pressure") return band(inHg(e), PRESSURE_BANDS, "p");
+  if (dim === "wind") return band(num(e.windSpeed), WIND_BANDS, "wd");
+  if (dim === "sky") { const k = skyOf(e.skyCondition); return k ? { key: k.toLowerCase(), label: k, order: 0 } : null; }
+  if (dim === "technique") {
+    const t = techniqueOf(e.lure);
+    return t ? { key: t.toLowerCase().replace(/\s+/g, "_"), label: t, order: TECHNIQUES.indexOf(t as typeof TECHNIQUES[number]) } : null;
   }
   if (dim === "lure") {
     const k = lureKey(e);
@@ -147,7 +204,7 @@ export function groups(entries: CatchEntry[], dim: Dim, unit: Unit = outingUnit(
     m.set(g.key, cur);
   }
   const list = [...m.values()].map((g) => ({ ...g, outings: countOutings(g.catches, unit) }));
-  return dim === "water" || dim === "time"
+  return ORDERED_DIMS.includes(dim)
     ? list.sort((a, b) => a.order - b.order).map(({ order: _o, ...g }) => g)
     : list.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)).map(({ order: _o, ...g }) => g);
 }
@@ -276,4 +333,142 @@ export function lbOz(w: number): string {
   let oz = Math.round((w - lb) * 16);
   if (oz === 16) { lb += 1; oz = 0; }
   return oz ? `${lb} lb ${oz} oz` : `${lb} lb`;
+}
+
+// ---------------------------------------------------------------- totals, records, lakes (Dec 31 2026, ChatGPT stats boards 01–09)
+
+const dedupe = (entries: CatchEntry[]) => { const seen = new Set<string>(); return entries.filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true))); };
+const chrono = (a: CatchEntry, b: CatchEntry) => a.caughtAt.localeCompare(b.caughtAt) || a.id.localeCompare(b.id);
+
+export type Totals = { fish: number; weighed: number; totalLb: number; avgLb: number | null; lakes: number; outings: number; unit: Unit; lures: number };
+
+/** Your numbers. Weights come from unrounded values; unweighed fish count as fish only. */
+export function totals(entries: CatchEntry[]): Totals {
+  const list = dedupe(entries);
+  const unit = outingUnit(list);
+  const ws = list.map(weightOf).filter((w): w is number => w != null);
+  const totalLb = ws.reduce((t, w) => t + w, 0);
+  return {
+    fish: list.length, weighed: ws.length, totalLb, avgLb: ws.length ? totalLb / ws.length : null,
+    lakes: new Set(list.map(lakeOf).filter(Boolean)).size, outings: countOutings(list, unit), unit,
+    lures: new Set(list.map(lureKey).filter(Boolean)).size,
+  };
+}
+
+export type SpeciesKey = "largemouth" | "smallmouth" | "spotted";
+export const SPECIES: { key: SpeciesKey; label: string }[] = [
+  { key: "largemouth", label: "Largemouth" }, { key: "smallmouth", label: "Smallmouth" }, { key: "spotted", label: "Spotted" },
+];
+/** Species arrive in mixed forms ("Largemouth Bass", "spot", "smallie"); a catch saved without one is
+ *  a largemouth, as the catch form defaults (same rule as the original Insights). */
+export function speciesOf(raw?: string | null): SpeciesKey | null {
+  const s = (raw || "largemouth").toLowerCase().replace(/[_\s]*bass$/, "").trim();
+  if (s === "spot" || s === "spotted" || s === "kentucky") return "spotted";
+  if (s === "smallie" || s === "smallmouth") return "smallmouth";
+  if (s === "largemouth" || s === "") return "largemouth";
+  return null;
+}
+
+export type SpeciesRecord = { species: SpeciesKey; label: string; catch: CatchEntry | null; caught: number };
+
+/** Heaviest weighed fish per species (earliest wins a tie). caught > 0 with catch null means fish but no weights. */
+export function speciesRecords(entries: CatchEntry[]): SpeciesRecord[] {
+  const list = dedupe(entries).sort(chrono);
+  return SPECIES.map(({ key, label }) => {
+    const mine = list.filter((e) => speciesOf(e.species) === key);
+    let best: CatchEntry | null = null;
+    for (const e of mine) { const w = weightOf(e); if (w != null && (!best || w > weightOf(best)!)) best = e; }
+    return { species: key, label, catch: best, caught: mine.length };
+  });
+}
+
+export type BestDay = { date: string; catches: CatchEntry[]; weighed: number; totalLb: number; avgLb: number | null; lakes: string[] };
+
+/** The heaviest local calendar day by the sum of valid weights, then fish count; the earlier day wins a full tie. */
+export function bestDay(entries: CatchEntry[]): BestDay | null {
+  const days = new Map<string, CatchEntry[]>();
+  for (const e of dedupe(entries)) { const k = localDateKey(e.caughtAt); days.set(k, [...(days.get(k) || []), e]); }
+  let best: BestDay | null = null;
+  for (const [date, catches] of [...days.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const ws = catches.map(weightOf).filter((w): w is number => w != null);
+    if (!ws.length) continue;
+    const totalLb = ws.reduce((t, w) => t + w, 0);
+    if (!best || totalLb > best.totalLb + 1e-9 || (Math.abs(totalLb - best.totalLb) < 1e-9 && catches.length > best.catches.length)) {
+      best = { date, catches: catches.sort(chrono), weighed: ws.length, totalLb, avgLb: totalLb / ws.length, lakes: [...new Set(catches.map((c) => c.lakeName).filter(Boolean))] };
+    }
+  }
+  return best;
+}
+
+export type LakeStat = { key: string; name: string; count: number; outings: number; totalLb: number; weighed: number; topLure: { key: string; label: string; count: number } | null; catches: CatchEntry[] };
+
+export function lakeStats(entries: CatchEntry[]): LakeStat[] {
+  const m = new Map<string, CatchEntry[]>();
+  for (const e of dedupe(entries)) { const k = lakeOf(e); if (k) m.set(k, [...(m.get(k) || []), e]); }
+  return [...m.entries()].map(([key, catches]) => {
+    const t = totals(catches);
+    return { key, name: catches[0].lakeName || "Unknown water", count: catches.length, outings: t.outings, totalLb: t.totalLb, weighed: t.weighed, topLure: top(catches, "lure"), catches };
+  }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+/** Count and share of each group (shares divide by the catches that have a value). */
+export function shares(entries: CatchEntry[], dim: Dim): (Group & { share: number })[] {
+  const el = eligible(entries, dim);
+  return groups(entries, dim).map((g) => ({ ...g, share: el.length ? g.count / el.length : 0 }));
+}
+
+/** Technique counts for all five techniques, including those with no fish. */
+export function techniqueCounts(entries: CatchEntry[]): { key: string; label: string; count: number; catches: CatchEntry[] }[] {
+  const gs = groups(entries, "technique");
+  return TECHNIQUES.map((t) => {
+    const g = gs.find((x) => x.label === t);
+    return { key: t.toLowerCase().replace(/\s+/g, "_"), label: t, count: g?.count ?? 0, catches: g?.catches ?? [] };
+  }).sort((a, b) => b.count - a.count);
+}
+
+// ---------------------------------------------------------------- match conditions
+
+export type RangeField = "air" | "water" | "pressure" | "wind";
+export const RANGE_FIELDS: { key: RangeField; label: string; unit: string; step: number; digits: number; get: (e: CatchEntry) => number | null }[] = [
+  { key: "air", label: "Air temperature", unit: "°F", step: 1, digits: 0, get: (e) => num(e.temp) },
+  { key: "water", label: "Water temperature", unit: "°F", step: 1, digits: 0, get: (e) => num(e.waterTemp) },
+  { key: "pressure", label: "Pressure", unit: "inHg", step: 0.01, digits: 2, get: inHg },
+  { key: "wind", label: "Wind", unit: "mph", step: 1, digits: 0, get: (e) => num(e.windSpeed) },
+];
+
+export type Conditions = { sky: string[]; ranges: Partial<Record<RangeField, [number, number]>> };
+export const NO_CONDITIONS: Conditions = { sky: [], ranges: {} };
+export const isActive = (c: Conditions) => c.sky.length > 0 || Object.keys(c.ranges).length > 0;
+
+export type MatchResult = { matches: CatchEntry[]; missing: Partial<Record<RangeField | "sky", number>>; excluded: number };
+
+/** AND across fields, OR within sky; ranges inclusive. A catch missing a value is excluded only for an active field. */
+export function matchConditions(entries: CatchEntry[], c: Conditions): MatchResult {
+  const missing: MatchResult["missing"] = {};
+  const excludedIds = new Set<string>();
+  const matches = dedupe(entries).filter((e) => {
+    let ok = true;
+    if (c.sky.length) {
+      const s = skyOf(e.skyCondition);
+      if (!s) { missing.sky = (missing.sky || 0) + 1; excludedIds.add(e.id); ok = false; }
+      else if (!c.sky.includes(s)) ok = false;
+    }
+    for (const f of RANGE_FIELDS) {
+      const r = c.ranges[f.key];
+      if (!r) continue;
+      const v = f.get(e);
+      if (v == null) { missing[f.key] = (missing[f.key] || 0) + 1; excludedIds.add(e.id); ok = false; continue; }
+      if (v < r[0] - 1e-9 || v > r[1] + 1e-9) ok = false;
+    }
+    return ok;
+  });
+  return { matches, missing, excluded: excludedIds.size };
+}
+
+/** The full extent of a field across these catches (for slider ends), or null when none has a value. */
+export function extent(entries: CatchEntry[], field: RangeField): [number, number] | null {
+  const f = RANGE_FIELDS.find((x) => x.key === field)!;
+  const vs = entries.map(f.get).filter((v): v is number => v != null);
+  if (!vs.length) return null;
+  return [Math.floor(Math.min(...vs) / f.step) * f.step, Math.ceil(Math.max(...vs) / f.step) * f.step];
 }

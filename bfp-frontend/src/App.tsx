@@ -39,9 +39,7 @@ import { About } from "./pages/About";
 import { Subscribe } from "./pages/Subscribe";
 // import { PreviewEnhanced } from "./pages/Preview";
 import { Members } from "./pages/Members";
-import { Insights } from "./pages/Insights";
 import { InsightsHome } from "./pages/InsightsHome";
-import { Journey } from "./pages/Journey";
 // import { HowToUse } from "./pages/HowToUse";
 import { FAQ } from "./pages/FAQ";
 import SignInPage from "./pages/SignIn";
@@ -151,6 +149,15 @@ if (typeof window !== "undefined") {
   applyDiscoveryParam(window.location.search);
 }
 
+/** /members without a trip in the 2.0 layout: Explore, focused on ?lat&lng&lake when present. */
+function ToExplore() {
+  const { search } = useLocation();
+  const q = new URLSearchParams(search);
+  const lat = Number(q.get("lat")), lng = Number(q.get("lng"));
+  const at = q.get("lat") && q.get("lng") && Number.isFinite(lat) && Number.isFinite(lng) ? { focusCatch: { lat, lng, lake: q.get("lake") || "" } } : undefined;
+  return <Navigate to="/explore" replace state={at} />;
+}
+
 export default function App() {
   // Device storage follows the signed-in account (lib/account-scope.ts)
   useAccountScopeSync();
@@ -205,8 +212,8 @@ export default function App() {
         <Route path="/sign-up/verify-email-address" element={<VerifyEmail />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/insights" element={<InsightsHome />} />
-        <Route path="/insights/all" element={<Insights />} />
-        <Route path="/journey" element={<Journey />} />
+        <Route path="/insights/all" element={<Navigate to="/insights" replace />} />
+        <Route path="/journey" element={<InsightsHome key="journey" />} />
 
         <Route path="/lake-builder" element={<LakeBuilder />} />
         {/* Discovery: fishfinder import + review passes (shell + discovery switches; server: DISCOVERY_ENABLED) */}
@@ -253,7 +260,9 @@ export default function App() {
           element={
             <>
               <SignedIn>
-                <Members />
+                {/* 2.0 layout: this page is Fish mode only while a trip shows. Otherwise (a trip
+                    ended, a preview exited, an old link) go to Explore, at the spot when given. */}
+                {shell && !sessionVisible(session) ? <ToExplore /> : <Members />}
               </SignedIn>
               <SignedOut>
                 <Navigate to="/sign-in" replace />

@@ -1,8 +1,8 @@
 // src/features/fish/FishDock.tsx
 //
-// Fish Mode controls while a session runs (Clarity 2.0; Kevin's pick, Dec 28):
-//   dock       Waypoints · Plan | big Camera | Catch log
-//   right rail Layers, +, −, Locate, Fit lake
+// Fish mode controls while a trip runs (Dec 31 2026, ChatGPT Fish boards 01, 05, 18):
+//   dock       Spots · Plan | big Camera | Catch log · Trip   (Preview: View plan · Exit preview)
+//   map rail   Map tools (zoom, Locate, Fit lake, style, layers, depth band) and Locate
 // Session controls live under the fishing timer (FinderOverlay's top bar). Every tool
 // here opens over the map and closes back to it: the session, GPS, Cast Guide target,
 // depth band and map framing are never changed by opening or closing one.
@@ -11,14 +11,15 @@ import { useEffect, useState } from "react";
 import type mapboxgl from "mapbox-gl";
 import { getCurrentPosition } from "@/lib/platform";
 import { useSession } from "@/lib/session/useSession";
-import { getMapTools, openWaypointList, setMapTools } from "@/lib/map-tools";
+import { openWaypointList, setMapTools } from "@/lib/map-tools";
+import { endSession } from "@/lib/session/session-service";
+import { setFishSheet, useFishSheet } from "./fish-ui";
+import { FishSheetFrame } from "./FishSheets";
 import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { bandLabel, useDepthBand } from "@/lib/depth-band";
-import { Overlay } from "@/design/Overlay";
-import { Book, Camera, Chevron, Close, Doc, Frame, Layers, Locate, Minus, Pin, Plus } from "@/design/icons";
+import { Camera, Chevron, Clock, Doc, Frame, Layers, Locate, Minus, Pin, Plus } from "@/design/icons";
 import { fitBounds } from "./fish-view";
 import { FishPlanSheet } from "./FishPlanSheet";
-import { DOCK_BOTTOM } from "@/components/finder/FinderOverlay";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 
 export { MAP_STYLES } from "@/lib/map-style";
@@ -33,7 +34,7 @@ type Props = {
 
 export function FishDock({ map, onCamera, onCatchLog, devPro = false }: Props) {
   const s = useSession();
-  const [sheet, setSheet] = useState<null | "layers" | "plan">(null);
+  const sheet = useFishSheet();
   const [notice, setNotice] = useState<string | null>(null);
 
   const say = (t: string) => {
@@ -41,7 +42,7 @@ export function FishDock({ map, onCamera, onCatchLog, devPro = false }: Props) {
     window.setTimeout(() => setNotice((n) => (n === t ? null : n)), 3500);
   };
 
-  // Mapbox's own zoom/locate buttons hide while the rail is up
+  // Mapbox's own zoom/locate buttons hide while Fish mode is up
   useEffect(() => {
     document.body.classList.add("c2-fishing");
     return () => document.body.classList.remove("c2-fishing");
@@ -77,39 +78,47 @@ export function FishDock({ map, onCamera, onCatchLog, devPro = false }: Props) {
       return;
     }
     setMapTools({ follow: false });   // otherwise the next fix pulls the map back to you
-    map.fitBounds(b, { padding: { top: 150, bottom: 260, left: 40, right: 90 }, maxZoom: 16.5, duration: 700 });
+    map.fitBounds(b, { padding: { top: 150, bottom: 300, left: 40, right: 90 }, maxZoom: 16.5, duration: 700 });
   };
 
   return (
     <div className="c2 c2-fish">
       <div className="c2-fish-rail" role="toolbar" aria-label="Map controls">
-        <button className="c2-fish-rail__btn" onClick={() => setSheet("layers")} aria-label="Map layers"><Layers /></button>
-        <button className="c2-fish-rail__btn" onClick={() => zoom(1)} aria-label="Zoom in"><Plus size={22} /></button>
-        <button className="c2-fish-rail__btn" onClick={() => zoom(-1)} aria-label="Zoom out"><Minus size={22} /></button>
+        <button className="c2-fish-rail__btn" onClick={() => setFishSheet("tools")} aria-label="Map tools"><Layers /></button>
         <button className="c2-fish-rail__btn" onClick={locate} aria-label="Locate me"><Locate /></button>
-        <button className="c2-fish-rail__btn" onClick={fit} aria-label="Fit lake"><Frame /></button>
       </div>
 
       {notice && <div className="c2-fish-notice" role="status">{notice}</div>}
 
-      <nav className="c2-fish-dock" aria-label="Fishing tools" style={{ bottom: DOCK_BOTTOM }}>
-        <div className="c2-fish-dock__group">
-          <button className="c2-fish-dock__btn" onClick={openWaypointList}><Pin size={24} /><span>Waypoints</span></button>
-          <button className="c2-fish-dock__btn" onClick={() => setSheet("plan")}><Doc size={24} /><span>Plan</span></button>
-        </div>
-        <button className="c2-fish-dock__shutter" onClick={onCamera} aria-label="Camera: log a catch"><Camera size={30} /></button>
-        <div className="c2-fish-dock__group">
-          <button className="c2-fish-dock__btn" onClick={onCatchLog}><Book size={24} /><span>Catch log</span></button>
-        </div>
-      </nav>
+      {s.preview ? (
+        <nav className="c2-fish-dock is-preview" aria-label="Preview">
+          <button className="c2-btn c2-ins__secondary" onClick={() => setFishSheet("plan")}>View plan</button>
+          <button className="c2-btn c2-ins__primary" onClick={() => void endSession()}>Exit preview</button>
+        </nav>
+      ) : (
+        <nav className="c2-fish-dock" aria-label="Fishing tools">
+          <button className="c2-fish-dock__btn" onClick={openWaypointList}><Pin size={26} /><span>Spots</span></button>
+          <button className="c2-fish-dock__btn" onClick={() => setFishSheet("plan")}><Doc size={26} /><span>Plan</span></button>
+          <button className="c2-fish-dock__shutter" onClick={onCamera} aria-label="Camera: log a catch"><Camera size={32} /></button>
+          <button className="c2-fish-dock__btn" onClick={onCatchLog}><FishLogIcon /><span>Catch log</span></button>
+          <button className="c2-fish-dock__btn" onClick={() => setFishSheet("trip")}><Clock size={26} /><span>Trip</span></button>
+        </nav>
+      )}
 
-      {sheet === "layers" && <LayersSheet map={map} onClose={() => setSheet(null)} />}
-      {sheet === "plan" && <FishPlanSheet onClose={() => setSheet(null)} devPro={devPro} />}
+      {sheet === "tools" && <MapToolsSheet map={map} onClose={() => setFishSheet(null)} zoom={zoom} locate={() => { void locate(); setFishSheet(null); }} fit={() => { fit(); setFishSheet(null); }} />}
+      {sheet === "plan" && <FishPlanSheet onClose={() => setFishSheet(null)} devPro={devPro} />}
     </div>
   );
 }
 
-function LayersSheet({ map, onClose }: { map: mapboxgl.Map | null; onClose: () => void }) {
+const FishLogIcon = () => (
+  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M3 12c2.5-4 6-5.5 9.5-5.5S18.5 9 21 12c-2.5 3-5 5.5-8.5 5.5S5.5 16 3 12z" /><path d="M21 8.5v7M7.5 11.5h.01" />
+  </svg>
+);
+
+/** Map tools (board 05): zoom, Locate and Fit lake, the shared map style, and what's on the map. */
+function MapToolsSheet({ map, onClose, zoom, locate, fit }: { map: mapboxgl.Map | null; onClose: () => void; zoom: (d: number) => void; locate: () => void; fit: () => void }) {
   const s = useSession();
   const layers = useFishLayers();
   const band = useDepthBand();
@@ -122,49 +131,46 @@ function LayersSheet({ map, onClose }: { map: mapboxgl.Map | null; onClose: () =
   };
   const chart = !!s.depthLake;
   return (
-    <Overlay>
-      <div role="dialog" aria-label="Map layers" className="c2 c2-sheet-backdrop c2-fish-backdrop" onClick={onClose}>
-        <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
-          <div className="c2-row-between" style={{ marginBottom: 8 }}>
-            <div className="c2-sheet__title" style={{ margin: 0 }}>Map</div>
-            <button className="c2-icon-btn" onClick={onClose} aria-label="Close"><Close /></button>
-          </div>
-          <div className="c2-seg" role="radiogroup" aria-label="Background">
-            {MAP_STYLES.map((x, i) => (
-              <button key={x.label} role="radio" aria-checked={i === style} className={i === style ? "is-on" : ""} onClick={() => pick(i)}>{x.label}</button>
-            ))}
-          </div>
-          <div className="c2-micro" style={{ margin: "14px 0 2px" }}>On the map</div>
-          <Toggle label="Depth chart" sub={chart ? (s.depthLake?.name ? `${s.depthLake.name} chart` : "Shading and contours") : "No depth chart for this water"}
-            on={chart && layers.depth} disabled={!chart} onChange={(v) => setFishLayer("depth", v)} />
-          <Toggle label="Waypoints" sub="Your saved spots. A Cast Guide target always shows."
-            on={layers.waypoints} onChange={(v) => setFishLayer("waypoints", v)} />
-          <Toggle label="Catches" sub="Pins for catches with a location"
-            on={layers.catches} onChange={(v) => setFishLayer("catches", v)} />
-          {chart && (
-            <button className="c2-list-row" onClick={() => { onClose(); if (!getMapTools().bandOpen) setMapTools({ bandOpen: true }); }}>
-              <span className="c2-fish-band" aria-hidden />
-              <span className="c2-list-row__body">
-                <span className="c2-list-row__title" style={{ display: "block" }}>Depth band</span>
-                <span className="c2-list-row__sub">{band.on ? `${bandLabel(band)} highlighted` : "Highlight a bottom depth to follow"}</span>
-              </span>
-              <Chevron color="var(--muted)" />
-            </button>
-          )}
-        </div>
+    <FishSheetFrame title="Map tools" onClose={onClose}>
+      <div className="c2-ftools">
+        <button onClick={() => zoom(-1)}><Minus size={20} /> Zoom out</button>
+        <button onClick={() => zoom(1)}><Plus size={20} /> Zoom in</button>
+        <button onClick={locate}><Locate size={20} /> Locate</button>
+        <button onClick={fit}><Frame size={20} /> Fit lake</button>
       </div>
-    </Overlay>
+      <div className="c2-lib__eyebrow">Map style</div>
+      <div className="c2-tabs c2-ftools__styles" role="radiogroup" aria-label="Map style">
+        {MAP_STYLES.map((x, i) => (
+          <button key={x.label} role="radio" aria-checked={i === style} className={i === style ? "is-on" : ""} onClick={() => pick(i)}>{x.label}</button>
+        ))}
+      </div>
+      <div className="c2-fsheet__rows">
+        {chart && (
+          <button className="c2-fsheet__row" onClick={() => setFishSheet("band")}>
+            <span className="c2-fband-ico" aria-hidden />
+            <span className="c2-fsheet__rowtext"><strong>Depth band</strong></span>
+            <span className="c2-fsheet__value">{band.on ? bandLabel(band) : "Off"}</span><Chevron size={18} color="var(--muted)" />
+          </button>
+        )}
+        {chart && !s.preview && (
+          <button className="c2-fsheet__row" onClick={() => setFishSheet("check")}>
+            <Plus size={22} color="var(--lib-accent)" /><span className="c2-fsheet__rowtext"><strong>Log a depth check</strong></span><Chevron size={18} color="var(--muted)" />
+          </button>
+        )}
+        <Toggle label="Depth chart" sub={chart ? (s.depthLake?.name ? `${s.depthLake.name} chart` : "Shading and contours") : "No depth chart for this water"}
+          on={chart && layers.depth} disabled={!chart} onChange={(v) => setFishLayer("depth", v)} />
+        <Toggle label="Saved waypoints" sub="A Cast Guide target always shows" on={layers.waypoints} onChange={(v) => setFishLayer("waypoints", v)} />
+        <Toggle label="Catches" sub="Pins for catches with a location" on={layers.catches} onChange={(v) => setFishLayer("catches", v)} />
+      </div>
+    </FishSheetFrame>
   );
 }
 
 function Toggle({ label, sub, on, disabled, onChange }: { label: string; sub: string; on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button className="c2-list-row" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
+    <button className="c2-fsheet__row" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       style={disabled ? { opacity: 0.5 } : undefined}>
-      <span className="c2-list-row__body">
-        <span className="c2-list-row__title" style={{ display: "block" }}>{label}</span>
-        <span className="c2-list-row__sub">{sub}</span>
-      </span>
+      <span className="c2-fsheet__rowtext"><strong>{label}</strong><span>{sub}</span></span>
       <span className={`c2-switch${on ? " is-on" : ""}`} aria-hidden><span /></span>
     </button>
   );

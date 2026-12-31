@@ -30,6 +30,8 @@ export default function InsightsPreview() {
         createdAt: "", source: "camera", photoUrl: PHOTOS[i % PHOTOS.length] || undefined,
         waterTemp: i % 6 === 5 ? undefined : i % 7 < 4 ? 54 + (i % 3) : i % 2 ? 48 : 61,
         session: i < 6 ? { session_id: `s${Math.floor(i / 3)}` } : undefined,
+        temp: 48 + ((i * 7) % 30), windSpeed: (i * 3) % 14, windDir: "NW", pressure: 1008 + ((i * 5) % 20),
+        skyCondition: ["Clouds", "Clear", "Rain", "Clouds"][i % 4],
       } as CatchEntry;
     });
     const sessions = [

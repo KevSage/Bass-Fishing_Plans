@@ -1,17 +1,15 @@
 // src/pages/InsightsHome.tsx
 //
-// Insights (Dec 30 2026 redesign, ChatGPT screens 13–18): "start with an observation, inspect the
-// underlying catches, then revisit the day in photos".
-//   Overview  one plain-words finding when the history supports it (lib/insights/engine rules),
-//             then catch rate, time on the water, All stats (the eight original views,
-//             /insights/all) and the photo journal. Early logs get the journal first and a
-//             note of how much more history patterns need.
-//   Patterns  catches by water temperature, lure, color or time of day; tap a bar to select it,
-//             see its top lure, and open those catches in the journal.
+// Insights (Dec 30 2026 redesign, ChatGPT screens 13–18; Dec 31 stats + Journey boards 01–27).
+//   Overview  a plain-words finding when the history supports it (Pro), then Your numbers, the
+//             Journey card, Records, Lakes, catch rate and trip history, and the latest catches.
+//   Patterns  (Pro) a grouped chooser and one dimension at a time, plus Match conditions.
 //   Journal   personal best, then every catch by month (with or without a photo).
-// Lake and date filters apply to all three. Analysis is Pro; the journal is free.
+// Sub-pages (numbers, lakes, a lake, records, best day, match conditions, journey, trips) open on a
+// stack; Back restores the page and scroll. Lake and date filters apply everywhere. History and
+// Journey are free; analysis is Pro (Kevin, Dec 31: "keep Journey free, sell the next decision").
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   useCatchLog, CatchDetailView, CatchFormView, CatchLogModal, type ActiveLake, type CatchEntry,
@@ -25,21 +23,22 @@ import { lureDisplayName } from "@/data/lures";
 import { LureImage } from "@/features/lures/LureImage";
 import { useFishSessions } from "@/lib/insights/sessions";
 import {
-  DATE_RANGES, eligible, groups, lakeOptions, lbOz, leadFinding, outingUnit, countOutings, personalBest, qualifies,
-  readiness, scope, top, tripSummary, unitWord, type DateRange, type Dim, type Group,
+  DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, lbOz, leadFinding, outingUnit, countOutings, personalBest,
+  readiness, scope, speciesRecords, totals, tripSummary, unitWord, weightOf, type Conditions, type DateRange, type Dim,
 } from "@/lib/insights/engine";
+import { nextMilestone, storyIn } from "@/lib/insights/journey";
+import type { Ctx, JournalFilter, Sub } from "@/features/insights/ctx";
+import { CatchWall, ScopeBar, SectionHead, Strip, lb, lbShort, longDate, lureId as toLureId } from "@/features/insights/parts";
+import { BestDayPage, LakePage, LakesPage, NumbersPage, RecordsPage } from "@/features/insights/StatsPages";
+import { PatternsView } from "@/features/insights/PatternsView";
+import { MatchConditions } from "@/features/insights/MatchConditions";
+import { JourneyPage } from "@/features/insights/JourneyPage";
+import { LureSheet } from "@/features/lures/LureSheet";
+import { Overlay } from "@/design/Overlay";
 import { Camera, Chevron, ChevronDown, Clock, Close, Pin, Plus, Star } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
 
 type Tab = "overview" | "patterns" | "journal";
-type JournalFilter = { dim: Dim; key: string; label: string } | null;
-
-const DIMS: { id: Dim; label: string; title: string }[] = [
-  { id: "water", label: "Water temp", title: "Catches by water temperature" },
-  { id: "lure", label: "Lure", title: "Catches by lure" },
-  { id: "color", label: "Color", title: "Catches by color" },
-  { id: "time", label: "Time", title: "Catches by time of day" },
-];
 
 const BarsIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5" /></svg>
@@ -94,13 +93,13 @@ function Picker<T extends string | null>({ title, options, value, onPick, onClos
   );
 }
 
-/** dev: development only (/dev/insights), demo catches and trips without a server. */
+/** dev: developme/** dev: development only (/dev/insights), demo catches and trips without a server. */
 export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions: import("@/lib/insights/engine").SessionRow[] } } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const shell = useNewShell();
   const member = useMemberStatus();
-  const isActive = !!dev || member.isActive;
+  const isPro = !!dev || !!member.isActive;
   const virtualLake = useMemo<ActiveLake>(() => ({ id: "upload-session", name: "Photo Upload", lat: 0, lng: 0 }), []);
   const catchLog = useCatchLog(virtualLake, { disableListView: true });
   const { isLoading, updateCatch, deleteCatch } = catchLog;
@@ -110,19 +109,22 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
 
   const fromLake = (location.state as { lake?: string } | null)?.lake;
   const [tab, setTab] = useState<Tab>(fromLake ? "journal" : "overview");
+  const [stack, setStack] = useState<Sub[]>(() => (location.pathname === "/journey" ? [{ kind: "journey" }] : []));
+  const scrolls = useRef<number[]>([]);
   const [lake, setLake] = useState<string | null>(null);
   const [range, setRange] = useState<DateRange>("all");
   const [picker, setPicker] = useState<"lake" | "dates" | null>(null);
-  const [dim, setDim] = useState<Dim>("water");
+  const [dim, setDim] = useState<Dim | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const [cond, setCond] = useState<Conditions>(NO_CONDITIONS);
   const [jFilter, setJFilter] = useState<JournalFilter>(null);
   const [jCount, setJCount] = useState(24);
   const [viewing, setViewing] = useState<CatchEntry | null>(null);
   const [editing, setEditing] = useState(false);
-  const [trips, setTrips] = useState(false);
+  const [lureOpen, setLureOpen] = useState<string | null>(null);
 
   useEffect(() => (shell ? hideSharedHeader() : undefined), [shell]);
-  useEffect(() => { window.scrollTo(0, 0); }, [tab, trips]);
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
 
   const lakes = useMemo(() => lakeOptions(entries), [entries]);
   // Explore's "View all" for a lake opens its catches
@@ -141,9 +143,30 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   const pb = personalBest(scoped);
   const lakeName = lake ? lakes.find((l) => l.key === lake)?.name || "Lake" : "All lakes";
   const rangeLabel = DATE_RANGES.find((r) => r.id === range)!.label;
-
-  const openPatterns = (d: Dim, key: string | null) => { setDim(d); setSel(key); setTab("patterns"); };
   const logCatch = () => catchLog.showForm();
+
+  // ---------------------------------------------------------------- navigation
+  const push = (sub: Sub) => {
+    scrolls.current.push(window.scrollY);
+    if (sub.kind === "lake") setLake(sub.key);
+    setStack((st) => [...st, sub]);
+    window.scrollTo(0, 0);
+  };
+  const back = () => {
+    const top = stack[stack.length - 1];
+    if (top?.kind === "lake") setLake(top.prevLake);
+    setStack((st) => st.slice(0, -1));
+    const y = scrolls.current.pop() ?? 0;
+    requestAnimationFrame(() => window.scrollTo(0, y));
+  };
+  const toTab = (t: Tab) => { setStack([]); scrolls.current = []; setTab(t); };
+  const openPatterns = (d: Dim, key: string | null = null) => { setDim(d); setSel(key); toTab("patterns"); };
+  const openJournal = (f: JournalFilter) => { setJFilter(f); setJCount(24); toTab("journal"); };
+  const scopeBar = entries.length > 0 ? <ScopeBar lakeName={lakeName} rangeLabel={rangeLabel} onLake={() => setPicker("lake")} onDates={() => setPicker("dates")} /> : null;
+  const ctx: Ctx = {
+    entries, scoped, sessions, lake, range, lakeName, rangeLabel, unit, isPro, scopeBar, push, back,
+    openCatch: setViewing, openJournal, openPatterns, openLure: setLureOpen, logCatch, upgrade: () => navigate("/upgrade"),
+  };
 
   // ---------------------------------------------------------------- header + filters
   const head = (
@@ -152,20 +175,25 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
         <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
         <div className="c2-lib__kicker">Your fishing log</div>
         <h1 className="c2-lib__title">Insights</h1>
+        {entries.length > 0 && <button className="c2-ins__add" onClick={logCatch} aria-label="Add a past catch from a photo or video"><Plus size={18} /> Add</button>}
       </header>
       <div className="c2-tabs c2-lib__tabs" role="tablist" aria-label="Insights">
         {(["overview", "patterns", "journal"] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "is-on" : ""}
-            onClick={() => { setTab(t); if (t !== "journal") setJFilter(null); }}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>
+            onClick={() => { toTab(t); if (t !== "journal") setJFilter(null); }}>{t.charAt(0).toUpperCase() + t.slice(1)}</button>
         ))}
       </div>
-      {entries.length > 0 && (
-        <div className="c2-ins__scope">
-          <button className="c2-ins__lake" onClick={() => setPicker("lake")}><Pin size={20} /><span>{lakeName}</span><ChevronDown size={18} /></button>
-          <button className="c2-ins__dates" onClick={() => setPicker("dates")}>{rangeLabel}<ChevronDown size={14} /></button>
-        </div>
-      )}
+      {scopeBar}
     </>
+  );
+
+  // Past catches: a photo or a video from the library (its time, place and weather come with it)
+  const addPast = (
+    <button className="c2-ins__addpast" onClick={logCatch}>
+      <span className="c2-ins__addicon"><Plus size={22} /></span>
+      <span><strong>Add a past catch</strong><span>From a photo or video in your library</span></span>
+      <Chevron size={18} color="var(--muted)" />
+    </button>
   );
 
   // ---------------------------------------------------------------- overview
@@ -173,38 +201,49 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
     <div className="c2-ins__first">
       <Camera size={52} color="var(--lib-accent)" />
       <h2>Your journal starts here</h2>
-      <p>Add a catch from your camera roll, or start a trip with Fish.</p>
-      <button className="c2-btn c2-ins__primary" onClick={logCatch}><Plus size={18} /> Log your first catch</button>
+      <p>Add catches from your photos and videos, or start a trip with Fish.</p>
+      <button className="c2-btn c2-ins__primary" onClick={logCatch}><Plus size={18} /> Add a past catch</button>
       <button className="c2-btn c2-ins__secondary" onClick={() => openFishSheet(null)}>Start a trip</button>
       <div className="c2-detail__plan c2-ins__why">
         <div className="c2-detail__planlabel">Why log a trip?</div>
         <p>Even on a day without a bite, your time on the water helps calculate fish per hour.</p>
       </div>
-      <h2 className="c2-detail__h2" style={{ alignSelf: "stretch", textAlign: "left", marginTop: 20 }}>What you'll see</h2>
-      <p className="c2-detail__p" style={{ textAlign: "left" }}>See your photos and personal bests first. Patterns appear as you log more trips.</p>
+      <button className="c2-ins__journeycard" style={{ marginTop: 18 }} onClick={() => push({ kind: "journey" })}>
+        <span className="c2-ins__journeythumb"><Star size={26} /></span>
+        <span className="c2-ins__journeytext"><span className="c2-lib__eyebrow">Journey</span><strong>First Cast</strong><span>Your first milestone: log one fish</span></span>
+        <Chevron size={18} color="var(--muted)" />
+      </button>
     </div>
   );
 
-  const recentPhotos = scoped.filter((e) => photoOf(e)).sort((a, b) => b.caughtAt.localeCompare(a.caughtAt)).slice(0, 3);
-  const tripRows = (
-    <div className="c2-acct-group">
-      {tripInfo.rate != null && isActive && ready.ok && (
-        <Row icon={<Clock size={22} />} label="Catch rate" value={`${tripInfo.rate.toFixed(2)} fish / hr`} onClick={() => setTrips(true)} />
-      )}
-      {tripInfo.trips > 0 && (
-        <Row icon={<ClipIcon />} label="Trip history" value={`${Math.round(tripInfo.hours)} hr · ${tripInfo.trips} ${unitWord("trip", tripInfo.trips)}`} onClick={() => setTrips(true)} />
-      )}
-      {!ready.ok && pb && <Row icon={<Star size={22} />} label="Personal best" value={lbOz(Number(pb.weight))} onClick={() => setViewing(pb)} />}
-      <Row icon={<BarsIcon />} label="All stats" value="8 views" onClick={() => navigate("/insights/all")} />
-    </div>
+  const t = totals(scoped);
+  const recs = speciesRecords(scoped).filter((r) => r.catch);
+  const day = bestDay(scoped);
+  const lakeList = lakeStats(scoped);
+  const latest = useMemo(() => storyIn(entries, lake, range)[0] ?? null, [entries, lake, range]);
+  const next = useMemo(() => nextMilestone(entries), [entries]);
+
+  const journeyCard = (
+    <button className="c2-ins__journeycard" onClick={() => push({ kind: "journey" })}>
+      <span className="c2-ins__journeythumb">
+        {latest && photoOf(latest.catch) ? <img src={photoOf(latest.catch)!} alt="" />
+          : latest?.catch.lure ? <LureImage id={toLureId(latest.catch.lure)} size="small" /> : <Star size={26} />}
+      </span>
+      <span className="c2-ins__journeytext">
+        <span className="c2-lib__eyebrow">Journey{lake ? " · this lake" : ""}</span>
+        <strong>{latest ? latest.milestones[0].title : next ? next.title : "Your journey"}</strong>
+        <span>{latest ? `${longDate(latest.catch)} · ${latest.milestones[0].detail || "View your story"}` : next?.detail ?? "View your milestones"}</span>
+      </span>
+      <Chevron size={18} color="var(--muted)" />
+    </button>
   );
 
-  const overview = entries.length === 0 ? emptyAll : (
+  const overview = entries.length === 0 ? emptyAll : scoped.length === 0 ? (
+    <div className="c2-lib__empty"><h2>No catches here yet</h2><p>Nothing logged for {lake ? `${lakeName} in this range` : "these dates"}.</p>
+      <button className="c2-btn c2-ins__secondary" onClick={() => { setLake(null); setRange("all"); }}>Show all catches</button></div>
+  ) : (
     <>
-      {scoped.length === 0 ? (
-        <div className="c2-lib__empty"><h2>No catches here yet</h2><p>Nothing logged for {lakeName.toLowerCase() === "all lakes" ? "these dates" : `${lakeName} in this range`}.</p>
-          <button className="c2-btn c2-ins__secondary" onClick={() => { setLake(null); setRange("all"); }}>Show all catches</button></div>
-      ) : finding && isActive ? (
+      {finding && isPro ? (
         <section className="c2-ins__finding">
           <div className="c2-lib__eyebrow">{scoped.length} fish · {outings} {unitWord(unit, outings)}</div>
           <h2 className="c2-ins__headline">{finding.headline}</h2>
@@ -216,116 +255,98 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
         </section>
       ) : (
         <section className="c2-ins__finding">
-          <div className="c2-lib__eyebrow">{scoped.length} fish · {outings} {unitWord(unit, outings)}</div>
-          <h2 className="c2-ins__headline">{scoped.length <= 6 ? `Your first ${scoped.length === 1 ? "catch" : `${scoped.length} catches`}` : "Your latest catches"}</h2>
-          {recentPhotos.length > 0 && (
-            <div className="c2-ins__strip">{recentPhotos.map((e) => (
-              <button key={e.id} onClick={() => setViewing(e)} aria-label={`${shortDate(e)} catch`}><img src={photoOf(e)!} alt="" /></button>
-            ))}</div>
-          )}
-          <Row icon={<Camera size={22} />} label="Open journal" value={`${scoped.length} ${scoped.length === 1 ? "catch" : "catches"}`} onClick={() => setTab("journal")} />
-          {!isActive ? (
-            <div className="c2-detail__plan"><div className="c2-detail__planlabel">Patterns are Pro</div>
-              <p>Clarity Pro finds what your catches have in common: water temperature, lures, colors and time of day.</p></div>
-          ) : !ready.ok ? (
-            <div className="c2-detail__plan"><div className="c2-detail__planlabel">Building your history</div>
-              <p>Patterns need at least 10 catches across 3 {unitWord(unit, 3)} in this view.
-                {ready.needCatches > 0 ? ` Log ${ready.needCatches} more fish` : ""}{ready.needOutings > 0 ? `${ready.needCatches > 0 ? " across at least" : " Fish at least"} ${ready.needOutings} more ${unitWord(unit, ready.needOutings)}` : ""}.</p></div>
+          <h2 className="c2-ins__headline">
+            {scoped.length === 1 ? "Your first catch." : `${scoped.length} catches across ${outings} ${unitWord(unit, outings)}.`}
+          </h2>
+          {!isPro ? null : !ready.ok ? (
+            <p className="c2-detail__p">Patterns need at least 10 catches across 3 {unitWord(unit, 3)} in this view.
+              {ready.needCatches > 0 ? ` Log ${ready.needCatches} more fish` : ""}{ready.needOutings > 0 ? `${ready.needCatches > 0 ? " across at least" : " Fish at least"} ${ready.needOutings} more ${unitWord(unit, ready.needOutings)}` : ""}.</p>
           ) : (
-            <div className="c2-detail__plan"><div className="c2-detail__planlabel">No single pattern yet</div>
-              <p>Your catches are spread out: nothing covers at least 5 fish across 3 {unitWord(unit, 3)}. Look through Patterns to see the spread.</p></div>
+            <p className="c2-detail__p">No single pattern yet: nothing covers at least 5 fish across 3 {unitWord(unit, 3)}. Look through Patterns to see the spread.</p>
           )}
         </section>
       )}
-      <div style={{ marginTop: 16 }}>{tripRows}</div>
-      {finding && isActive && (
-        <div className="c2-acct-flat"><Row icon={<Camera size={22} />} label="Photo journal" value={`${scoped.length} catches`} onClick={() => setTab("journal")} /></div>
+
+      <SectionHead title="Your numbers" link="All catches" onLink={() => push({ kind: "numbers" })} />
+      <Strip items={[
+        { value: String(t.fish), label: "Fish" },
+        { value: t.weighed ? lb(t.totalLb) : "–", label: "Total lb" },
+        { value: String(t.lakes), label: t.lakes === 1 ? "Lake" : "Lakes" },
+        { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
+        { value: String(t.lures), label: t.lures === 1 ? "Lure" : "Lures" },
+      ]} />
+
+      {journeyCard}
+
+      {(recs.length > 0 || day) && (
+        <>
+          <SectionHead title="Records" link="See all" onLink={() => push({ kind: "records" })} />
+          <div className="c2-ins__recs">
+            {recs.map((r) => (
+              <button key={r.species} className="c2-ins__rec" onClick={() => setViewing(r.catch!)}>
+                <span className="c2-ins__recthumb">{photoOf(r.catch!) ? <img src={photoOf(r.catch!)!} alt="" /> : <Star size={22} />}</span>
+                <span className="c2-ins__rectext"><strong>{r.label}</strong><span>{longDate(r.catch!)}</span></span>
+                <span className="c2-ins__recw">{lbShort(weightOf(r.catch!)!)}</span>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
+            ))}
+            {day && (
+              <button className="c2-ins__rec" onClick={() => push({ kind: "bestday" })}>
+                <span className="c2-ins__recthumb is-icon"><Star size={22} /></span>
+                <span className="c2-ins__rectext"><strong>Best day</strong></span>
+                <span className="c2-ins__recw is-soft">{lb(day.totalLb)} lb · {day.catches.length} fish</span>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
+            )}
+          </div>
+        </>
       )}
-      {!ready.ok && <button className="c2-btn c2-ins__primary" style={{ marginTop: 16 }} onClick={logCatch}><Plus size={18} /> Log a catch</button>}
+
+      {!lake && lakeList.length > 1 && (
+        <>
+          <SectionHead title="Lakes" link={`All ${lakeList.length} lakes`} onLink={() => push({ kind: "lakes" })} />
+          <div className="c2-ins__lakes">
+            {lakeList.slice(0, 3).map((l) => (
+              <button key={l.key} className="c2-ins__lakerow" onClick={() => push({ kind: "lake", key: l.key, prevLake: lake })}>
+                <span className="c2-ins__lakethumb">{isPro && l.topLure ? <LureImage id={l.topLure.key} size="small" /> : <Pin size={22} />}</span>
+                <span className="c2-ins__laketext"><strong>{l.name}</strong><span>{isPro && l.topLure ? l.topLure.label : `${l.outings} ${unitWord(unit, l.outings)}`}</span></span>
+                <span className="c2-ins__lakecount">{l.count}</span>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+
+      {(tripInfo.trips > 0 || (tripInfo.rate != null && isPro)) && (
+        <div className="c2-acct-group" style={{ marginTop: 14 }}>
+          {tripInfo.rate != null && isPro && ready.ok && (
+            <Row icon={<Clock size={22} />} label="Catch rate" value={`${tripInfo.rate.toFixed(2)} fish / hr`} onClick={() => push({ kind: "trips" })} />
+          )}
+          {tripInfo.trips > 0 && (
+            <Row icon={<ClipIcon />} label="Trip history" value={`${Math.round(tripInfo.hours)} hr · ${tripInfo.trips} ${unitWord("trip", tripInfo.trips)}`} onClick={() => push({ kind: "trips" })} />
+          )}
+        </div>
+      )}
+
+      <CatchWall catches={scoped} limit={3} onOpen={setViewing} onJournal={() => openJournal(null)} />
+      {addPast}
     </>
   );
 
   // ---------------------------------------------------------------- patterns
-  const dimGroups = groups(scoped, dim, unit);
-  const el = eligible(scoped, dim);
-  const excluded = scoped.length - el.length;
-  const selected: Group | undefined = dimGroups.find((g) => g.key === sel) || [...dimGroups].sort((a, b) => b.count - a.count)[0];
-  const shown = dim === "lure" || dim === "color" ? dimGroups.slice(0, 8) : dimGroups;
-  const max = Math.max(1, ...shown.map((g) => g.count));
-  const selQualifies = selected ? qualifies(selected, el, unit) : false;
-  const topLure = selected && dim !== "lure" ? top(selected.catches, "lure") : null;
-  const topColor = selected ? top(selected.catches.filter((e) => !topLure || e.lure?.trim().toLowerCase().replace(/[-\s]+/g, "_") === topLure.key), "color") : null;
-  const caveat: Record<Dim, string> = {
-    water: `${el.length} gauge reading${el.length === 1 ? "" : "s"}. This shows where you caught fish. Time fished in each range is unknown.`,
-    lure: "This shows what you caught fish on. How long you fished each lure is unknown.",
-    color: "This shows the colors you caught fish on. How long you fished each color is unknown.",
-    time: "By each catch's local time. Time fished in each window is unknown.",
-  };
-
-  const patterns = !isActive ? (
-    <div className="c2-lib__empty"><BarsIcon /><h2>Patterns are Pro</h2><p>See your catches by water temperature, lure, color and time of day.</p>
+  const patterns = !isPro ? (
+    <div className="c2-lib__empty"><BarsIcon /><h2>Patterns are Pro</h2>
+      <p>See your catches by lure, technique, color, weight, time of day and conditions, and match the conditions you're fishing.</p>
       <button className="c2-btn c2-ins__primary" onClick={() => navigate("/upgrade")}>Upgrade to Pro</button></div>
-  ) : (
-    <>
-      <div className="c2-lib__chips" style={{ marginTop: 14 }}>
-        {DIMS.map((d) => <button key={d.id} className={`c2-lib__chip${dim === d.id ? " is-on" : ""}`} aria-pressed={dim === d.id} onClick={() => { setDim(d.id); setSel(null); }}>{d.label}</button>)}
-      </div>
-      <h2 className="c2-detail__h2" style={{ marginTop: 18 }}>{DIMS.find((d) => d.id === dim)!.title}</h2>
-      <p className="c2-ins__meta">
-        {el.length} fish · {countOutings(el, unit)} {unitWord(unit, countOutings(el, unit))}
-        {excluded > 0 ? ` · ${excluded} without ${dim === "water" ? "a water reading" : dim === "time" ? "a time" : `a ${dim}`}` : ""}
-      </p>
-      {shown.length === 0 ? (
-        <p className="c2-detail__p">{dim === "water" ? "None of these catches has a measured water temperature yet. Readings come from USGS gauges on the same water." : "Nothing recorded for these catches yet."}</p>
-      ) : (
-        <div className="c2-ins__bars">
-          {shown.map((g) => (
-            <button key={g.key} className={`c2-ins__bar${selected?.key === g.key ? " is-on" : ""}`} onClick={() => setSel(g.key)} aria-pressed={selected?.key === g.key}>
-              <span className="c2-ins__barlabel"><span>{g.label}</span><strong>{g.count} fish</strong></span>
-              <span className="c2-ins__bartrack"><i style={{ width: `${(g.count / max) * 100}%` }} /></span>
-            </button>
-          ))}
-        </div>
-      )}
-      {selected && (
-        <>
-          <div className="c2-detail__plan">
-            <div className="c2-detail__planlabel">{selected.label} · {selected.count} fish · {selected.outings} {unitWord(unit, selected.outings)}</div>
-            <p>{caveat[dim]}{!selQualifies ? " Too few fish across too few outings to call it a pattern yet." : ""}</p>
-          </div>
-          {(topLure || (dim === "lure" && topColor)) && (
-            <div className="c2-ins__toplure">
-              <div className="c2-row-between" style={{ alignItems: "baseline" }}>
-                <h3>{dim === "lure" ? "Most-used color" : dim === "water" ? "Top lure in this range" : "Top lure"}</h3>
-                <span className="c2-ins__meta">{dim === "lure" ? `${topColor!.count} of ${selected.count} fish` : `${topLure!.count} of ${selected.count} fish`}</span>
-              </div>
-              <div className="c2-detail__lurerow" style={{ marginTop: 6 }}>
-                <span className="c2-detail__lurethumb"><LureImage id={dim === "lure" ? selected.key : topLure!.key} finish={topColor?.label} size="small" /></span>
-                <span className="c2-detail__lurerowtext">
-                  <strong>{dim === "lure" ? topColor!.label : topLure!.label}</strong>
-                  {dim !== "lure" && topColor && <span>{topColor.label} on {topColor.count} of {topLure!.count}</span>}
-                </span>
-              </div>
-            </div>
-          )}
-          <button className="c2-btn c2-ins__secondary" style={{ marginTop: 14 }}
-            onClick={() => { setJFilter({ dim, key: selected.key, label: selected.label }); setJCount(24); setTab("journal"); }}>
-            View {selected.count} {selected.count === 1 ? "catch" : "catches"}
-          </button>
-        </>
-      )}
-      {!ready.ok && scoped.length > 0 && (
-        <div className="c2-detail__plan"><div className="c2-detail__planlabel">Building your history</div>
-          <p>These are counts, not patterns yet. Patterns need at least 10 catches across 3 {unitWord(unit, 3)} in this view.</p></div>
-      )}
-    </>
-  );
+  ) : <PatternsView ctx={ctx} dim={dim} setDim={setDim} sel={sel} setSel={setSel} />;
 
   // ---------------------------------------------------------------- journal
   const jList = useMemo(() => {
-    const base = jFilter ? groups(scoped, jFilter.dim, unit).find((g) => g.key === jFilter.key)?.catches ?? [] : scoped;
+    const ids = jFilter ? new Set(jFilter.ids) : null;
+    const base = ids ? scoped.filter((e) => ids.has(e.id)) : scoped;
     return [...base].sort((a, b) => b.caughtAt.localeCompare(a.caughtAt));
-  }, [scoped, jFilter, unit]);
+  }, [scoped, jFilter]);
   const jPb = !jFilter ? pb : null;
   const months: [string, CatchEntry[]][] = [];
   for (const e of jList.slice(0, jCount)) {
@@ -337,6 +358,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
 
   const journal = scoped.length === 0 && entries.length === 0 ? emptyAll : (
     <>
+      {!jFilter && addPast}
       {jFilter && (
         <div className="c2-lib__chips c2-lib__applied">
           <button className="c2-lib__chip is-on" onClick={() => setJFilter(null)} aria-label={`Remove ${jFilter.label}`}>{jFilter.label} <Close size={13} /></button>
@@ -352,6 +374,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           </span>
         </button>
       )}
+      {jPb && <button className="c2-ins__expand" onClick={() => push({ kind: "records" })}>All records</button>}
       {months.map(([m, list]) => (
         <section key={m}>
           <h2 className="c2-detail__h2" style={{ marginTop: 20 }}>{m}</h2>
@@ -359,7 +382,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
             {list.map((e) => (
               <button key={e.id} className="c2-ins__card" onClick={() => setViewing(e)}>
                 {photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" />
-                  : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={e.lure.trim().toLowerCase().replace(/[-\s]+/g, "_")} size="small" /> : null}</span>}
+                  : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={toLureId(e.lure)} size="small" /> : null}</span>}
                 <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : speciesLabel(e.species)}</strong>
                 <span>{shortDate(e)}{e.lure ? ` · ${lureDisplayName(e.lure)}` : ""}</span>
               </button>
@@ -385,40 +408,49 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
     })
     .sort((a, b) => b.date.getTime() - a.date.getTime());
 
-  if (trips) {
-    return (
-      <div className={`c2 c2-lib c2-ins${shell ? " c2-lib--shell" : ""}`}>
-        <header className="c2-lib__head">
-          <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
-          <button className="c2-detail__back" onClick={() => setTrips(false)}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />Insights</button>
-          <div className="c2-lib__kicker">Your trips</div>
-          <h1 className="c2-lib__title">Trip history</h1>
-        </header>
-        <p className="c2-detail__p" style={{ marginTop: 10 }}>
-          Trips logged with Fish{lake ? ` on ${lakeName}` : ""}: {tripInfo.trips} {unitWord("trip", tripInfo.trips)}, {Math.round(tripInfo.hours * 10) / 10} hours on the water
-          {tripInfo.zeroCatchTrips ? `, ${tripInfo.zeroCatchTrips} without a fish` : ""}.
-          {tripInfo.rate != null ? ` ${tripInfo.rate.toFixed(2)} fish per hour across them.` : ""} Catches logged outside Fish aren't counted here.
-        </p>
-        <div className="c2-acct-group" style={{ marginTop: 12 }}>
-          {tripList.map((t) => (
-            <div key={t.id} className="c2-acct-row">
-              <span className="c2-acct-row__label c2-acct-row__label--stack">
-                <span>{t.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {t.lake}</span>
-                <small>{t.hours < 1 ? `${Math.round(t.hours * 60)} min` : `${Math.round(t.hours * 10) / 10} hr`} · {t.fish} {t.fish === 1 ? "fish" : "fish"}</small>
-              </span>
-            </div>
-          ))}
-          {tripList.length === 0 && <p className="c2-detail__p" style={{ padding: "12px 0" }}>No completed Fish trips yet. Start one from the Fish tab.</p>}
-        </div>
+  const tripsPage = (
+    <>
+      <header className="c2-lib__head">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <button className="c2-detail__back" onClick={back}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />Insights</button>
+        <div className="c2-lib__kicker">Your trips</div>
+        <h1 className="c2-lib__title">Trip history</h1>
+      </header>
+      <p className="c2-detail__p" style={{ marginTop: 10 }}>
+        Trips logged with Fish{lake ? ` on ${lakeName}` : ""}: {tripInfo.trips} {unitWord("trip", tripInfo.trips)}, {Math.round(tripInfo.hours * 10) / 10} hours on the water
+        {tripInfo.zeroCatchTrips ? `, ${tripInfo.zeroCatchTrips} without a fish` : ""}.
+        {tripInfo.rate != null && isPro ? ` ${tripInfo.rate.toFixed(2)} fish per hour across them.` : ""} Catches logged outside Fish aren't counted here.
+      </p>
+      <div className="c2-acct-group" style={{ marginTop: 12 }}>
+        {tripList.map((tr) => (
+          <div key={tr.id} className="c2-acct-row">
+            <span className="c2-acct-row__label c2-acct-row__label--stack">
+              <span>{tr.date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} · {tr.lake}</span>
+              <small>{tr.hours < 1 ? `${Math.round(tr.hours * 60)} min` : `${Math.round(tr.hours * 10) / 10} hr`} · {tr.fish} fish</small>
+            </span>
+          </div>
+        ))}
+        {tripList.length === 0 && <p className="c2-detail__p" style={{ padding: "12px 0" }}>No completed Fish trips yet. Start one from the Fish tab.</p>}
       </div>
-    );
-  }
+    </>
+  );
+
+  const sub = stack[stack.length - 1];
+  const page = !sub ? (
+    <>{head}{!dev && isLoading && entries.length === 0 ? <p className="c2-acct__loading">Loading your catches…</p>
+      : tab === "overview" ? overview : tab === "patterns" ? patterns : journal}</>
+  ) : sub.kind === "numbers" ? <NumbersPage ctx={ctx} />
+    : sub.kind === "lakes" ? <LakesPage ctx={ctx} />
+    : sub.kind === "lake" ? <LakePage ctx={ctx} />
+    : sub.kind === "records" ? <RecordsPage ctx={ctx} />
+    : sub.kind === "bestday" ? <BestDayPage ctx={ctx} />
+    : sub.kind === "match" ? <MatchConditions ctx={ctx} cond={cond} setCond={setCond} />
+    : sub.kind === "journey" ? <JourneyPage ctx={ctx} />
+    : tripsPage;
 
   return (
     <div className={`c2 c2-lib c2-ins${shell ? " c2-lib--shell" : ""}`}>
-      {head}
-      {!dev && isLoading && entries.length === 0 ? <p className="c2-acct__loading">Loading your catches…</p>
-        : tab === "overview" ? overview : tab === "patterns" ? patterns : journal}
+      {page}
 
       {picker === "lake" && (
         <Picker<string | null> title="Lake" value={lake} onPick={(v) => setLake(v)} onClose={() => setPicker(null)}
@@ -430,6 +462,8 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
       )}
 
       <CatchLogModal {...catchLog} disableListView galleryOnly onDraftDone={() => catchLog.close()} />
+
+      {lureOpen && <Overlay><LureSheet lureId={lureOpen} onClose={() => setLureOpen(null)} backLabel="Journey" /></Overlay>}
 
       {viewing && (
         <div className="c2-ins__modal" role="dialog" aria-label="Catch">
