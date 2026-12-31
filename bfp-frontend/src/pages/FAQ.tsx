@@ -71,7 +71,7 @@ export function FAQ() {
         alignItems: "center",
       }}
     >
-      <PageHead kicker="Clarity" title="Help & FAQ" lead="Clear answers about how Clarity thinks and what it provides." />
+      <PageHead kicker="Clarity" title="Help & FAQ" lead="Clear answers about how Bass Clarity thinks and what it provides." />
       {/* HERO */}
       {!shell && <section
         style={{

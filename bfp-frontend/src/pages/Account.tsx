@@ -471,7 +471,7 @@ export function Account({ devPreview = false }: { devPreview?: boolean } = {}) {
         navigate("/");
       }} />
 
-      <p className="c2-acct__foot">Clarity © 2026 · <a href="mailto:bassclarity@gmail.com">Contact support</a></p>
+      <p className="c2-acct__foot">Bass Clarity © 2026 · <a href="mailto:bassclarity@gmail.com">Contact support</a></p>
     </div>
   );
 }
