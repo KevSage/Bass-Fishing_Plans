@@ -78,10 +78,27 @@ async def get_trip(trip_id: str, email: Optional[str] = None, authorization: Opt
     catches = [asdict(c) for cid in trip["catch_ids"] if (c := store.get(cid, owner))]
     catches.sort(key=lambda c: (str(c["date"]), c.get("time") or ""))
     track: List[Dict[str, float]] = []
+    extras: Dict[str, Any] = {"segments": [], "pauses": 0, "conditions": [], "plan_opens": [], "plan_use": None}
     if trip["kind"] == "session":
         from app.services.fishing_sessions import SessionStore
-        s = SessionStore().get(trip["session_id"])
+        from app.services.trips import recap_extras
+        store = SessionStore()
+        s = store.get(trip["session_id"])
         if s and s.get("email") == owner:
-            track = _thin(SessionStore._public(s, include_track=True).get("track"))
+            pub = SessionStore._public(s, include_track=True)
+            track = _thin(pub.get("track"))
+            try:
+                extras = recap_extras(owner, trip, catches, pub, store.events(trip["session_id"]))
+            except Exception as e:   # the recap still opens with the route and catches
+                print(f"[Trips] recap extras failed for {trip_id}: {e}")
     from app.services.storage import sign_media
-    return sign_media({**trip, "catches": catches, "track": track})
+    return sign_media({**trip, "catches": catches, "track": track, **extras})
+
+
+@router.get("/mobile-auth/plan-comparisons")
+async def get_plan_comparisons(email: Optional[str] = None, lake_key: Optional[str] = None, year: Optional[int] = None,
+                               authorization: Optional[str] = Header(None)):
+    """Across trips with a plan opened: fish on the primary, the pivot, other lures, or unknown (Pro in the app)."""
+    owner = await authenticated_email(email, authorization, "trips")
+    from app.services.trips import plan_comparisons
+    return plan_comparisons(owner, lake_key=lake_key, year=year)
