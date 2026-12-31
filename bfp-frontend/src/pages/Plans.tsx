@@ -12,7 +12,9 @@ import { getApiBaseUrl } from "@/lib/platform";
 import { getAccount } from "@/lib/account-scope";
 import { carousel, findWater, loadMyWaters, useMyWaters, waterKey, type Water } from "@/lib/my-waters";
 import { useLakeHome } from "@/lib/lake-home-api";
-import { fishAction } from "@/lib/shell-nav";
+import { fishAction, hideSharedHeader } from "@/lib/shell-nav";
+import { useNewShell } from "@/hooks/useNewShell";
+import contoursUrl from "@/assets/lake-contours.svg";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { BuildPlanSheet } from "@/features/plans/BuildPlanSheet";
 import { cap } from "@/features/plans/plan-view";
@@ -28,6 +30,9 @@ async function api(path: string, body: unknown) {
 }
 
 export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
+  const shell = useNewShell();
+  // The page carries its own title (Clarity 2.0): the shared header steps aside, as on Library and Insights
+  useEffect(() => (shell ? hideSharedHeader() : undefined), [shell]);
   const navigate = useNavigate();
   const { status, loading: statusLoading } = useMemberStatus();
   const pro = !!status?.is_member || (import.meta.env.DEV && devPro);   // devPro: /dev/plans preview only
@@ -60,13 +65,13 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
   };
 
   return (
-    <div className="c2 c2-page" style={{ paddingTop: 16, paddingBottom: 40 }}>
-      <div className="c2-row-between" style={{ alignItems: "flex-end", marginBottom: 6 }}>
-        <div>
-          <h1 className="c2-display">Plans</h1>
-          <p className="c2-muted" style={{ margin: 0 }}>Strategies for your trips, by the day you're fishing.</p>
-        </div>
-      </div>
+    <div className={`c2 c2-page c2-plans${shell ? " c2-plans--shell" : ""}`} style={{ paddingBottom: 40 }}>
+      <header className="c2-lib__head">
+        <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <div className="c2-lib__kicker">Clarity</div>
+        <h1 className="c2-lib__title">Plans</h1>
+        <p className="c2-plans__lead">Strategies for your trips, by the day you're fishing.</p>
+      </header>
 
       {fishing && (
         <button className="c2-resume" onClick={() => { const a = fishAction(true); navigate(a.path, { state: a.state }); }}>
