@@ -1598,3 +1598,10 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-cform__timerow .c2-acct-row__label { white-space: nowrap; }
 .c2-cform__timerow input[type="date"] { max-width: 118px; }
 .c2-cform__timerow input[type="time"] { max-width: 92px; }
+
+/* Never drag sideways (Kevin, Dec 31: catch log and catch card could be dragged side to side). A box
+   that scrolls up and down also scrolls sideways unless told otherwise, so one slightly-too-wide
+   child (the shoreline drawing reaches the edge) made the whole screen slide. */
+html, body { overflow-x: clip; }
+.c2-cdx, .c2-clog, .c2-cform, .c2-share, .c2-ins__modal, .c2-fend, .c2-ffocus, .c2-fsheet, .c2-fp.is-instruments,
+.c2-lib, .c2-acct, .c2-plan, .catch-modal { overflow-x: hidden; }
