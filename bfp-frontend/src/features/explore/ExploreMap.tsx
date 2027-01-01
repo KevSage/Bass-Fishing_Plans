@@ -52,6 +52,7 @@ import { skyOf } from "@/lib/insights/engine";
 import { seasonOf } from "@/lib/insights/journey";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import { ZoomPill } from "@/features/explore/ZoomPill";
+import { levelText, useLakeDepth } from "@/features/explore/useLakeDepth";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 import { markLakeSubpage, takeLakeSubpage } from "@/lib/explore-return";
 
@@ -202,6 +203,11 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
 
   useEffect(() => { void loadMyWaters(); }, []);
 
+  // Depth chart of the selected water (Layers > Depth); with it on, a tap on the water is a depth
+  const depth = useLakeDepth(mapRef.current, ready, sel?.kind === "water" ? sel.water : null);
+  const depthTap = useRef(depth.tap);
+  depthTap.current = depth.tap;
+
   // ---- selection
   const showOutline = useCallback((outline: number[][] | null) => {
     outlineRef.current = outline;
@@ -287,6 +293,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
       if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
       if (waypointAt(m, e.point)) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      if (depthTap.current(p.lng, p.lat)) return;
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
       if (local) {
         select(local, { at: p });
@@ -590,7 +597,24 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
               <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
             ))}
           </div>
-          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: 10 }}
+          {water && depth.chart && (
+            <button className="c2-list-row" role="switch" aria-checked={depth.on} style={{ marginTop: 10 }} onClick={() => depth.setOn(!depth.on)}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Depth</span>
+                <span className="c2-list-row__sub" style={{ display: "block" }}>{depth.chart.survey}</span>
+                {depth.on && <span className="c2-list-row__sub" role="status" style={{ display: "block" }}>
+                  {depth.state === "failed" ? "Couldn't load the depth chart. Check your connection."
+                    : depth.state !== "ready" ? "Loading…" : ["Tap the water for depth", levelText(depth.chart, depth.level)].filter(Boolean).join(" · ")}
+                </span>}</span>
+              <span className={`c2-switch${depth.on ? " is-on" : ""}`} aria-hidden><span /></span>
+            </button>
+          )}
+          {water && depth.checked && !depth.chart && (
+            <div className="c2-list-row" style={{ marginTop: 10 }}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Depth</span>
+                <span className="c2-list-row__sub">{depth.known ? `No depth chart for ${water.name} yet` : "Couldn't check for a depth chart. Check your connection."}</span></span>
+            </div>
+          )}
+          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: water && depth.checked ? -1 : 10 }}
             onClick={() => setFishLayer("catches", !layers.catches)}>
             <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Catches</span>
               <span className="c2-list-row__sub">Pins for your catches with a location</span></span>
