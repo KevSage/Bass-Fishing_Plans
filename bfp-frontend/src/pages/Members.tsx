@@ -16,6 +16,7 @@ import { useNativeAuth } from "@/context/NativeAuthContext";
 import DepthPanel, { isDepthTapActive } from "@/components/depth/DepthPanel";
 import { getLiveWeather } from "@/lib/live-weather";
 import FinderOverlay from "@/components/finder/FinderOverlay";
+import { FishConditions } from "@/features/fish/FishConditions";
 import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
 import MapToolsMenu from "@/components/MapToolsMenu";
 import { FishDock } from "@/features/fish/FishDock";
@@ -2828,7 +2829,11 @@ export function Members() {
       )}
 
       {/* WEATHER OVERLAY */}
-      {showWeather && (selectedCoords || finderRunning) && (
+      {/* Fish mode (2.0 shell): the weather tiles open the 2.0 Conditions page, not the v1 card */}
+      {showWeather && fishDock && (
+        <FishConditions identity={finderSession.identity} at={finderSession.lastFix} onClose={() => setShowWeather(false)} />
+      )}
+      {showWeather && !fishDock && (selectedCoords || finderRunning) && (
         <WeatherOverlay
           locationName={activeLake?.name || waterName || finderSession.identity?.lakeName || ""}
           onClose={() => setShowWeather(false)}

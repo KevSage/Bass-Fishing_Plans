@@ -6,13 +6,16 @@
 //                           lake: your spot follows the map, nothing recorded), or record here without it;
 //                           otherwise Start here anyway (the chosen lake within 1 km, else no lake)
 //   no location           → why, and what still works (log a catch, choose a lake)
+//   a preview already open → go back to it, or end it and choose again (Kevin, Jan 1: Fish never
+//                           silently replaces the preview you left)
 // Nothing starts until the angler taps; a suggestion never becomes the lake on its own.
 // Sessions record a GPS track, so a session can't start without location.
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { begin, offWaterIdentity, onFishSheet, unassigned, whereAmI, type Chosen, type Here } from "@/lib/session/start-flow";
-import { startPreview } from "@/lib/session/session-service";
+import { endSession, startPreview } from "@/lib/session/session-service";
+import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { openCapture } from "@/lib/capture";
 import { Close } from "@/design/icons";
 
@@ -23,6 +26,9 @@ export default function FishSheet() {
   const [here, setHere] = useState<Here | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const session = useSession();
+  const previewing = sessionRunning(session) && session.preview;
+  const previewLake = session.identity?.lakeName || "the lake";
 
   const locate = (c: Chosen | null) => {
     setHere(null);
@@ -52,6 +58,8 @@ export default function FishSheet() {
     navigate("/members", { state: { resumeFish: true } });
   };
   const chooseLake = () => { close(); navigate("/explore", { state: { openSearch: Date.now() } }); };
+  const backToPreview = () => { close(); navigate("/members", { state: { resumeFish: true } }); };
+  const endPreview = async () => { await endSession(); locate(chosen); };
 
   return (
     <div className="c2">
@@ -61,6 +69,19 @@ export default function FishSheet() {
             <div className="c2-sheet__title" style={{ margin: 0 }}>Where are you fishing?</div>
             <button className="c2-icon-btn" onClick={close} aria-label="Close"><Close /></button>
           </div>
+          {previewing && (
+            <div className="c2-stack">
+              <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
+                Your preview of <strong style={{ color: "var(--text)" }}>{previewLake}</strong> is still open.
+              </p>
+              <button className="c2-btn c2-btn--primary" onClick={backToPreview}>Back to {previewLake}</button>
+              <button className="c2-btn c2-btn--secondary" onClick={() => void endPreview()}>
+                {chosen && chosen.name !== previewLake ? `End it and fish ${chosen.name}` : "End the preview"}
+              </button>
+            </div>
+          )}
+
+          {!previewing && <>
           {!here && <p className="c2-muted" style={{ margin: "4px 0 12px" }}>Finding your location…</p>}
 
           {here?.kind === "water" && (
@@ -112,6 +133,8 @@ export default function FishSheet() {
               <button className="c2-btn c2-btn--secondary" onClick={() => { close(); openCapture(); }}>Log a catch instead</button>
             </div>
           )}
+
+          </>}
 
           {msg && <p role="status" className="c2-caption" style={{ color: "var(--amber)", marginTop: 10 }}>{msg}</p>}
         </div>

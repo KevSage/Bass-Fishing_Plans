@@ -445,7 +445,8 @@ function onFix(fix: Fix, live = true) {
   let distanceM = state.distanceM;
   const point: TrackPoint = { ts: fix.ts, lat: fix.lat, lng: fix.lng, acc: fix.acc, speed: fix.speed, depth_ft: depth, depth_state: reading.state };
   let nextTrail = trail;
-  if (!lastKept || fix.ts - lastKept.ts >= TRAIL_MIN_MS || metersBetween(lastKept, fix) >= TRAIL_MIN_M) {
+  // A preview records nothing: standing somewhere new is a jump, not a track (Kevin, Jan 1)
+  if (!state.preview && (!lastKept || fix.ts - lastKept.ts >= TRAIL_MIN_MS || metersBetween(lastKept, fix) >= TRAIL_MIN_M)) {
     if (lastGood && (fix.acc ?? 0) <= GPS_SUPPRESS_M) {
       distanceM += metersBetween(lastGood, fix);   // measured from the last good point, skipping bad fixes
     }
@@ -456,7 +457,7 @@ function onFix(fix: Fix, live = true) {
   let trace = state.trace.filter((t) => fix.ts - t.ts <= TRACE_WINDOW_MS);
   const lastT = trace[trace.length - 1];
   if (lastT && fix.ts - lastT.ts > TRACE_GAP_MS && lastT.depth !== null) trace = [...trace, { ts: lastT.ts + 1, depth: null }];
-  trace = [...trace, { ts: fix.ts, depth }];
+  trace = state.preview ? [{ ts: fix.ts, depth }] : [...trace, { ts: fix.ts, depth }];
 
   // Left the lake? (only when we can tell)
   let { offLakeCount, leftLake, departure: dep } = state;

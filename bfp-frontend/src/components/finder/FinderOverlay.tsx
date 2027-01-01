@@ -41,6 +41,9 @@ type Mode = "instruments" | "hybrid" | "map";
 const LS_MODE = "bc_finder_mode";
 const LS_AWAKE = "bc_finder_keep_awake";
 const LS_NAMING = "bc_finder_naming";
+const LS_PREVIEW_HINT = "bc_preview_hint_done";   // the preview hint shows until the first hold, once
+const HOLD_MS = 500;                              // press-and-hold on the map to stand there (preview)
+const HOLD_SLOP_PX = 10;
 const TRAIL_SRC = "session-trail";
 const STALE_FIX_MS = 15 * 1000;
 
@@ -201,6 +204,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
   const [bandOpen, setBandOpen] = useState(false);
   const band = useDepthBand();
   const markerRef = useRef<mapboxgl.Marker | null>(null);
+  const followedRef = useRef(false);   // the zoom-in happens once when following starts, not on every fix
+  const [previewHint, setPreviewHint] = useState(() => lsGet(LS_PREVIEW_HINT, "") !== "1");
   const visible = sessionVisible(s);
   const running = s.status === "active" || s.status === "paused";
   const fishSheet = useFishSheet();
@@ -358,16 +363,45 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       markerRef.current = new mapboxgl.Marker({ element: el });
     }
     markerRef.current.setLngLat([f.lng, f.lat]).addTo(map);
-    if (follow && mode !== "instruments" && running && !s.preview) {   // preview follows the map, not vice versa
-      map.easeTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 600 });
+    const following = follow && mode !== "instruments" && running && !s.preview;   // a preview never moves the map
+    if (following) {
+      // Zoom in once when following starts; after that keep the angler's zoom (zooming out to look
+      // around no longer snaps back in on the next fix)
+      map.easeTo({ center: [f.lng, f.lat], ...(followedRef.current ? {} : { zoom: Math.max(map.getZoom(), 15.5) }), duration: 600 });
     }
+    followedRef.current = following;
   }, [map, visible, s.lastFix, follow, mode, running]);
 
-  // Manual pan stops following; taps show depth there; preview follows the map center
+  // Manual pan stops following; taps show depth there. Preview (Kevin, Jan 1): the map pans freely and
+  // "you" stay put; press and hold the map to stand there. Nothing follows the map centre.
   useEffect(() => {
     if (!map || !visible) return;
-    const onDrag = () => setFollow(false);
+    let holdTimer: ReturnType<typeof setTimeout> | null = null;
+    let holdStart: { x: number; y: number } | null = null;
+    let heldAt = 0;
+    const cancelHold = () => { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; holdStart = null; };
+    const standAt = (lngLat: mapboxgl.LngLat) => {
+      heldAt = Date.now();
+      setPreviewPoint({ lat: lngLat.lat, lng: lngLat.lng });
+      void import("@capacitor/haptics").then((h) => h.Haptics.impact({ style: h.ImpactStyle.Medium })).catch(() => {});
+      setPreviewHint(false);
+      lsSet(LS_PREVIEW_HINT, "1");
+    };
+    const onDrag = () => { setFollow(false); cancelHold(); };
+    const onTouchStart = (e: mapboxgl.MapTouchEvent) => {
+      cancelHold();
+      if (!s.preview || e.originalEvent.touches.length !== 1) return;
+      const at = e.lngLat;
+      holdStart = { x: e.point.x, y: e.point.y };
+      holdTimer = setTimeout(() => { holdTimer = null; standAt(at); }, HOLD_MS);
+    };
+    const onTouchMove = (e: mapboxgl.MapTouchEvent) => {
+      if (!holdStart) return;
+      if (e.originalEvent.touches.length !== 1 || Math.hypot(e.point.x - holdStart.x, e.point.y - holdStart.y) > HOLD_SLOP_PX) cancelHold();
+    };
+    const onContext = (e: mapboxgl.MapMouseEvent) => { if (s.preview) standAt(e.lngLat); };   // mouse: right-click
     const onTap = (e: mapboxgl.MapMouseEvent) => {
+      if (Date.now() - heldAt < 700) return;   // the end of a hold isn't a tap
       if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints
       const m = getSessionDepthModel();
       if (!m) return;
@@ -378,18 +412,24 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
           (bs === "in" ? " · in band" : bs ? ` · ${bs} than band` : "");
       setTapped({ text, until: Date.now() + 5000 });
     };
-    const onMoveEnd = () => {
-      if (!s.preview) return;
-      const c = map.getCenter();
-      setPreviewPoint({ lat: c.lat, lng: c.lng });
-    };
     map.on("dragstart", onDrag);
+    map.on("touchstart", onTouchStart);
+    map.on("touchmove", onTouchMove);
+    map.on("touchend", cancelHold);
+    map.on("touchcancel", cancelHold);
+    map.on("zoomstart", cancelHold);
+    map.on("contextmenu", onContext);
     map.on("click", onTap);
-    map.on("moveend", onMoveEnd);
     return () => {
+      cancelHold();
       map.off("dragstart", onDrag);
+      map.off("touchstart", onTouchStart);
+      map.off("touchmove", onTouchMove);
+      map.off("touchend", cancelHold);
+      map.off("touchcancel", cancelHold);
+      map.off("zoomstart", cancelHold);
+      map.off("contextmenu", onContext);
       map.off("click", onTap);
-      map.off("moveend", onMoveEnd);
     };
   }, [map, visible, s.preview]);
 
@@ -552,12 +592,14 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
 
     // Status cards under the top bar: one thing at a time, most important first
     const cards: { title: string; sub?: string; tone?: "warn" | "ok"; onTap?: () => void }[] = [];
-    if (s.preview) cards.push({ title: "Preview spot, not GPS", sub: "Pan the map to move this spot", tone: "warn" });
+    // Preview: a one-time hint (Kevin, Jan 1: no floating pills). The top bar already says Preview.
+    if (s.preview && previewHint) cards.push({ title: "Preview: not GPS", sub: "Press and hold the map to stand there", tone: "warn",
+      onTap: () => { setPreviewHint(false); lsSet(LS_PREVIEW_HINT, "1"); } });
     else if (s.status === "paused") cards.push({ title: "Paused · Recording off", tone: "warn", onTap: () => setFishSheet("trip") });
     if (!s.preview && weakGps) cards.push({ title: "Weak GPS", sub: "Depth and Cast Guide on hold", tone: "warn" });
     if (!online) cards.push({ title: `Offline${s.lastFix && !weakGps ? " · GPS active" : ""}`, sub: s.weather ? `Weather saved at ${new Date(s.weather.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Catches save on this phone", tone: "warn" });
     if (saved && saved.until > Date.now()) cards.push({ title: saved.text, sub: saved.sub, tone: "ok", onTap: onCatchLog });
-    if (band.on && depthShown && !!s.depthLake && cards.length < 2) cards.push({ title: `${bandLabel(band)} · Depth band`, tone: "warn", onTap: () => setFishSheet("band") });
+    // The depth band lives in the panel's band line and in map tools, not as a card over the map (Kevin, Jan 1)
     const tapText = (toast && toast.until > Date.now() && toast.text) || (tapped && tapped.until > Date.now() && mode !== "instruments" && tapped.text) || null;
 
     const totals: TripTotals = (() => {
