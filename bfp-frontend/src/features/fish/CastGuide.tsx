@@ -5,6 +5,7 @@
 // heading (12 = where the top of the phone points, held along the bow), rounded to the nearest hour.
 // With no usable heading the clock is dropped and distance stays (when GPS is good); with weak GPS
 // distance, range and bearing are withheld. Distance works offline (lib/cast-guide is pure math).
+// More than a mile from the spot it isn't a cast: the guide says how far away you are instead.
 
 import { useState } from "react";
 import type { Waypoint } from "@/lib/waypoints";
@@ -23,6 +24,7 @@ export type GuideView = {
   compass: string | null;
   inRange: boolean | null; beyondYd: number;
   status: string | null;        // GPS / preview notes
+  short: string;                // one line for the pill when there's no distance
   headingOk: boolean;
 };
 
@@ -31,8 +33,14 @@ export function useGuide(target: Waypoint, fix: LiveFix | null, ageMs: number | 
   const g = guidance(fix, ageMs, target, rangeYd);
   const { status: compass, heading } = useHeading();
   const headingOk = (compass === "on" || compass === "asking") && heading != null;
-  if (g.state === "no_fix") return { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk, status: denied ? "Location is off for Clarity" : "Waiting for GPS…" };
-  if (g.state === "unusable") return { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk, status: `GPS too weak to guide (±${Math.round(g.accM)} m)` };
+  const none = { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk } as const;
+  if (g.state === "no_fix") return { ...none, status: denied ? "Location is off for Clarity" : "Waiting for GPS…", short: denied ? "Location off" : "Waiting for GPS" };
+  if (g.state === "unusable") return { ...none, status: `GPS too weak to guide (±${Math.round(g.accM)} m)`, short: "GPS too weak" };
+  if (g.state === "far") {
+    const mi = g.miles < 10 ? g.miles.toFixed(1) : String(Math.round(g.miles));
+    const from = fix?.preview ? "The preview spot is" : fix?.simulated ? "Your test position is" : "You're";
+    return { ...none, status: `${from} ${mi} mi from this spot (${g.compass}). Cast Guide starts within a mile.`, short: `${mi} mi away` };
+  }
   const c = headingOk ? clockFor(g.bearing, heading!) : null;
   const far = g.yards >= 1000;
   let status: string | null = null;
@@ -42,7 +50,7 @@ export function useGuide(target: Waypoint, fix: LiveFix | null, ageMs: number | 
   return {
     has: true, yards: far ? (g.yards / 1760).toFixed(1) : String(Math.round(g.yards)), unit: far ? "mi" : "yd",
     clock: c?.clock ?? null, relDeg: c?.relDeg ?? null, compass: `${g.compass} · ${Math.round(g.bearing)}°`,
-    inRange: g.inRange, beyondYd: g.beyondYd, status, headingOk,
+    inRange: g.inRange, beyondYd: g.beyondYd, status, short: "", headingOk,
   };
 }
 
@@ -110,12 +118,15 @@ export function GuideSheet({ target, v, rangeYd, onFocus, onStop, onClose, onRan
   );
 }
 
-/** Minimised guide: a pill under the top bar that reopens it. */
-export function GuidePill({ target, v, onOpen }: { target: Waypoint; v: GuideView; onOpen: () => void }) {
+/** Minimised guide: a pill under the top bar that reopens it; × stops guiding. */
+export function GuidePill({ target, v, onOpen, onStop }: { target: Waypoint; v: GuideView; onOpen: () => void; onStop: () => void }) {
   return (
-    <button className="c2 c2-fguidepill" onClick={onOpen} aria-label={`Cast Guide to ${target.name}`}>
-      <strong>{target.name}</strong><span>{v.has ? `${v.yards} ${v.unit}${v.clock && v.headingOk ? ` · ${v.clock} o'clock` : ""}` : "Waiting for GPS"}</span>
-    </button>
+    <div className="c2 c2-fguidepill">
+      <button className="c2-fguidepill__open" onClick={onOpen} aria-label={`Cast Guide to ${target.name}`}>
+        <strong>{target.name}</strong><span>{v.has ? `${v.yards} ${v.unit}${v.clock && v.headingOk ? ` · ${v.clock} o'clock` : ""}` : v.short}</span>
+      </button>
+      <button className="c2-fguidepill__x" onClick={onStop} aria-label="Stop guiding"><Close size={20} /></button>
+    </div>
   );
 }
 

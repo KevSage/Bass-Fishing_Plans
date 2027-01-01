@@ -36,6 +36,14 @@ describe("cast guide", () => {
     if (s.state === "stale") expect(s.ageS).toBe(22);
   });
 
+  it("more than a mile away is not a cast", () => {
+    const g = guidance({ ...boat, acc: 4 }, 1000, at(28 * 1760, 90), 30);
+    if (g.state !== "far") throw new Error(g.state);
+    expect(g.miles).toBeCloseTo(28, 0);
+    expect(g.compass).toBe("E");
+    expect(guidance({ ...boat, acc: 4 }, 1000, at(1700, 90), 30).state).toBe("ok");   // just under a mile
+  });
+
   it("unknown accuracy is treated as ok but reports no ±", () => {
     const g = guidance({ ...boat, acc: null }, 0, at(10, 90), 20);
     expect(g.state).toBe("ok");

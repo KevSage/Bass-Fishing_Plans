@@ -16,6 +16,11 @@
 //     clock direction from the phone compass once you turn Clock on (test).
 //   - "Set my position": a test position on the map instead of GPS (memory only).
 //
+//   - More than a mile from the spot (at home, say), Cast Guide shows how far away you are, with no
+//     line across the map. The minimised pill has its own × to stop guiding, and outside Fish mode a
+//     guide left over from an earlier visit isn't shown until you open it again (Kevin, Dec 31: the
+//     guide stayed stuck on the map).
+//
 // Map taps on a waypoint belong to this panel: Members, DepthPanel and
 // FinderOverlay call waypointAt() and step aside.
 
@@ -32,7 +37,7 @@ import {
 } from "@/lib/waypoints";
 import { bearingDeg, compassPoint, distanceM, formatDistance } from "@/lib/geo";
 import { isShown, onlyType, showAllTypes, toggleType, useHiddenTypes } from "@/lib/waypoint-filter";
-import { loadRangeYd, saveRangeYd, GPS_UNUSABLE_M } from "@/lib/cast-guide";
+import { loadRangeYd, saveRangeYd, FAR_M, GPS_UNUSABLE_M } from "@/lib/cast-guide";
 import { startCompass, stopCompass } from "@/lib/heading";
 import { profileAlong, targetDepth, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
 import ProfileChart from "./ProfileChart";
@@ -74,7 +79,10 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   const [hl, setHl] = useState<string | null>(null);   // highlighted waypoint (picked in the list / tapped)
   const [guideOpen, setGuideOpen] = useState(true);    // compact Cast Guide sheet vs the pill
   const [rangeOpen, setRangeOpen] = useState(false);
-  const guiding = !!target;
+  // Outside Fish mode, only a guide started on this screen shows (the target is saved on the phone
+  // for Fish mode, so it outlives the visit that started it).
+  const [startedHere, setStartedHere] = useState(false);
+  const guiding = !!target && (inSession || startedHere);
   const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
   const chart = useChartAt(target);
@@ -115,30 +123,32 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   // Dots on the map (and again after a style reload). Hidden types are left
   // out, except the Cast Guide target and the highlighted point.
   const shown = useMemo(
-    () => waypoints.filter((w) => (pinsOn && isShown(w, hiddenTypes)) || w.id === target?.id || w.id === hl),
-    [waypoints, hiddenTypes, target?.id, hl, pinsOn],
+    () => waypoints.filter((w) => (pinsOn && isShown(w, hiddenTypes)) || (guiding && w.id === target?.id) || w.id === hl),
+    [waypoints, hiddenTypes, target?.id, guiding, hl, pinsOn],
   );
   useEffect(() => {
     if (!map || !mapReady) return;
-    const draw = () => drawWaypoints(map, shown, target?.id ?? null);
+    const draw = () => drawWaypoints(map, shown, guiding ? target?.id ?? null : null);
     draw();
     map.on("style.load", draw);
     return () => {
       map.off("style.load", draw);
     };
-  }, [map, mapReady, shown, target?.id]);
+  }, [map, mapReady, shown, guiding, target?.id]);
 
   // Target line + range ring follow the latest usable fix.
   const usableFix = fix && (fix.acc == null || fix.acc <= GPS_UNUSABLE_M) ? fix : null;
+  const near = (w: { lat: number; lng: number } | null) => !!(usableFix && w && distanceM(usableFix, w) <= FAR_M);
+  const guideFrom = guiding && near(target) ? usableFix : null;
   useEffect(() => {
     if (!map || !mapReady) return;
-    const draw = () => drawGuide(map, usableFix, target, rangeYd * 0.9144);
+    const draw = () => drawGuide(map, guideFrom, guiding ? target : null, rangeYd * 0.9144);
     draw();
     map.on("style.load", draw);
     return () => {
       map.off("style.load", draw);
     };
-  }, [map, mapReady, target, usableFix?.lat, usableFix?.lng, rangeYd]);
+  }, [map, mapReady, guiding, target, guideFrom?.lat, guideFrom?.lng, rangeYd]);
 
   useEffect(() => () => {
     if (map) removeWaypointLayers(map);
@@ -175,7 +185,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     if (sheet?.kind !== "detail" || sheet.id !== hl) setHl(null);
   }, [sheet, hl]);
   const hlW = hl ? byId.get(hl) ?? null : null;
-  const hlFrom = usableFix && hlW && hlW.id !== target?.id ? usableFix : null;
+  const hlFrom = hlW && hlW.id !== target?.id && near(hlW) ? usableFix : null;
   useEffect(() => {
     if (!map || !mapReady) return;
     const label = hlFrom && hlW ? `${formatDistance(distanceM(hlFrom, hlW))} · ${compassPoint(bearingDeg(hlFrom, hlW))}` : null;
@@ -188,8 +198,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   /** Fly so you and the waypoint are both on screen, clear of the sheet. */
   const showOnMap = (w: Waypoint) => {
     if (!map) return;
-    const near = usableFix && distanceM(usableFix, w) < 3000;
-    if (usableFix && near) {
+    if (usableFix && near(w)) {
       map.fitBounds([[Math.min(usableFix.lng, w.lng), Math.min(usableFix.lat, w.lat)], [Math.max(usableFix.lng, w.lng), Math.max(usableFix.lat, w.lat)]],
         { padding: { top: 150, bottom: 380, left: 110, right: 70 }, maxZoom: 17.5, duration: 900, essential: true });
     } else {
@@ -268,7 +277,8 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     void setTarget(w.id);
     setSheet(null);
     setGuideOpen(true);
-    if (map && fix) {
+    setStartedHere(true);
+    if (map && fix && near(w)) {
       map.fitBounds([[Math.min(fix.lng, w.lng), Math.min(fix.lat, w.lat)], [Math.max(fix.lng, w.lng), Math.max(fix.lat, w.lat)]],
         { padding: inSession ? { top: 470, bottom: 140, left: 110, right: 60 } : { top: 130, bottom: 420, left: 110, right: 60 }, maxZoom: 18, duration: 600 });   // clear of the Cast Guide card
     } else map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
@@ -320,7 +330,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
           onFocus={() => setMapTools({ focus: true })} onBack={() => setMapTools({ focus: false })}
           onRange={() => setRangeOpen(true)} onRangeClose={() => setRangeOpen(false)}
           onUseRange={(yd) => { setRangeYd(saveRangeYd(yd)); setRangeOpen(false); }}
-          onStop={() => { setMapTools({ focus: false }); void setTarget(null); }} />
+          onStop={() => { setMapTools({ focus: false }); setStartedHere(false); void setTarget(null); }} />
       )}
 
       {sheet?.kind === "list" && (
@@ -339,7 +349,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
         <DetailSheet w={(sheet.kind === "profile" ? target : byId.get(sheet.id))!} fix={fix} usableFix={usableFix} ageMs={ageMs} denied={denied} rangeYd={rangeYd}
           isTarget={target?.id === (sheet.kind === "profile" ? target?.id : sheet.id)}
           onClose={() => setSheet(null)} onFish={() => fishThis((sheet.kind === "profile" ? target : byId.get(sheet.id))!)}
-          onOpenGuide={() => { setSheet(null); setGuideOpen(true); }}
+          onOpenGuide={() => { setSheet(null); setGuideOpen(true); setStartedHere(true); }}
           onEdit={() => setSheet({ kind: "edit", id: sheet.kind === "profile" ? target!.id : sheet.id, isNew: false })} />
       )}
 
@@ -378,7 +388,7 @@ function GuideHost(p: {
     <>
       {p.focus ? <GuideFocus target={p.target} v={v} rangeYd={p.rangeYd} offline={offline} onRange={p.onRange} onBack={p.onBack} />
         : p.open ? <GuideSheet target={p.target} v={v} rangeYd={p.rangeYd} onFocus={p.onFocus} onStop={p.onStop} onClose={p.onClose} onRange={p.onRange} />
-        : <GuidePill target={p.target} v={v} onOpen={p.onOpen} />}
+        : <GuidePill target={p.target} v={v} onOpen={p.onOpen} onStop={p.onStop} />}
       {p.rangeOpen && <RangeSheet target={p.target} v={v} rangeYd={p.rangeYd} onUse={p.onUseRange} onClose={p.onRangeClose} />}
     </>
   );
