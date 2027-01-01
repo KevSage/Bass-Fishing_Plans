@@ -136,7 +136,7 @@ export function SubHead({ back, onBack, kicker, title, scope }: { back: string; 
 export function ScopeBar({ lakeName, rangeLabel, onLake, onDates }: { lakeName: string; rangeLabel: string; onLake: () => void; onDates: () => void }) {
   return (
     <div className="c2-ins__scope">
-      <button className="c2-ins__lake" onClick={onLake}><Pin size={20} /><span>{lakeName}</span><ChevronDown size={18} /></button>
+      <button className="c2-ins__lake" onClick={onLake}><Pin size={18} /><span>{lakeName}</span><ChevronDown size={14} /></button>
       <button className="c2-ins__dates" onClick={onDates}>{rangeLabel}<ChevronDown size={14} /></button>
     </div>
   );

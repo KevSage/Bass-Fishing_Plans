@@ -271,7 +271,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           {finding.support && <p className="c2-detail__p">{finding.support}</p>}
           <div className="c2-ins__findrow">
             {finding.lure && <span className="c2-ins__findlure"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
-            <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={18} /></button>
+            <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={15} /></button>
           </div>
           <OneDayCheck ctx={ctx} group={finding.group.catches} />
         </section>

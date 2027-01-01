@@ -50,7 +50,7 @@ export function OneDayCheck({ ctx, group }: { ctx: Ctx; group: CatchEntry[] }) {
       <div className="c2-lib__eyebrow">One-day check</div>
       <strong>{b.count === b.of ? `All ${b.of} came on ${day}${sameDay}.` : `${b.count} of these ${b.of} came on ${day}${sameDay}.`}{b.tie ? " Another trip ties." : ""}</strong>
       <div className="c2-row-between">
-        {trip ? <button onClick={() => ctx.push({ kind: "trip", id: trip.id })}>View trip ›</button> : <span />}
+        {trip ? <button onClick={() => ctx.push({ kind: "trip", id: trip.id })}>View trip <Chevron size={15} /></button> : <span />}
         {b.count < b.of && <button onClick={() => ctx.exclude(b.key, label)}>Exclude that trip</button>}
       </div>
     </div>
