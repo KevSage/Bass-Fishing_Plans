@@ -182,6 +182,9 @@
 .c2-sheet-backdrop { position: fixed; inset: 0; z-index: 3000; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; }
 .c2-sheet { width: 100%; max-height: 75%; overflow-y: auto; background: var(--surface); color: var(--text);
   border-radius: var(--r-lg) var(--r-lg) 0 0; padding: 16px var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 18px); }
+/* Sheets drag closed (lib/sheet-drag): a grab handle says so */
+.c2-sheet-backdrop > .c2-sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px;
+  background: rgba(238, 242, 247, 0.22); margin: -6px auto 10px; }
 .c2-sheet__title { font-size: var(--fs-headline); font-weight: 800; margin-bottom: 8px; }
 .c2-sheet__row { display: block; width: 100%; min-height: 54px; padding: 8px 0; text-align: left; border-bottom: 1px solid var(--line); }
 

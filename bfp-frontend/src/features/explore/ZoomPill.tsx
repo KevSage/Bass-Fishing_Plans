@@ -8,7 +8,7 @@
 
 import { useRef, useState } from "react";
 import type mapboxgl from "mapbox-gl";
-import { Crosshair, Layers, Locate } from "@/design/icons";
+import { Frame, Layers, Locate } from "@/design/icons";
 import { isNativePlatform } from "@/lib/platform";
 
 export const DEAD_ZONE_PX = 6;
@@ -92,7 +92,7 @@ export function ZoomPill({ map, onLayers, onLocate, onFit }: { map: mapboxgl.Map
         <span className="c2-zoompill__tick" />
         {zoomShown != null && <span className="c2-zoompill__level" aria-hidden>{zoomShown.toFixed(1)}</span>}
       </div>
-      {onFit && <button className="c2-zoompill__btn" onClick={onFit} aria-label="Fit the lake in view"><Crosshair /></button>}
+      {onFit && <button className="c2-zoompill__btn" onClick={onFit} aria-label="Fit the lake in view"><Frame /></button>}
       <button className="c2-zoompill__btn c2-zoompill__btn--locate" onClick={onLocate} aria-label="Show my location"><Locate /></button>
     </div>
   );
