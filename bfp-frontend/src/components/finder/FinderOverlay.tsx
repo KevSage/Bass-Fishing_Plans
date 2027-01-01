@@ -381,6 +381,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     let heldAt = 0;
     const cancelHold = () => { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; holdStart = null; };
     const standAt = (lngLat: mapboxgl.LngLat) => {
+      if (Date.now() - heldAt < 700) return;   // some phones also send contextmenu for the same hold
       heldAt = Date.now();
       void import("@capacitor/haptics").then((h) => h.Haptics.impact({ style: h.ImpactStyle.Medium })).catch(() => {});
       if (!s.preview) {   // a trip: WaypointsPanel saves a spot here and opens it to name
