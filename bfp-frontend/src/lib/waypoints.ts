@@ -264,9 +264,9 @@ function defaultName(cat: Category): string {
 
 /** "Laydown 3": next number for this type (not counting `exceptId`, the point being named). */
 export function suggestName(cat: Category, exceptId?: string): string {
-  const label = CATEGORIES.find((c) => c.id === cat)?.label || "Waypoint";
+  const label = CATEGORIES.find((c) => c.id === cat)?.label || "Spot";
   const n = Object.values(blob.items).filter((w) => !w.deleted && w.category === cat && w.id !== exceptId).length + 1;
-  return cat === "other" ? `Waypoint ${n}` : `${label} ${n}`;
+  return cat === "other" ? `Spot ${n}` : `${label} ${n}`;
 }
 
 // ---------------------------------------------------------------- sync

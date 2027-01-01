@@ -16,6 +16,12 @@ import UIKit
 /// JS session service drains them when it runs again. While the app is open each
 /// fix is also pushed live as a "fix" event for the instruments.
 ///
+/// Sitting still: a fix is recorded only after moving `distanceFilter` metres, so an
+/// anchored boat used to go silent and look like lost GPS. While the app is open CoreLocation
+/// now reports every position; the ones that haven't moved become a "still" event (the GPS is
+/// good, you're where you were) at most every 4 s, and are never recorded. In the background
+/// CoreLocation filters by distance itself, as before, to spare the battery.
+///
 /// Fix: { ts (ms), lat, lng, acc (m), speed (m/s or -1), course (deg or -1), alt (m) }
 @objc(SessionLocationPlugin)
 public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
@@ -35,6 +41,9 @@ public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
     private var buffer: [[String: Any]] = []
     private var pendingStart: CAPPluginCall?
     private var unsavedCount = 0
+    private var filterM: Double = 3
+    private var lastSent: CLLocation?      // the last position recorded
+    private var lastStill = Date.distantPast
     private let queue = DispatchQueue(label: "clarity.session.location")
 
     private lazy var bufferURL: URL = {
@@ -44,6 +53,9 @@ public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
     }()
 
     override public func load() {
+        let nc = NotificationCenter.default
+        nc.addObserver(self, selector: #selector(wentToBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
+        nc.addObserver(self, selector: #selector(cameBack), name: UIApplication.willEnterForegroundNotification, object: nil)
         // Fixes saved before the app was killed are returned by the next drain().
         if let data = try? Data(contentsOf: bufferURL),
            let saved = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
@@ -60,7 +72,9 @@ public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
             self.manager = m
             m.delegate = self
             m.desiredAccuracy = kCLLocationAccuracyBest
-            m.distanceFilter = call.getDouble("distanceFilter") ?? 3
+            self.filterM = call.getDouble("distanceFilter") ?? 3
+            self.lastSent = nil
+            m.distanceFilter = UIApplication.shared.applicationState == .background ? self.filterM : kCLDistanceFilterNone
             m.activityType = .otherNavigation
             m.pausesLocationUpdatesAutomatically = false
 
@@ -128,6 +142,16 @@ public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
         running = true
     }
 
+    @objc private func wentToBackground() { manager?.distanceFilter = filterM }
+    @objc private func cameBack() { manager?.distanceFilter = kCLDistanceFilterNone }
+
+    /// Worth recording: the first position, a move of `filterM`, or a much better fix of the same place.
+    private func isNews(_ loc: CLLocation) -> Bool {
+        guard let last = lastSent else { return true }
+        if loc.distance(from: last) >= filterM { return true }
+        return last.horizontalAccuracy > 10 && loc.horizontalAccuracy < last.horizontalAccuracy * 0.6
+    }
+
     public func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
         guard let call = pendingStart else { return }
         switch m.authorizationStatus {
@@ -144,8 +168,18 @@ public class SessionLocationPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManag
     }
 
     public func locationManager(_ m: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        let fixes: [[String: Any]] = locations.compactMap { loc in
-            guard loc.horizontalAccuracy >= 0 else { return nil }   // invalid fix
+        let valid = locations.filter { $0.horizontalAccuracy >= 0 }   // negative: invalid fix
+        let moved = valid.filter { loc in
+            guard isNews(loc) else { return false }
+            lastSent = loc
+            return true
+        }
+        if moved.isEmpty, let loc = valid.last, Date().timeIntervalSince(lastStill) >= 4,
+           UIApplication.shared.applicationState == .active {
+            lastStill = Date()
+            notifyListeners("still", data: ["ts": Int64(loc.timestamp.timeIntervalSince1970 * 1000), "acc": loc.horizontalAccuracy])
+        }
+        let fixes: [[String: Any]] = moved.map { loc in
             return [
                 "ts": Int64(loc.timestamp.timeIntervalSince1970 * 1000),
                 "lat": loc.coordinate.latitude,

@@ -28,7 +28,7 @@ import {
 import { getApiBaseUrl } from "@/lib/platform";
 import { getAuth } from "@/lib/nativeAuthStorage";
 import { getLiveWeather, currentWind } from "@/lib/live-weather";
-import { createLocationSource, type Fix, type LocationSource } from "./location-source";
+import { createLocationSource, type Fix, type LocationSource, type Still } from "./location-source";
 import { departure, NO_DEPARTURE, NO_OUTLINE_AWAY_M, type Departure } from "./departure";
 
 // ---------------------------------------------------------------- types
@@ -416,6 +416,18 @@ function isRejected(status: number): boolean {
 }
 
 // ---------------------------------------------------------------- fixes
+/** Anchored or on spot-lock: the position stands, only its age, accuracy and speed change. Nothing
+ *  goes on the track and no distance adds up, so a day at one spot doesn't "travel" on GPS noise. */
+export function onStill(still: Still) {
+  const last = state.lastFix;
+  if (state.status !== "active" || state.preview || !last || still.ts <= last.ts) return;
+  const fix: Fix = { ...last, ts: still.ts, acc: still.acc, speed: 0 };
+  const reading = readingAt(fix);
+  const trace = [...state.trace.filter((t) => fix.ts - t.ts <= TRACE_WINDOW_MS), { ts: fix.ts, depth: showsNumber(reading.state) ? reading.depthFt : null }];
+  state = { ...state, lastFix: fix, reading, trace, speedMph: 0 };
+  emit(true);
+}
+
 function onFix(fix: Fix, live = true) {
   if (state.status !== "active" || (state.preview && !live)) return;
   const prev = state.lastFix;
@@ -621,7 +633,7 @@ export async function startSession(identity: SessionIdentity, at: LatLng): Promi
   anchor = at;
   state = { ...initial(), status: "active", id: uuid(), account: getAccount(), identity, startedAt: now, locationSource: src.kind };
   source = src;
-  const res = await src.start((f) => onFix(f));
+  const res = await src.start((f) => onFix(f), onStill);
   if (!res.ok) {
     source = null;
     state = { ...initial(), error: res.error };
@@ -753,7 +765,7 @@ export async function resumeRecovered(): Promise<StartOutcome> {
   const gapStart = state.lastFix?.ts ?? Date.now();
   set({ recoverable: false, unrecordedMs: state.unrecordedMs + Math.max(0, Date.now() - gapStart), locationSource: src.kind });
   await drainSource();   // fixes the native plugin saved before the app was killed
-  const res = await src.start((f) => onFix(f));
+  const res = await src.start((f) => onFix(f), onStill);
   if (!res.ok) {
     source = null;
     return { ok: false, reason: res.error };

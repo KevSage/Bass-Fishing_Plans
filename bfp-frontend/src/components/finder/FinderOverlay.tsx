@@ -34,7 +34,7 @@ import { setMapTools, useMapTools } from "@/lib/map-tools";
 import { useFishLayers } from "@/lib/fish-layers";
 import { FishTop, type FishStatus } from "@/features/fish/FishTop";
 import { FishDrawer } from "@/features/fish/FishDrawer";
-import { CastRow, NearbyRow, NowBody, NowHead, type NowDepth, type NowState, type Reading as NowReading } from "@/features/fish/FishNow";
+import { CastRow, NearbyRow, NowBody, NoChartCast, NowHead, type NowDepth, type NowState, type Reading as NowReading } from "@/features/fish/FishNow";
 import { BandSheet, CheckSheet, EndTrip, FishSheetFrame, TripSaved, TripSheet, type TripTotals } from "@/features/fish/FishSheets";
 import { centreOffset, fitLake, locateMe, NO_PADDING } from "@/features/fish/fish-map";
 import { useNearbySpot } from "@/features/fish/useNearbySpot";
@@ -727,15 +727,16 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
           {toastText && <div className="c2-fcard is-plain"><span>{toastText}</span></div>}
         </div>
         <FishDrawer
-          head={<NowHead state={state} depth={depth} guiding={guiding} />}
-          peek={guiding ? null : nearby ? <NearbyRow n={nearby} /> : <CastRow compact devPro={devPro} />}
+          head={<NowHead state={state} depth={depth} guiding={guiding} devPro={devPro} />}
+          peek={guiding ? null : nearby ? <NearbyRow n={nearby} /> : state === "nochart" ? null : <CastRow compact devPro={devPro} />}
           body={(expanded) => (
             <NowBody expanded={expanded} state={state} guiding={guiding} preview={s.preview} previewHint={previewHint}
-              noChartText={online ? `No public chart or scans for ${lakeName}.` : "A depth chart couldn't be checked while you're offline."}
+              noChartText={online ? "No depth chart for this lake yet." : "No depth chart on this phone. It will check again when you're online."}
+              lead={<NoChartCast devPro={devPro} />}
               depth={depth} band={s.depthLake ? { on: band.on, range: bandLabel(band), where: readable && !stale ? bandStatus(r.depthFt, band) : null } : null}
               readings={readings} trace={s.trace} notes={notesList}
               offline={online ? (wxAge > 30 && wxTime ? `Weather from ${wxTime}.` : null) : `Catches and spots save on this phone.${wxTime ? ` Weather from ${wxTime}.` : " No weather until you're back online."}`}
-              cast={nearby ? <NearbyRow n={nearby} /> : <CastRow cue={expanded} devPro={devPro} />} onClosePreview={() => void endSession()} />
+              cast={nearby ? <NearbyRow n={nearby} /> : state === "nochart" && !guiding ? null : <CastRow cue={expanded} devPro={devPro} />} onClosePreview={() => void endSession()} />
           )} />
         {nearby && fishUi.frames.length > 0 && fishUi.guideHost && createPortal(<NearbyRow n={nearby} line />, fishUi.guideHost)}
 

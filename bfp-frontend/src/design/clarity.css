@@ -420,6 +420,7 @@
 .c2-fish-top__btn:not(.is-on)[aria-pressed] { color: var(--text); }
 .c2-fish-top__text { flex: 1; min-width: 0; }
 .c2-fish-top__lake { margin: 0; font-size: var(--fs-title3); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c2-fish-top__lake.is-long { font-size: var(--fs-subhead); line-height: 1.15; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .c2-fish-top__status { display: flex; align-items: center; gap: 7px; margin-top: 3px; font-size: var(--fs-footnote); font-weight: 700; white-space: nowrap; color: var(--f-green); }
 .c2-fish-top__status.is-warn { color: var(--f-amber); } .c2-fish-top__status.is-preview { color: var(--f-accent); }
 .c2-fish-top__dot { width: 8px; height: 8px; border-radius: 4px; flex: none; background: currentColor; }
@@ -517,6 +518,13 @@
 .c2-fnow__lure { position: relative; flex: 0 0 86px; height: 46px; overflow: hidden; border-radius: 8px; }
 .c2-fnow__lure > *:not(.c2-lure-example) { width: 100%; height: 100%; object-fit: cover; }
 .c2-lure-example.c2-fnow__luretag { left: 3px; top: 3px; padding: 1px 4px; border-radius: 4px; font-size: 9px; white-space: nowrap; }
+.c2-fnow__state .is-quiet { color: var(--muted); }
+.c2-fnow__lead { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; text-align: left; color: var(--text); }
+.c2-fnow__lead .c2-fnow__lure { flex-basis: 116px; height: 68px; border-radius: 10px; }
+.c2-fnow__lead > span:not(.c2-fnow__lure) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; } .c2-fnow__lead > span > strong { font-size: var(--fs-title2); line-height: 1.15; font-weight: 800; } .c2-fnow__lead > span > span { font-size: var(--fs-headline); color: var(--muted); }
+.c2-fnow__lead > svg { flex: none; color: var(--f-accent); }
+.c2-fnow__how { padding: 10px 0 2px; font-size: var(--fs-headline); line-height: 1.4; }
+.c2-fnow__nochart { display: flex; align-items: center; gap: 8px; margin-top: 14px; } .c2-fnow__nochart svg { flex: none; }
 .c2-fnow__casttext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .c2-fnow__casttext strong { font-size: var(--fs-headline); font-weight: 700; } .c2-fnow__casttext span { font-size: var(--fs-subhead); color: var(--muted); }
 .c2-fnow__cue { margin-top: 6px; font-size: var(--fs-subhead); color: var(--muted); } .c2-fnow__cue button { color: var(--f-accent); font-weight: 800; }

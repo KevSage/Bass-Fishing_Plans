@@ -21,7 +21,7 @@ export function FishTop({ lakeName, status, preview, seconds, following, onLeave
         <ChevronDown size={26} />
       </button>
       <div className="c2-fish-top__text">
-        <h1 className="c2-fish-top__lake">{lakeName}</h1>
+        <h1 className={`c2-fish-top__lake${lakeName.length > 18 ? " is-long" : ""}`}>{lakeName}</h1>
         <div className={`c2-fish-top__status is-${status.tone}`} role="status"><span className="c2-fish-top__dot" />{status.text}</div>
       </div>
       {preview ? <span className="c2-fish-top__norec">No recording</span> : (

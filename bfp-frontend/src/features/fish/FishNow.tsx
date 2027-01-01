@@ -18,7 +18,7 @@ import { setTarget } from "@/lib/waypoints";
 import { LureImage } from "@/features/lures/LureImage";
 import { iconFor } from "@/data/targets";
 import { LURE_CATALOG } from "@/data/lures";
-import { cap } from "@/features/plans/plan-view";
+import { cap, firstCast } from "@/features/plans/plan-view";
 import { Chevron, MapIcon, Pin } from "@/design/icons";
 import { activeSetup, setSetup, useFishPlan } from "./fish-plan";
 import { setFishSheet } from "./fish-ui";
@@ -36,8 +36,40 @@ export type NowState = "ok" | "weak" | "nochart";
 export type Reading = { label: string; short: string; value: string; shortValue: string; onTap?: () => void };
 export type Band = { on: boolean; range: string; where: "in" | "shallower" | "deeper" | null };
 
+/** The plan's active lure and first target, or why there isn't one. */
+function useCast(devPro?: boolean) {
+  const s = useSession();
+  const { status } = useMemberStatus();
+  const pro = !!status?.is_member || (import.meta.env.DEV && !!devPro);
+  const fp = useFishPlan(s.id, s.identity?.lakeName || "", pro);
+  if (!pro || !fp.plan || fp.plan === "error") return { pro, fp, cast: null };
+  const a = activeSetup(fp.plan, fp.setup);
+  return { pro, fp, cast: { ...a, name: (LURE_CATALOG[a.lureId]?.display_name || a.lure).split(" (")[0],
+    how: firstCast(a.which === "secondary" ? fp.plan.secondary : fp.plan.primary, a.target) } };
+}
+
+/** A lake without a chart (most of them): the next cast leads, and the missing chart is one quiet
+ *  line further down (Kevin, Jan 1). Without a plan to show, the title says where you stand. */
+export function NoChartHead({ devPro }: { devPro?: boolean }) {
+  const { cast } = useCast(devPro);
+  if (!cast) return <div className="c2-fnow__state is-plain"><strong>Ready to fish</strong><span className="is-quiet">Save spots and log catches as you go</span></div>;
+  return (
+    <button className="c2-fnow__lead" onClick={() => setFishSheet("plan")} aria-label={`Next cast: ${cast.name}${cast.target ? `, ${cast.target}` : ""}. Open the plan`}>
+      {LURE_CATALOG[cast.lureId] && <span className="c2-fnow__lure"><LureImage id={cast.lureId} finish={cast.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /></span>}
+      <span><strong>{cast.name}</strong>{cast.target && <span>{cap(cast.target)}</span>}</span>
+      <Chevron size={22} />
+    </button>
+  );
+}
+/** How to work it, under the leading cast; else the row that offers a plan. */
+export function NoChartCast({ devPro }: { devPro?: boolean }) {
+  const { cast } = useCast(devPro);
+  if (!cast) return <CastRow devPro={devPro} />;
+  return cast.how ? <p className="c2-fnow__how">{cast.how}</p> : null;
+}
+
 /** The first line. While guiding, the Cast Guide's own line is above it and depth steps back. */
-export function NowHead({ state, depth, guiding }: { state: NowState; depth: NowDepth; guiding: boolean }) {
+export function NowHead({ state, depth, guiding, devPro }: { state: NowState; depth: NowDepth; guiding: boolean; devPro?: boolean }) {
   if (guiding) {
     return (
       <div className="c2-fnow__chartrow">
@@ -47,7 +79,7 @@ export function NowHead({ state, depth, guiding }: { state: NowState; depth: Now
     );
   }
   if (state === "weak") return <div className="c2-fnow__state is-warn"><Signal /><strong>Position uncertain</strong></div>;
-  if (state === "nochart") return <div className="c2-fnow__state is-warn"><MapIcon size={26} /><strong>No depth chart</strong></div>;
+  if (state === "nochart") return <NoChartHead devPro={devPro} />;
   if (!depth.unit) return <div className="c2-fnow__state is-plain"><strong>{depth.big === "Dry" ? "Dry at today's lake level" : depth.label}</strong>{depth.source && <span>{depth.source}</span>}</div>;
   const tone = depth.tone === "warn" ? " is-warn" : depth.tone === "muted" ? " is-muted" : "";
   return (
@@ -67,7 +99,7 @@ const Signal = () => (
 export function NowBody(p: {
   expanded: boolean; state: NowState; guiding: boolean; preview: boolean; previewHint: boolean; noChartText: string;
   depth: NowDepth; band: Band | null; readings: Reading[]; trace: TracePoint[]; notes: string[]; offline: string | null;
-  cast: ReactNode; onClosePreview: () => void;
+  cast: ReactNode; /** No chart: how to work the cast that leads. */ lead?: ReactNode; onClosePreview: () => void;
 }) {
   const range = [p.depth.nearby, p.depth.note].filter(Boolean).join(" · ");
   return (
@@ -76,7 +108,7 @@ export function NowBody(p: {
         <div className="c2-fnow__hint"><Hand /><div><strong>Press and hold to stand there</strong><span>Tap the water to read its depth</span></div></div>
       )}
       {p.state === "weak" && <p className="c2-fnow__copy">Depth here and Cast Guide are paused.<span>{p.band ? "Tap the map to check a charted point." : "They come back with a better fix."}</span></p>}
-      {p.state === "nochart" && !p.guiding && <p className="c2-fnow__copy">{p.noChartText}<span>You can still save spots and log catches.</span></p>}
+      {p.state === "nochart" && !p.guiding && p.lead}
       {p.state === "ok" && !p.guiding && (
         <div className="c2-lib__eyebrow c2-fnow__at">{p.preview ? "At the preview spot" : "At your position"}{range && <span> · {range}</span>}</div>
       )}
@@ -99,6 +131,7 @@ export function NowBody(p: {
           </button>
         ))}
       </div>
+      {p.state === "nochart" && !p.guiding && <p className="c2-fsheet__meta c2-fnow__nochart"><MapIcon size={18} />{p.noChartText}</p>}
       {p.offline && <p className="c2-fsheet__meta c2-fnow__offline">{p.offline}</p>}
       <div data-fd-middle>
         {p.cast}
@@ -128,10 +161,7 @@ export function NearbyRow({ n, line }: { n: Nearby; line?: boolean }) {
 
 /** The next cast: the plan's active lure and first target (Pro). The whole row opens the plan. */
 export function CastRow({ compact, cue, devPro }: { compact?: boolean; cue?: boolean; devPro?: boolean }) {
-  const s = useSession();
-  const { status } = useMemberStatus();
-  const pro = !!status?.is_member || (import.meta.env.DEV && !!devPro);
-  const fp = useFishPlan(s.id, s.identity?.lakeName || "", pro);
+  const { pro, fp } = useCast(devPro);
   if (!pro) return null;
   if (!fp.plan || fp.plan === "error") {
     if (fp.rows && fp.rows.length > 0) return null;     // the plan is still loading
