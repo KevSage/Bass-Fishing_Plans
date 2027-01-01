@@ -372,8 +372,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     followedRef.current = following;
   }, [map, visible, s.lastFix, follow, mode, running]);
 
-  // Manual pan stops following; taps show depth there. Preview (Kevin, Jan 1): the map pans freely and
-  // "you" stay put; press and hold the map to stand there. Nothing follows the map centre.
+  // Manual pan stops following; taps show depth there (Kevin, Jan 1: tap = depth). Press and hold:
+  // in a preview, stand there (the map pans freely, "you" stay put); on a trip, save a spot there.
   useEffect(() => {
     if (!map || !visible) return;
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
@@ -382,15 +382,19 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     const cancelHold = () => { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; holdStart = null; };
     const standAt = (lngLat: mapboxgl.LngLat) => {
       heldAt = Date.now();
-      setPreviewPoint({ lat: lngLat.lat, lng: lngLat.lng });
       void import("@capacitor/haptics").then((h) => h.Haptics.impact({ style: h.ImpactStyle.Medium })).catch(() => {});
+      if (!s.preview) {   // a trip: WaypointsPanel saves a spot here and opens it to name
+        setMapTools({ holdSpot: { lat: lngLat.lat, lng: lngLat.lng, n: heldAt } });
+        return;
+      }
+      setPreviewPoint({ lat: lngLat.lat, lng: lngLat.lng });
       setPreviewHint(false);
       lsSet(LS_PREVIEW_HINT, "1");
     };
     const onDrag = () => { setFollow(false); cancelHold(); };
     const onTouchStart = (e: mapboxgl.MapTouchEvent) => {
       cancelHold();
-      if (!s.preview || e.originalEvent.touches.length !== 1) return;
+      if (e.originalEvent.touches.length !== 1 || waypointAt(map, e.point)) return;
       const at = e.lngLat;
       holdStart = { x: e.point.x, y: e.point.y };
       holdTimer = setTimeout(() => { holdTimer = null; standAt(at); }, HOLD_MS);
@@ -399,7 +403,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       if (!holdStart) return;
       if (e.originalEvent.touches.length !== 1 || Math.hypot(e.point.x - holdStart.x, e.point.y - holdStart.y) > HOLD_SLOP_PX) cancelHold();
     };
-    const onContext = (e: mapboxgl.MapMouseEvent) => { if (s.preview) standAt(e.lngLat); };   // mouse: right-click
+    const onContext = (e: mapboxgl.MapMouseEvent) => standAt(e.lngLat);   // mouse: right-click
     const onTap = (e: mapboxgl.MapMouseEvent) => {
       if (Date.now() - heldAt < 700) return;   // the end of a hold isn't a tap
       if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints

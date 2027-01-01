@@ -13,9 +13,10 @@ export type MapToolsState = {
   waypointsNonce: number;  // bump = open the waypoint list
   focus: boolean;          // Cast Guide full screen
   follow: boolean;         // Fish Mode: the map follows your position (off after you pan or Fit lake)
+  holdSpot: { lat: number; lng: number; n: number } | null;   // Fish Mode: press-and-hold on a trip = save a spot here
 };
 
-let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false, follow: true };
+let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false, follow: true, holdSpot: null };
 const listeners = new Set<() => void>();
 
 export function getMapTools(): MapToolsState {

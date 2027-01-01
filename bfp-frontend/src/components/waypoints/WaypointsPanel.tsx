@@ -74,7 +74,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   const [rangeYd, setRangeYd] = useState(loadRangeYd);
   const [notice, setNotice] = useState<string | null>(null);
   const sim = useSimPosition();
-  const { waypointsNonce, focus } = useMapTools();
+  const { waypointsNonce, focus, holdSpot } = useMapTools();
   const hiddenTypes = useHiddenTypes();
   const [hl, setHl] = useState<string | null>(null);   // highlighted waypoint (picked in the list / tapped)
   const [guideOpen, setGuideOpen] = useState(true);    // compact Cast Guide sheet vs the pill
@@ -153,6 +153,15 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   useEffect(() => () => {
     if (map) removeWaypointLayers(map);
   }, [map]);
+
+  // Press and hold the map on a trip (FinderOverlay) -> a new spot there, open to name; Cancel removes it
+  useEffect(() => {
+    if (!holdSpot || !inSession || placing) return;
+    setMapTools({ holdSpot: null });
+    void createWaypoint({ lat: holdSpot.lat, lng: holdSpot.lng, source: "manual" })
+      .then((w) => { setHl(w.id); setSheet({ kind: "edit", id: w.id, isNew: true }); })
+      .catch(() => setNotice("Couldn't save that spot. Try again."));
+  }, [holdSpot?.n]);
 
   // Tap a dot -> details (+ highlight).
   useEffect(() => {
