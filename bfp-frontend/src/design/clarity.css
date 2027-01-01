@@ -401,10 +401,10 @@
 .c2.c2-fish, .c2.c2-fish-top, .c2.c2-fcards, .c2.c2-ffollow, .c2.c2-fp, .c2.c2-fended, .c2.c2-fsheet-backdrop, .c2.c2-fend { min-height: 0; }
 .c2.c2-fish, .c2.c2-fcards, .c2.c2-ffollow { background: none; }
 .c2.c2-fish-top { background: linear-gradient(rgba(8, 15, 24, 0.97), rgba(8, 15, 24, 0.92)); }
-.c2-fsheet, .c2-fended, .c2-fp { --lib-accent: #39BFFF; --lib-line: #233444; --lib-card: #111C28; }
+.c2-fsheet, .c2-fended, .c2-fp, .c2-fish-dock { --lib-accent: #39BFFF; --lib-line: #233444; --lib-card: #111C28; }
 .c2-fish-backdrop { z-index: 3000; }
 
-.c2-fish-top { position: fixed; z-index: 31; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter) 10px;
+.c2-fish-top { position: fixed; z-index: 31; left: 0; right: 0; top: 0; min-height: var(--ftop); box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 10px) var(--gutter) 10px;
   display: flex; align-items: flex-start; gap: 12px; background: linear-gradient(rgba(8, 15, 24, 0.96), rgba(8, 15, 24, 0.9)); border-bottom: 1px solid rgba(238, 242, 247, 0.06); }
 .c2-fish-top::after { content: ""; position: absolute; right: 0; top: 0; width: 70%; height: 100%; pointer-events: none; opacity: 0.35;
   background: url("../assets/lake-contours.svg") right top / 420px auto no-repeat; }
@@ -434,7 +434,7 @@
 .c2-fish-dock__shutter { justify-self: center; width: 72px; height: 72px; border-radius: 36px; display: flex; align-items: center; justify-content: center;
   color: #04121D; background: var(--f-accent); box-shadow: 0 0 0 6px rgba(57, 191, 255, 0.14); }
 .c2-fish-dock__shutter:active { transform: scale(0.96); }
-.c2-fish-dock.is-preview { display: flex; gap: 12px; padding: 10px var(--gutter) calc(env(safe-area-inset-bottom, 0px) + 6px); height: auto; }
+.c2-fish-dock.is-preview { display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 0 var(--gutter) env(safe-area-inset-bottom, 0px); }
 .c2-fish-dock.is-preview .c2-btn { flex: 1; margin: 0; min-height: 52px; }
 .c2-fish-notice { position: fixed; z-index: 32; left: var(--gutter); right: 86px; top: calc(var(--ftop) + 12px);
   padding: 10px 14px; border-radius: 14px; font-size: var(--fs-subhead); color: var(--f-amber); background: rgba(10, 18, 27, 0.95); border: 1px solid var(--f-line); }
@@ -455,7 +455,9 @@
 /* the panel (Map · Hybrid · Instruments) */
 .c2-fp { position: fixed; z-index: 30; left: 0; right: 0; bottom: var(--fdock); padding: 6px var(--gutter) 12px; color: var(--text);
   background: var(--f-panel); border-radius: 24px 24px 0 0; border-top: 1px solid rgba(238, 242, 247, 0.08); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4); }
-.c2-fp.is-instruments { top: var(--ftop); border-radius: 0; background: #080F18; overflow-y: auto; padding-top: 12px; box-shadow: none; border-top: 0; }
+.c2-fp.is-instruments { top: var(--ftop); border-radius: 0; background: #080F18; overflow-y: auto; padding-top: 6px; box-shadow: none; border-top: 0; }
+.c2-fp:not(.is-dragging) { transition: transform 0.18s ease-out, padding-bottom 0.18s ease-out; }
+.c2-fp:not(.is-instruments), .c2-fp.is-instruments .c2-fp__modes { touch-action: none; }   /* drags change the stop, not the page */
 .c2-fp__handle { display: flex; justify-content: center; padding: 4px 0 10px; touch-action: none; }
 .c2-fp__handle span { width: 44px; height: 5px; border-radius: 3px; background: #33475A; }
 .c2-fp__modes { background: #13212F; padding: 5px; border-radius: 16px; }
@@ -498,8 +500,9 @@
 .c2-fp__plan { display: flex; align-items: center; gap: 10px; }
 .c2-fp__plan.is-empty { justify-content: space-between; width: 100%; color: var(--muted); font-size: var(--fs-subhead); }
 .c2-fp__link { color: var(--f-accent); font-weight: 800; }
-.c2-fp__lure { flex: 0 0 76px; height: 46px; display: block; }
-.c2-fp__lure > * { width: 100%; height: 100%; object-fit: cover; }
+.c2-fp__lure { flex: 0 0 76px; height: 46px; display: block; position: relative; overflow: hidden; border-radius: 10px; }
+.c2-fp__lure > *:not(.c2-lure-example) { width: 100%; height: 100%; object-fit: cover; }
+.c2-lure-example.c2-fp__luretag { left: 3px; top: 3px; padding: 1px 4px; border-radius: 4px; font-size: 9px; white-space: nowrap; }
 .c2-fp__plantext { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; color: var(--text); }
 .c2-fp__plantext strong { font-size: var(--fs-headline); font-weight: 800; }
 .c2-fp__plantext span { font-size: var(--fs-subhead); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
