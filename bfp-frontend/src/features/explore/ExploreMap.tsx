@@ -160,7 +160,7 @@ function onWater(p: { lat: number; lng: number; lake_id?: string | null }, w: Wa
   return Math.sqrt(dx * dx + dy * dy) < 1.5;
 }
 
-export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Detent } = {}) {
+export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: Detent } = {}) {
   const navigate = useNavigate();
   const s = useMyWaters();
   const discovery = useDiscovery();
@@ -213,7 +213,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const key = waterKey(w);
     setSel({ kind: "water", water: w, key });
     setDetent(firstDetent.current);
-    firstDetent.current = "middle";          // every selection opens with both fishing actions showing
+    // Every selection opens collapsed: name, place and conditions; pull up for Tie this on and the
+    // fishing actions (Kevin, Jan 1 2027: opening at the middle height showed too much).
+    firstDetent.current = "collapsed";
     setNotice(null);
     ss.set(CLEARED_KEY, null);
     remember(w);

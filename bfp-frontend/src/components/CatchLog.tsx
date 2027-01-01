@@ -69,7 +69,7 @@ import { useCatchVideos } from "@/lib/highlights/catch-videos";
 import { AddFirstMedia, AddMediaSheet, CatchMediaViewer, CatchPinCard, ManageMedia, MediaBadge, useCatchMedia } from "@/features/highlights/CatchMedia";
 import { AddVideoButton, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
 import { canAddClips as canAddMedia } from "@/lib/highlights/native";
-import { VideoHighlight, type PickedPhoto } from "@/lib/highlights/native";
+import { VideoHighlight, type PickedPhoto, type PickedVideo } from "@/lib/highlights/native";
 import { enqueuePhotos } from "@/lib/highlights/queue";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
@@ -82,7 +82,7 @@ import contoursUrl from "@/assets/lake-contours.svg";
 import { LureChooser, QuickSetup } from "@/features/catches/LureChooser";
 import lureColorsGuide from "@/data/lure-colors-guide.json";
 import { localDateKey } from "@/lib/catch-dates";
-import type { EditedClip } from "@/features/highlights/ClipEditor";
+import { ClipEditor, type EditedClip } from "@/features/highlights/ClipEditor";
 // IMPORT CAPACITOR CAMERA FOR NATIVE iOS/Android
 import {
   capturePhoto,
@@ -3022,6 +3022,8 @@ export function CatchFormView({
   const d2 = (iso: string) => { const x = new Date(iso); return `${x.toLocaleDateString("en-US", { month: "short", day: "numeric" })} · ${formatCatchTime(iso)}`; };
   const canAddClipsHere = canAddClips();
   const addClip = (c: EditedClip) => { setClips((l) => [...l, c]); applyVideoMeta(c); };
+  // Filmed from the Camera tab: open the trimmer straight away (lib/capture pendingVideo)
+  const [filmed, setFilmed] = useState<PickedVideo | null>(() => (!entry?.id && canAddClipsHere ? (entry as any)?.pendingVideo ?? null : null));
   const clipContext = () => catchLine({ species: getSpeciesLabel(species), weight: weight ? parseFloat(weight) : null, lure: lure ? formatLureName(lure) : null, date: localDateString(new Date(caughtAt)) });
 
   // ---- Log a catch (Dec 31 2026, ChatGPT catch boards 01–04 and 12): photo card, then lure · weight ·
@@ -3172,6 +3174,12 @@ export function CatchFormView({
             </div>
           )}
         </>
+      )}
+
+      {filmed && (
+        <ClipEditor picked={filmed} context={clipContext()} photoTime={caughtAt}
+          onCancel={() => { void VideoHighlight.remove({ paths: [filmed.path] }).catch(() => {}); setFilmed(null); }}
+          onDone={(c) => { setFilmed(null); addClip(c); }} />
       )}
 
       {/* Video (Pro, iOS): on the photo step, not folded under More details (Kevin, Dec 31). A video-only

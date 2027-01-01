@@ -26,8 +26,16 @@ export type ShareRenderSpec = {
 /** An extra photo: a new upright JPEG (≤2048 px) in the app's own folder, without the original's metadata. */
 export type PickedPhoto = { path: string; webPath: string; width: number; height: number; bytes: number };
 
+/** The Camera tab: the system camera (Photo and Video modes when `video`). A photo is a JPEG in our
+ *  sources folder (read it, then remove it); a video is ready for the trimmer like a picked one. */
+export type CapturedMedia =
+  | { cancelled: true }
+  | { kind: "photo"; path: string; webPath: string }
+  | ({ kind: "video" } & PickedVideo);
+
 interface VideoHighlightPlugin {
   pickVideo(): Promise<PickedVideo | { cancelled: true }>;
+  captureMedia(o: { video: boolean }): Promise<CapturedMedia>;
   pickPhotos(o: { limit: number }): Promise<{ photos: PickedPhoto[] }>;
   thumbnails(o: { path: string; count: number; height: number }): Promise<{ webPaths: string[] }>;
   exportClip(o: { id: string; path: string; start: number; end: number; audio: boolean; cover: number }): Promise<ExportedClip>;
