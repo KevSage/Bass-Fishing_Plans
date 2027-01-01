@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import mapboxgl from "mapbox-gl";
+import { bestFive, sizeText } from "@/lib/bag";
 import { addLit } from "@/lib/map-lit";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
@@ -263,7 +264,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     if (seenCatches.current) {
       const fresh = tripCatches.find((e) => !seenCatches.current!.has(e.id));
       if (fresh) {
-        const w = Number(fresh.weight) > 0 ? `${Number(fresh.weight).toFixed(2)} lb` : null;
+        const w = sizeText(fresh);
         const sp = fresh.species ? fresh.species.charAt(0).toUpperCase() + fresh.species.slice(1) : "Bass";
         const lure = fresh.lure ? fresh.lure.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
         setSaved({ text: `Catch saved${w ? ` · ${w}` : ""}`, sub: [sp, lure].filter(Boolean).join(" · "), until: Date.now() + 6000 });
@@ -683,6 +684,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       const sid = s.id;
       return (
         <TripSaved lake={lakeName} seconds={d.recorded_s} distanceMi={s.distanceM / 1609.34} fish={totals.fish} weighed={totals.weighed} bagLb={totals.bagLb}
+          bag={tripCatches.length > 1 ? [bestFive(tripCatches, "weight"), bestFive(tripCatches, "length")].filter(Boolean).join(" · ") || null : null}
           mapUrl={routeMapUrl({ segments: segs.filter((x) => x.length >= 2), pins })} hasRoute={segs.some((x) => x.length >= 2)}
           syncing={!online || s.pendingSync > 0}
           extra={<>

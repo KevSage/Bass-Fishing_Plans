@@ -201,6 +201,8 @@ export function CheckSheet({ chartFt, canSave, reason, onSave, onClose }: {
 
 export function TripSaved(p: {
   lake: string; seconds: number; distanceMi: number; fish: number; weighed: number; bagLb: number;
+  /** Best five, by weight and by inches: "14.25 lb · 71¼ in". */
+  bag?: string | null;
   mapUrl: string | null; hasRoute: boolean; syncing: boolean; onRecap: () => void; onDone: () => void; extra?: ReactNode;
 }) {
   return (
@@ -225,6 +227,7 @@ export function TripSaved(p: {
           {p.fish === 0 ? `Your ${p.hasRoute ? "route and fishing time are" : "fishing time is"} in Journal. Trips with no catches count toward your fishing hours.`
             : `${p.weighed ? `${p.weighed === p.fish ? "All" : p.weighed} weighed. ` : ""}Your ${p.hasRoute ? "route, " : ""}catches and plan are in Journal.`}
         </p>
+        {p.bag && <p className="c2-fsheet__note">Best five: <strong>{p.bag}</strong></p>}
         {p.extra}
         <button className="c2-btn c2-ins__primary" onClick={p.onRecap}>View trip recap</button>
         <button className="c2-btn c2-ins__secondary" onClick={p.onDone}>Done</button>

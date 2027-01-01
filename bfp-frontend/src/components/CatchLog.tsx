@@ -96,6 +96,7 @@ import { LocationSearch } from "@/components/LocationSearch";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 // IMPORT FORM DRAFT UTILITIES
 import { saveCatchFormDraft, loadCatchFormDraft, loadCatchFormDraftAsync, clearCatchFormDraft } from "@/lib/form-draft";
+import { bestFive, inches, isBest, lengthOf, sizeText } from "@/lib/bag";
 // IMPORT NAVIGATION
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -532,34 +533,6 @@ function formatCoord(lat: number, lng: number): string {
 
 function formatLureName(value: string): string {
   return lureDisplayName(value);   // lures by their catalogue name; colours in title case
-}
-
-function isPersonalBest(entry: CatchEntry, allEntries: CatchEntry[]): boolean {
-  if (!entry.weight) return false;
-  const species = entry.species || "largemouth";
-  const sameSpeciesWithWeight = allEntries.filter(
-    (c) => (c.species || "largemouth") === species && c.weight,
-  );
-
-  // Need at least 2 catches to compare (including this one)
-  if (sameSpeciesWithWeight.length < 2) return false;
-
-  // Find the max weight among ALL catches of this species
-  const maxWeight = Math.max(...sameSpeciesWithWeight.map((c) => Number(c.weight)));
-
-  // This is PB only if it equals the max (handles ties - first catch wins)
-  const entryWeight = Number(entry.weight);
-  if (entryWeight < maxWeight) return false;
-
-  // If tied for max, only the earliest catch gets PB
-  const maxCatches = sameSpeciesWithWeight.filter(c => Number(c.weight) === maxWeight);
-  if (maxCatches.length === 1) return true;
-
-  // Multiple catches with same max weight - earliest one is PB
-  const sorted = maxCatches.sort((a, b) =>
-    new Date(a.caughtAt).getTime() - new Date(b.caughtAt).getTime()
-  );
-  return sorted[0].id === entry.id;
 }
 
 function getSpeciesLabel(species?: BassSpecies): string {
@@ -1593,7 +1566,7 @@ export function CatchLogModal(props: CatchLogModalProps) {
  *  catch is waiting to sync; it's durably written either way. */
 function CatchSavedView({ entry, lake, onBack, onAnother }: { entry: CatchEntry; lake: string; onBack: () => void; onAnother: () => void }) {
   const photo = entry.imageData || entry.photoUrl || entry.videoPoster || null;
-  const w = Number(entry.weight) > 0 ? `${Number(entry.weight).toFixed(2)} lb · ` : "";
+  const w = sizeText(entry) ? `${sizeText(entry)} · ` : "";
   return (
     <div className="c2 c2-cform">
       <header className="c2-lib__head">
@@ -1647,7 +1620,7 @@ const FishGlyphSmall = () => <FishGlyph size={22} />;
 
 // Catch log (Dec 31 2026, ChatGPT catch boards 05 and 07–11): days of catches on this lake with the
 // day's count and bag (weighed fish only, "2 of 3 weighed"), Log a catch, +1 fish with the current
-// lure and species, the confirmation card (Undo · Add a photo · Add weight), offline and syncing.
+// lure and species, the confirmation card (Undo · Add a photo · Add size), offline and syncing.
 export function CatchListView(props: CatchListViewProps) {
   const { catches, lakeCatches, allEntries, activeLake, onSelectCatch, onAddNew, onEdit, onQuickAdd, onDelete, onClose, onSync, hasOffline } = props;
   const [days, setDays] = React.useState(3);
@@ -1684,9 +1657,8 @@ export function CatchListView(props: CatchListViewProps) {
     return k === todayKey ? `Today · ${label}` : label;
   };
   const daySummary = (list: CatchEntry[]) => {
-    const weighed = list.filter((c) => Number(c.weight) > 0);
-    const bag = Math.round(weighed.reduce((t, c) => t + Number(c.weight), 0) * 100) / 100;
-    return `${list.length} fish · ${weighed.length ? `${bag.toFixed(2)} lb bag` : "No weights yet"}`;
+    const bag = bestFive(list, "weight") ?? bestFive(list, "length");   // a bag is your best five
+    return `${list.length} fish · ${bag ? `${bag} bag` : "No sizes yet"}`;
   };
 
   const plusOne = async () => {
@@ -1748,7 +1720,7 @@ export function CatchListView(props: CatchListViewProps) {
               </div>
               <div className="c2-row-between" style={{ marginTop: 10 }}>
                 <button className="c2-cdx__link" onClick={() => onEdit?.(quickEntry)}>Add a photo</button>
-                <button className="c2-cdx__link" onClick={() => onEdit?.(quickEntry)}>Add weight</button>
+                <button className="c2-cdx__link" onClick={() => onEdit?.(quickEntry)}>Add size</button>
               </div>
             </div>
           )}
@@ -1792,9 +1764,9 @@ export function CatchListView(props: CatchListViewProps) {
                       </span>
                     </button>
                     <span className="c2-clog__right">
-                      {Number(c.weight) > 0
-                        ? <button className="c2-clog__weight" onClick={() => onSelectCatch(c)}>{Number(c.weight).toFixed(2)} lb</button>
-                        : <button className="c2-clog__addw" onClick={() => (onEdit ? onEdit(c) : onSelectCatch(c))}>Add weight</button>}
+                      {sizeText(c)
+                        ? <button className="c2-clog__weight" onClick={() => onSelectCatch(c)}>{sizeText(c)}</button>
+                        : <button className="c2-clog__addw" onClick={() => (onEdit ? onEdit(c) : onSelectCatch(c))}>Add size</button>}
                       {c.isOffline && <small>{syncing ? "Syncing" : "Offline"}</small>}
                     </span>
                     <button className="c2-clog__chev" onClick={() => onSelectCatch(c)} aria-label="Catch details"><Chevron size={20} color="var(--muted)" /></button>
@@ -1847,7 +1819,8 @@ export function CatchDetailView({
 }: CatchDetailViewProps & { backLabel?: string }) {
   // Catch details (Dec 31 2026, ChatGPT screens 13–17). Deleting asks here (Cancel is the default),
   // so callers delete without asking again.
-  const isPB = isPersonalBest(entry, allEntries);
+  const isPB = isBest(entry, allEntries, "weight");
+  const isLongest = isBest(entry, allEntries, "length");
   const [sharing, setSharing] = React.useState(false);
   const [askDelete, setAskDelete] = React.useState(false);
   const [lureOpen, setLureOpen] = React.useState(false);
@@ -1880,7 +1853,8 @@ export function CatchDetailView({
   const month = d.getMonth();
   const season = month >= 2 && month <= 4 ? "Spring" : month <= 7 && month >= 5 ? "Summer" : month >= 8 && month <= 10 ? "Fall" : "Winter";
   const speciesName = `${getSpeciesLabel(entry.species)} bass`;
-  const sub = [speciesName, entry.length ? `${entry.length} in` : null].filter(Boolean).join(" · ");
+  const length = lengthOf(entry);
+  const sub = [speciesName, length != null ? inches(length) : null].filter(Boolean).join(" · ");
   const weight = entry.weight ? Number(entry.weight) : null;
   const time = formatCatchTime(entry.caughtAt);
   const dayShort = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -1910,10 +1884,10 @@ export function CatchDetailView({
   const headline = (
     <div className="c2-cdx__head">
       <div>
-        <strong className="c2-cdx__weight">{weight ? `${weight.toFixed(2)} lb` : speciesName}</strong>
-        {weight ? <span className="c2-cdx__sub">{sub}</span> : entry.length ? <span className="c2-cdx__sub">{entry.length} in</span> : null}
+        <strong className="c2-cdx__weight">{sizeText(entry) ?? speciesName}</strong>
+        {weight ? <span className="c2-cdx__sub">{sub}</span> : length != null ? <span className="c2-cdx__sub">{speciesName}</span> : null}
       </div>
-      {isPB ? <span className="c2-cdx__pb">☆ Personal best</span> : <span className="c2-cdx__season">{season}</span>}
+      {isPB || isLongest ? <span className="c2-cdx__pb">☆ {isPB && isLongest ? "Heaviest and longest" : isPB ? "Personal best" : "Your longest"}</span> : <span className="c2-cdx__season">{season}</span>}
     </div>
   );
 
@@ -1942,7 +1916,7 @@ export function CatchDetailView({
             ? <div className="c2-cdx__media"><CatchMediaViewer media={media} canEdit={canAdd} onAdd={() => setAdding("menu")} context={mediaContext} photoTime={entry.caughtAt} label="Photos and videos" /></div>
             : <div className="c2-cdx__photo"><img src={photo!} alt="" /></div>}
           <div className="c2-cdx__pad">{headline}</div>
-          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
+          {weight || length != null ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight or length</button></div>}
           <div className="c2-cdx__pad">
             {lureRow}
             {manageable && media.slides.length > 0 && (
@@ -1959,13 +1933,13 @@ export function CatchDetailView({
         <>
           <div className="c2-cdx__pad"><AddFirstMedia onAdd={(w) => setAdding(w)} /></div>
           <div className="c2-cdx__pad">{headline}</div>
-          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
+          {weight || length != null ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight or length</button></div>}
           <div className="c2-cdx__pad">{lureRow}</div>
         </>
       ) : (
         <>
           <div className="c2-cdx__pad">{headline}</div>
-          {weight ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight</button></div>}
+          {weight || length != null ? null : canEdit && <div className="c2-cdx__pad"><button className="c2-btn c2-ins__secondary c2-cdx__addw" onClick={onEdit}>Add weight or length</button></div>}
           {hasLure && <div className="c2-cdx__lurehero"><LureImage id={lureId} finish={entry.color} decorative={false} className="c2-cdx__lureimg" tagClassName="c2-lure-example c2-cd__herotag" /></div>}
           <div className="c2-cdx__pad">{lureRow}</div>
         </>
@@ -2069,8 +2043,8 @@ export function CatchDetailView({
       {sharing && (
         <ShareCatch onClose={() => setSharing(false)} facts={{
           photo, lurePicture: !photo && hasLure ? lurePic : null,
-          weight, species: speciesName, lure: entry.lure ? formatLureName(entry.lure) : null, color: entry.color ? formatLureName(entry.color) : null,
-          day: dayShort, personalBest: isPB, lake: publicLake || null,
+          weight, length: lengthOf(entry), species: speciesName, lure: entry.lure ? formatLureName(entry.lure) : null, color: entry.color ? formatLureName(entry.color) : null,
+          day: dayShort, personalBest: isPB, longest: isLongest, lake: publicLake || null,
           waterF: entry.waterTemp ?? null, wind: entry.windSpeed != null ? [entry.windDir, `${Math.round(entry.windSpeed)} mph`].filter(Boolean).join(" ") : null,
         }} />
       )}
@@ -3211,6 +3185,12 @@ export function CatchFormView({
           <input className="c2-cform__num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Add weight" aria-label="Weight in pounds" />
           <span className="c2-acct-row__value">lb</span>
         </label>
+        <label className="c2-acct-row">
+          <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 8h19v8h-19zM7 8v3.5M11 8v5M15 8v3.5" /></svg></span>
+          <span className="c2-acct-row__label">Length</span>
+          <input className="c2-cform__num" inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Nose to tail" aria-label="Length in inches, nose to tail" />
+          <span className="c2-acct-row__value">in</span>
+        </label>
         <button type="button" className="c2-acct-row" onClick={() => setChoosingSpecies(true)}>
           <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M3 9c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /><path d="M3 15c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0" /></svg></span>
           <span className="c2-acct-row__label">{species ? getSpeciesLabel(species) : "Species"}</span>
@@ -3222,7 +3202,7 @@ export function CatchFormView({
       <button type="button" className="c2-acct-row c2-cform__more" onClick={() => setShowMore(!showMore)} aria-expanded={showMore}>
         <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="4" y="4" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1" /></svg></span>
         <span className="c2-acct-row__label">More details</span>
-        <span className="c2-acct-row__value">Length, location, notes</span>
+        <span className="c2-acct-row__value">Color, location, notes</span>
         <ChevronDown size={18} color="var(--muted)" style={{ transform: showMore ? "rotate(180deg)" : undefined }} />
       </button>
 
@@ -3236,11 +3216,6 @@ export function CatchFormView({
                 {COLOR_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
               <Chevron size={18} color="var(--muted)" />
-            </label>
-            <label className="c2-acct-row">
-              <span className="c2-acct-row__label">Length</span>
-              <input className="c2-cform__num" inputMode="decimal" value={length} onChange={(e) => setLength(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Add" aria-label="Length in inches" />
-              <span className="c2-acct-row__value">in</span>
             </label>
             <div className="c2-acct-row c2-cform__timerow">
               <span className="c2-acct-row__label">Catch time</span>
@@ -3644,7 +3619,7 @@ export function injectCatchPinStyles(): void {
 /** A catch pin's compact card (ChatGPT media boards 22–23): the catch's media and key facts over the
  *  map; Open catch shows the full card. */
 export function CatchPinSheet({ entry, onOpen, onClose }: { entry: CatchEntry; onOpen: () => void; onClose: () => void }) {
-  const w = Number(entry.weight) > 0 ? `${Number(entry.weight).toFixed(2)} lb` : null;
+  const w = sizeText(entry);
   const day = new Date(entry.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return (
     <CatchPinCard key={entry.id} title={[getSpeciesLabel(entry.species), w].filter(Boolean).join(" · ")}

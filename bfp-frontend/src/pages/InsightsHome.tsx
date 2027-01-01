@@ -9,6 +9,7 @@
 // stack; Back restores the page and scroll. Lake and date filters apply everywhere. History and
 // Journey are free; analysis is Pro (Kevin, Dec 31: "keep Journey free, sell the next decision").
 
+import { inches, lengthOf, longest, sizeText } from "@/lib/bag";
 import { MediaBadge } from "@/features/highlights/CatchMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -155,6 +156,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   const finding = useMemo(() => (ready.ok ? leadFinding(analysis) : null), [analysis, ready.ok]);
   const tripInfo = useMemo(() => tripSummary(sessions, entries, lake, range), [sessions, entries, lake, range]);
   const pb = personalBest(scoped);
+  const long = useMemo(() => longest(scoped), [scoped]);
   const lakeName = lake ? lakes.find((l) => l.key === lake)?.name || "Lake" : "All lakes";
   const rangeLabel = DATE_RANGES.find((r) => r.id === range)!.label;
   const logCatch = () => catchLog.showForm();
@@ -412,7 +414,14 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           </span>
         </button>
       )}
-      {jPb && <button className="c2-ins__expand" onClick={() => push({ kind: "records" })}>All records</button>}
+      {!jFilter && long && (
+        <button className="c2-ins__rec" onClick={() => setViewing(long)}>
+          <span className="c2-ins__rectext"><strong>Longest</strong><span>{speciesLabel(long.species)} · {shortDate(long)} · {long.lakeName}</span></span>
+          <span className="c2-ins__recw">{inches(lengthOf(long)!)}</span>
+          <Chevron size={18} color="var(--muted)" />
+        </button>
+      )}
+      {(jPb || (!jFilter && long)) && <button className="c2-ins__expand" onClick={() => push({ kind: "records" })}>All records</button>}
       {months.map(([m, list]) => (
         <section key={m}>
           <h2 className="c2-detail__h2" style={{ marginTop: 20 }}>{m}</h2>
@@ -422,7 +431,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
                 <MediaBadge videos={e.videoCount} photos={(e.extraPhotos || 0) + (e.photoUrl || e.imageData ? 1 : 0)} />
                 {photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" />
                   : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={toLureId(e.lure)} size="small" /> : null}</span>}
-                <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : speciesLabel(e.species)}</strong>
+                <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : sizeText(e) ?? speciesLabel(e.species)}</strong>
                 <span>{shortDate(e)}{e.lure ? ` · ${lureDisplayName(e.lure)}` : ""}</span>
               </button>
             ))}

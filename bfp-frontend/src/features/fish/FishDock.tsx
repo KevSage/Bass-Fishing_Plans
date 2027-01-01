@@ -6,12 +6,13 @@
 // also holds the Catches and Tools views, the map styles and the plan. Spots lives with the
 // waypoints (components/waypoints/WaypointsPanel).
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type mapboxgl from "mapbox-gl";
 import { useSession } from "@/lib/session/useSession";
 import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { bandLabel, setDepthBand, useDepthBand } from "@/lib/depth-band";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
+import { amount, BAG_COUNTS, BAG_MINIMUMS, bagOf, bestBag, setBagRules, sizeText, useBagRules, type BagBy } from "@/lib/bag";
 import { Camera, Chevron, FishIcon, Flag, Frame, Heading, Layers, Pin, Plus, Sliders } from "@/design/icons";
 import { LureImage } from "@/features/lures/LureImage";
 import { LURE_CATALOG } from "@/data/lures";
@@ -78,6 +79,7 @@ export function FishDock({ map, onCamera, catches, onOpenCatch, onCatchLog, devP
       {ui.tab === "catches" && <CatchesView catches={catches} onCamera={onCamera} onOpen={onOpenCatch} onAll={onCatchLog} />}
       {ui.tab === "tools" && <ToolsView onFit={() => { setFishTab("now"); say(fitLake(map)); }} />}
       {ui.sheet === "style" && <StyleSheet map={map} />}
+      {ui.sheet === "bag" && <BagRulesSheet />}
       {ui.sheet === "plan" && <FishPlanSheet onClose={() => setFishSheet(null)} devPro={devPro} />}
     </div>
   );
@@ -90,11 +92,12 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "num
 function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry[]; onCamera: () => void; onOpen: (e: CatchEntry) => void; onAll: () => void }) {
   const s = useSession();
   const mine = s.preview ? [] : catches.filter((e) => e.session?.session_id === s.id).sort((a, b) => b.caughtAt.localeCompare(a.caughtAt));
-  const weighed = mine.filter((e) => Number(e.weight) > 0).length;
+  const { by } = useBagRules();
   return (
     <FishSheetFrame root title="Catches" onClose={() => setFishTab("now")}
-      sub={s.preview ? "Preview · nothing is recorded" : mine.length ? `This trip · ${mine.length} fish${weighed ? ` · ${weighed} weighed` : ""}` : "This trip"}>
+      sub={s.preview ? "Preview · nothing is recorded" : mine.length ? `This trip · ${mine.length} fish` : "This trip"}>
       {mine.length === 0 && <p className="c2-fsheet__note">{s.preview ? "Start a trip to log catches." : "No fish yet. Your next one goes here, with the time, spot and conditions."}</p>}
+      {!s.preview && <BagCard mine={mine} all={catches} tripId={s.id} />}
       <div className="c2-fsheet__rows">
         {mine.map((e) => {
           const id = lureId(e.lure);
@@ -103,7 +106,7 @@ function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry
             <button key={e.id} className="c2-fsheet__row c2-fcatch" onClick={() => onOpen(e)}>
               <span className="c2-fcatch__pic">{photo ? <img src={photo} alt="" /> : LURE_CATALOG[id] ? <LureImage id={id} finish={e.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /> : <FishIcon size={28} color="var(--muted)" />}</span>
               <span className="c2-fsheet__rowtext"><strong>{e.lure ? (LURE_CATALOG[id]?.display_name || cap(e.lure)).split(" (")[0] : "Bass"}</strong><span>{clock(e.caughtAt)}</span></span>
-              <strong className="c2-fcatch__wt">{Number(e.weight) > 0 ? `${Number(e.weight).toFixed(2)} lb` : Number(e.length) > 0 ? `${e.length} in` : "Unweighed"}</strong>
+              <strong className="c2-fcatch__wt">{sizeText(e, by) ?? "Add size"}</strong>
               <Chevron size={20} color="var(--f-accent)" />
             </button>
           );
@@ -111,6 +114,60 @@ function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry
       </div>
       {!s.preview && <button className="c2-btn c2-ins__primary" onClick={onCamera}>Log a catch</button>}
       <button className="c2-fd__link" onClick={onAll}>Your full catch log</button>
+    </FishSheetFrame>
+  );
+}
+
+/** The trip's bag (Kevin, Jan 1): your best five by weight or by inches, and what the next fish has to
+ *  beat. Practice under tournament rules; the unit, count and minimum are remembered. */
+function BagCard({ mine, all, tripId }: { mine: CatchEntry[]; all: CatchEntry[]; tripId: string | null }) {
+  const rules = useBagRules();
+  const bag = bagOf(mine, rules);
+  const best = useMemo(() => bestBag(all, rules, (e) => e.session?.session_id === tripId), [all, rules, tripId]);
+  const word = rules.by === "length" ? "length" : "weight";
+  const left = rules.count - bag.fish.length;
+  const next = mine.length === 0 ? null
+    : bag.full ? `The next fish helps if it's over ${amount(bag.toBeat!, rules.by)}`
+    : `${left} more to fill your bag`;
+  const notes = [bag.unsized ? `${bag.unsized} without a ${word}` : null, bag.short ? `${bag.short} under ${rules.minIn} in` : null].filter(Boolean).join(" · ");
+  const beat = best && bag.total > best.total + 1e-9;
+  return (
+    <section className="c2-fbag" aria-label="Your bag">
+      <div className="c2-seg" role="tablist" aria-label="Score by">
+        {(["weight", "length"] as BagBy[]).map((by) => (
+          <button key={by} role="tab" aria-selected={rules.by === by} className={rules.by === by ? "is-on" : ""} onClick={() => setBagRules({ by })}>{by === "weight" ? "Weight" : "Length"}</button>
+        ))}
+      </div>
+      <div className="c2-fbag__head">
+        <strong className={bag.fish.length ? "" : "is-none"}>{bag.fish.length ? amount(bag.total, rules.by) : `No ${word}s yet`}</strong>
+        <button onClick={() => setFishSheet("bag")}>Best {rules.count}{rules.minIn ? ` · ${rules.minIn} in min` : ""}<Chevron size={18} /></button>
+      </div>
+      <ol className="c2-fbag__slots" style={{ gridTemplateColumns: `repeat(${rules.count}, minmax(0, 1fr))` }}>
+        {Array.from({ length: rules.count }, (_, i) => bag.fish[i]).map((f, i) => (
+          <li key={i} className={f ? "" : "is-open"}>{f ? amount(f.size, rules.by).replace(/ (lb|in)$/, "") : "–"}</li>
+        ))}
+      </ol>
+      {next && <p>{next}</p>}
+      {notes && <p className="is-quiet">{notes}</p>}
+      {best && <p className="is-quiet">{beat ? "Beats your best bag:" : "Your best bag:"} {amount(best.total, rules.by)}{best.lake ? `, ${best.lake}` : ""}</p>}
+    </section>
+  );
+}
+
+function BagRulesSheet() {
+  const rules = useBagRules();
+  const chips = (label: string, list: number[], on: number, text: (n: number) => string, set: (n: number) => void) => (
+    <>
+      <div className="c2-lib__eyebrow">{label}</div>
+      <div className="c2-lib__chips">{list.map((n) => <button key={n} className={`c2-lib__chip${n === on ? " is-on" : ""}`} aria-pressed={n === on} onClick={() => set(n)}>{text(n)}</button>)}</div>
+    </>
+  );
+  return (
+    <FishSheetFrame title="Bag rules" sub="Set them to match the event you're practicing for" tab="catches" onClose={() => setFishSheet(null)}>
+      {chips("Fish that count", BAG_COUNTS, rules.count, (n) => `Best ${n}`, (count) => setBagRules({ count }))}
+      {chips("Minimum length", BAG_MINIMUMS, rules.minIn, (n) => (n ? `${n} in` : "None"), (minIn) => setBagRules({ minIn }))}
+      <p className="c2-fsheet__note">Inches round down to the quarter, the way most kayak events score them. Rules differ by event, so check yours.</p>
+      <button className="c2-btn c2-ins__primary" onClick={() => setFishSheet(null)}>Done</button>
     </FishSheetFrame>
   );
 }

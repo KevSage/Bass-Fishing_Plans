@@ -5,6 +5,7 @@
 // grouped recap (pins only, never a route or hours), and Plan & catches (fish after the plan opened,
 // sorted by primary, pivot, other or unknown: counts only, no verdict). Pro: comparisons across trips.
 
+import { bestFive, inches } from "@/lib/bag";
 import { useEffect, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import { ProNote, SectionHead, Strip, SubHead, dateOf, lureId } from "./parts";
@@ -147,7 +148,7 @@ export function TripRecap({ ctx, id }: { ctx: Ctx; id: string }) {
         </div>
         <Strip items={[
           { value: String(rows.length), label: rows.length === 1 ? "Catch" : "Catches" },
-          { value: ws.length ? lb(ws.reduce((a, b) => a + b, 0)) : "No weights", label: ws.length ? `Bag · ${ws.length} weighed` : "Bag" },
+          { value: bestFive(rows, "weight") ?? bestFive(rows, "length") ?? "No sizes", label: ws.length > 5 ? "Best five" : "Bag" },
           { value: biggest ? lb(biggest) : "–", label: "Biggest" },
         ]} />
         <CatchRows ctx={ctx} rows={rows} />
@@ -195,6 +196,9 @@ export function TripRecap({ ctx, id }: { ctx: Ctx; id: string }) {
       {rows.length > 0 && (
         <>
           <SectionHead title={`${rows.length} ${rows.length === 1 ? "catch" : "catches"}`} />
+          {rows.length > 1 && (bestFive(rows, "weight") || bestFive(rows, "length")) && (
+            <p className="c2-fsheet__meta">Best five: {[bestFive(rows, "weight"), bestFive(rows, "length")].filter(Boolean).join(" · ")}</p>
+          )}
           <CatchRows ctx={ctx} rows={rows} />
         </>
       )}
@@ -243,7 +247,7 @@ export function PlanCatches({ ctx, id }: { ctx: Ctx; id: string }) {
         <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5" /></svg></span>
         <span className="c2-fsheet__rowtext"><strong>Compare across trips</strong></span>{!ctx.isPro && <span className="c2-fsheet__value">Pro</span>}<Chevron size={18} color="var(--muted)" />
       </button>
-      {(trip.biggest || longest.length > 0) && <p className="c2-fsheet__meta">{[trip.biggest ? `Biggest ${lb(trip.biggest.weight)}` : null, longest.length ? `Longest ${Math.max(...longest)} in` : null].filter(Boolean).join(" · ")}</p>}
+      {(trip.biggest || longest.length > 0) && <p className="c2-fsheet__meta">{[trip.biggest ? `Biggest ${lb(trip.biggest.weight)}` : null, longest.length ? `Longest ${inches(Math.max(...longest))}` : null].filter(Boolean).join(" · ")}</p>}
     </>
   );
 }

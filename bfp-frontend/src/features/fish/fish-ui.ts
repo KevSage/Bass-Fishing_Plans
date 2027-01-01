@@ -2,7 +2,7 @@
 //
 // What Fish mode's one drawer is showing (Jan 1 2027, ChatGPT Fish and Waters boards 01–13):
 //   tab      the dock's root: Now · Spots · Catches · Tools (Camera is an action)
-//   sheet    a detail opened over the root: plan, trip, end, band, check, map style
+//   sheet    a detail opened over the root: plan, trip, end, band, check, map style, bag rules
 //   frames   everything rendered into the drawer (FishSheetFrame). The last detail shows, else the
 //            root; there is never a second sheet on top of the first.
 // Opening anything here never touches the session, GPS, the Cast Guide target, the depth band or
@@ -12,7 +12,7 @@ import { useSyncExternalStore } from "react";
 import type { Detent } from "@/lib/sheet-snap";
 
 export type FishTab = "now" | "spots" | "catches" | "tools";
-export type FishSheet = null | "plan" | "trip" | "end" | "band" | "check" | "style";
+export type FishSheet = null | "plan" | "trip" | "end" | "band" | "check" | "style" | "bag";
 
 export type Frame = {
   id: number;

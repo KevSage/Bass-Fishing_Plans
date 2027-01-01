@@ -6,6 +6,7 @@
 // angler turns it on (off by default). Never captures the details view: no coordinates, map, custom
 // place names, notes, exact time or media URLs. Preview and export are the same drawing.
 
+import { inches } from "@/lib/bag";
 import { useEffect, useRef, useState } from "react";
 import { Overlay } from "@/design/Overlay";
 import { Chevron } from "@/design/icons";
@@ -15,11 +16,13 @@ export type ShareFacts = {
   photo: string | null;          // the catch photo, else null (the lure picture is used)
   lurePicture: string | null;    // wet-stone lure image URL (no-photo cards)
   weight: number | null;         // decimal lb
+  length?: number | null;        // inches; the headline when the fish wasn't weighed
   species: string;               // "Largemouth bass"
   lure: string | null;
   color: string | null;
   day: string;                   // "Mar 9"
   personalBest: boolean;
+  longest?: boolean;             // your longest of the species
   lake: string | null;           // canonical lake name (shown only when allowed)
   waterF: number | null;         // measured water temperature
   wind: string | null;           // "NW 6 mph"
@@ -95,18 +98,18 @@ export async function drawCard(f: ShareFacts, showLake: boolean): Promise<HTMLCa
   let y = f.photo ? 835 : 830;
   ctx.fillStyle = ACCENT;
   ctx.font = `800 34px ${FONT}`;
-  const eyebrow = [f.personalBest ? "PERSONAL BEST" : null, f.day.toUpperCase()].filter(Boolean).join("  ·  ");
+  const eyebrow = [f.personalBest ? "PERSONAL BEST" : f.longest ? "MY LONGEST" : null, f.day.toUpperCase()].filter(Boolean).join("  ·  ");
   (ctx as any).letterSpacing = "4px";
   ctx.fillText(eyebrow, 56, y);
   (ctx as any).letterSpacing = "0px";
   y += 150;
   ctx.fillStyle = "#fff";
   ctx.font = `800 150px ${FONT}`;
-  ctx.fillText(f.weight ? `${f.weight.toFixed(2)} lb` : f.species, 52, y);
-  if (f.weight) {
+  ctx.fillText(f.weight ? `${f.weight.toFixed(2)} lb` : f.length ? inches(f.length) : f.species, 52, y);
+  if (f.weight || f.length) {
     y += 85;
     ctx.font = `700 60px ${FONT}`;
-    ctx.fillText(f.species, 56, y);
+    ctx.fillText([f.species, f.weight && f.length ? inches(f.length) : null].filter(Boolean).join(" · "), 56, y);
   }
   y += 85;
   ctx.fillStyle = "#D9E3EC";

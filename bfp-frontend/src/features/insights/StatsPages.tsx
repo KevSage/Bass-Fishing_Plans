@@ -12,6 +12,7 @@ import {
 import { LureImage } from "@/features/lures/LureImage";
 import { lureDisplayName } from "@/data/lures";
 import { bestDay, lakeStats, shares, speciesRecords, totals, unitWord, weightOf } from "@/lib/insights/engine";
+import { amount, bestBag, DEFAULT_RULES, inches, lengthOf, longestRecords } from "@/lib/bag";
 import { Chevron, Star } from "@/design/icons";
 
 const BarsIcon = () => (
@@ -93,6 +94,8 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
   const recs = speciesRecords(ctx.scoped);
   const allTime = useMemo(() => speciesRecords(ctx.entries), [ctx.entries]);
   const day = bestDay(ctx.scoped);
+  const long = useMemo(() => longestRecords(ctx.scoped), [ctx.scoped]);
+  const bags = useMemo(() => (["weight", "length"] as const).map((by) => ({ by, b: bestBag(ctx.scoped, { ...DEFAULT_RULES, by }) })).filter((x) => x.b), [ctx.scoped]);
   const lead = recs.find((r) => r.catch) ?? null;
   const label = (s: string) => {
     const r = recs.find((x) => x.species === s)!;
@@ -135,8 +138,38 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
           </button>
         ))}
       </div>
+      {long.length > 0 && (
+        <>
+          <h2 className="c2-detail__h2" style={{ marginTop: 22 }}>Longest</h2>
+          <div className="c2-ins__recs">
+            {long.map((r) => (
+              <button key={r.species} className="c2-ins__rec" onClick={() => ctx.openCatch(r.catch)}>
+                <span className="c2-ins__recthumb">{photoOf(r.catch) ? <img src={photoOf(r.catch)!} alt="" /> : <Wave />}</span>
+                <span className="c2-ins__rectext"><strong>{r.label} bass</strong><span>{longDate(r.catch)}</span></span>
+                <span className="c2-ins__recw">{inches(lengthOf(r.catch)!)}</span>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {bags.length > 0 && (
+        <>
+          <h2 className="c2-detail__h2" style={{ marginTop: 22 }}>Best bag</h2>
+          <p className="c2-fsheet__meta">Your best five from one day on one water. Inches round down to the quarter, as tournaments score them.</p>
+          <div className="c2-ins__recs">
+            {bags.map(({ by, b }) => (
+              <div key={by} className="c2-ins__rec">
+                <span className="c2-ins__rectext"><strong>{by === "weight" ? "Heaviest" : "Longest"}</strong>
+                  <span>{[dateOf(b!.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), b!.lake, `${b!.fish.length} fish`].filter(Boolean).join(" · ")}</span></span>
+                <span className="c2-ins__recw">{amount(b!.total, by)}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
       {!lead && recs.every((r) => !r.caught) && <p className="c2-detail__p">No catches in this view yet.</p>}
-      {!lead && recs.some((r) => r.caught) && <p className="c2-detail__p">Add a weight to a catch to start your records.</p>}
+      {!lead && !long.length && recs.some((r) => r.caught) && <p className="c2-detail__p">Add a weight or length to a catch to start your records.</p>}
       {day && (
         <button className="c2-ins__daycard" onClick={() => ctx.push({ kind: "bestday" })}>
           <Star size={26} color="var(--lib-accent)" />

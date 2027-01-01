@@ -5,6 +5,7 @@
 // with the current one live. Range: technique ranks as five steps (1, 10, 50, 100, 500 fish), with
 // what the next rank needs. No XP or levels; no locked badge grid.
 
+import { inches, lengthOf } from "@/lib/bag";
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import { SubHead, longDate, lbShort, lureId, photoOf, shortDate, timeOf } from "./parts";
@@ -67,7 +68,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
           {photoOf(c) && <img src={photoOf(c)!} alt="" />}
           <span className="c2-ins__pbtext">
             <span className="c2-lib__eyebrow">{sp?.label ?? "Bass"} bass</span>
-            {weightOf(c) != null && <strong>{lbShort(weightOf(c)!)}</strong>}
+            {(weightOf(c) != null || lengthOf(c) != null) && <strong>{weightOf(c) != null ? lbShort(weightOf(c)!) : inches(lengthOf(c)!)}</strong>}
             <span>{longDate(c)}{timeOf(c) ? ` · ${timeOf(c)}` : ""}</span>
             <span className="c2-ins__pblake">{c.lakeName}</span>
           </span>
@@ -126,7 +127,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
               {photoOf(hero.catch) && <img src={photoOf(hero.catch)!} alt="" />}
               <span className="c2-ins__pbtext">
                 <span className="c2-lib__eyebrow">{SPECIES.find((s) => s.key === speciesOf(hero.catch.species))?.label ?? "Bass"} bass</span>
-                {weightOf(hero.catch) != null && <strong>{lbShort(weightOf(hero.catch)!)}</strong>}
+                {(weightOf(hero.catch) != null || lengthOf(hero.catch) != null) && <strong>{weightOf(hero.catch) != null ? lbShort(weightOf(hero.catch)!) : inches(lengthOf(hero.catch)!)}</strong>}
                 <span>{longDate(hero.catch)}{timeOf(hero.catch) ? ` · ${timeOf(hero.catch)}` : ""}</span>
                 <span className="c2-ins__pblake">{hero.catch.lakeName}</span>
               </span>
