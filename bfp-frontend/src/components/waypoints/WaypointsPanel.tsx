@@ -50,6 +50,23 @@ import { useLiveFix } from "./useLiveFix";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { ABOVE_DOCK, BELOW_HEADER } from "@/components/finder/FinderOverlay";
 import { useFishLayers } from "@/lib/fish-layers";
+import { spotNames } from "@/lib/spot-names";
+import { outlineRing, pointInRing, resolveTapLocal, type CatalogLake, type Pt } from "@/lib/explore-selection";
+import { getMyWatersState } from "@/lib/my-waters";
+import { fetchOfficialWater } from "@/lib/official-water";
+import { getLakesSync } from "@/hooks/useLakes";
+import { getSessionState } from "@/lib/session/session-service";
+
+/** The shoreline around a point, from what's on the phone: the trip's lake, your lakes, the catalog. */
+function shorelineAt(p: Pt): Pt[] | null {
+  const trip = getSessionState().identity?.outline?.[0];
+  if (trip && trip.length >= 3 && pointInRing(p, trip)) return trip;
+  const s = getMyWatersState();
+  const w = resolveTapLocal(p, [...s.saved, ...s.temporary.map((t) => t.water)], getLakesSync() as CatalogLake[]);
+  return w ? outlineRing(w.outline) : null;
+}
+/** A new spot is named from where it is on the lake, before the angler adds anything. */
+const firstName = (p: Pt, all: Waypoint[]) => spotNames({ at: p, ring: shorelineAt(p), taken: all.map((w) => w.name) })[0];
 
 type Props = {
   map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean;
@@ -154,11 +171,12 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     if (map) removeWaypointLayers(map);
   }, [map]);
 
-  // Press and hold the map on a trip (FinderOverlay) -> a new spot there, open to name; Cancel removes it
+  // Press and hold the map on a trip (FinderOverlay) -> a new spot there, open to name. It's saved
+  // already: closing the sheet keeps it, only Undo removes it (Kevin, Jan 1)
   useEffect(() => {
     if (!holdSpot || !inSession || placing) return;
     setMapTools({ holdSpot: null });
-    void createWaypoint({ lat: holdSpot.lat, lng: holdSpot.lng, source: "manual" })
+    void createWaypoint({ lat: holdSpot.lat, lng: holdSpot.lng, source: "manual", name: firstName(holdSpot, waypoints) })
       .then((w) => { setHl(w.id); setSheet({ kind: "edit", id: w.id, isNew: true }); })
       .catch(() => setNotice("Couldn't save that spot. Try again."));
   }, [holdSpot?.n]);
@@ -247,7 +265,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       setNotice(`GPS is weak (±${Math.round(fix.acc)} m). Add on the map instead.`);
       return;
     }
-    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: fix.simulated ? "manual" : "gps" });
+    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: fix.simulated ? "manual" : "gps", name: firstName(fix, waypoints) });
     setSheet({ kind: "edit", id: w.id, isNew: true });
   };
 
@@ -261,7 +279,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       return;
     }
     if (placing.mode === "new") {
-      const w = await createWaypoint({ lat: c.lat, lng: c.lng, source: "manual" });
+      const w = await createWaypoint({ lat: c.lat, lng: c.lng, source: "manual", name: firstName(c, waypoints) });
       setPlacing(null);
       setSheet({ kind: "edit", id: w.id, isNew: true });
     } else {
@@ -363,10 +381,13 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       )}
 
       {sheet?.kind === "edit" && byId.get(sheet.id) && (
-        <EditSheet key={sheet.id} w={byId.get(sheet.id)!} isNew={sheet.isNew}
-          onCancel={async () => {
-            if (sheet.isNew) await deleteWaypoint(sheet.id);     // "Cancel" on a brand-new point removes it
-            setSheet(sheet.isNew ? null : { kind: "detail", id: sheet.id });
+        <EditSheet key={sheet.id} w={byId.get(sheet.id)!} isNew={sheet.isNew} others={waypoints.filter((w) => w.id !== sheet.id)}
+          onCancel={() => setSheet({ kind: "detail", id: sheet.id })}
+          onUndo={async () => {
+            await deleteWaypoint(sheet.id);
+            setHl(null);
+            setSheet(null);
+            setNotice("Spot removed");
           }}
           onMove={() => startPlacing({ mode: "move", id: sheet.id })}
           onDelete={async () => {
@@ -376,7 +397,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
           }}
           onSave={async (patch) => {
             await updateWaypoint(sheet.id, patch);
-            setSheet({ kind: "detail", id: sheet.id });
+            setSheet(sheet.isNew ? null : { kind: "detail", id: sheet.id });
           }} />
       )}
 
@@ -525,7 +546,7 @@ function DetailSheet(p: {
   );
 }
 
-function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSave: (patch: Partial<Waypoint>) => void; onMove: () => void; onDelete: () => void }) {
+function EditSheet(p: { w: Waypoint; isNew: boolean; others: Waypoint[]; onCancel: () => void; onUndo: () => void; onSave: (patch: Partial<Waypoint>) => void; onMove: () => void; onDelete: () => void }) {
   const [name, setName] = useState(p.w.name);
   const [nameTouched, setNameTouched] = useState(!p.isNew);
   const [category, setCategory] = useState<Category>(p.w.category);
@@ -536,19 +557,50 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSav
   const depthNum = depth.trim() === "" ? null : Number(depth);
   const depthOk = depthNum == null || (Number.isFinite(depthNum) && depthNum > 0 && depthNum < 400);
 
+  // Name ideas follow the type, feature and depth; the first one is the name until you type or pick
+  // No shoreline on the phone: ask for the official one; offline, the ideas just don't appear
+  const [ring, setRing] = useState<Pt[] | null>(() => shorelineAt(p.w));
+  useEffect(() => {
+    if (ring) return;
+    let live = true;
+    void fetchOfficialWater(p.w.lat, p.w.lng).then((o) => { if (live && o && o.anchors.length >= 3) setRing(o.anchors); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  useEffect(() => { if (p.isNew && ring) retitle(category, tags); }, [ring]);   // names itself once the lake is known
+  const ideas = (c: Category, t: string[]) => spotNames({
+    at: p.w, ring, thing: t[0] || (c === "other" ? null : catLabel(c)), depthFt: depthOk ? depthNum : null, taken: p.others.map((w) => w.name),
+  });
+  const names = ideas(category, tags);
+  const retitle = (c: Category, t: string[]) => { if (!nameTouched) setName(ideas(c, t)[0] || suggestName(c, p.w.id)); };
+  const save = () => p.onSave({
+    name: name.trim() || p.w.name, category, tags, note: note.trim() || null,
+    ...(depthOk && depthNum !== p.w.depth_ft ? { depth_ft: depthNum, depth_source: depthNum != null ? "manual" : null } : {}),
+  });
+
   return (
-    <FishSheetFrame title={p.isNew ? "New waypoint" : "Edit spot"} onClose={p.onCancel} tall>
+    // A new spot is already saved: closing keeps it, with whatever was filled in
+    <FishSheetFrame title={p.isNew ? "Spot saved" : "Edit spot"} onClose={p.isNew ? save : p.onCancel} tall>
       <span className={`c2-fguide__chip${p.w.source === "gps" ? "" : " is-warn"}`}>{p.w.source === "gps" ? "Saved at your GPS position" : "Map selection · Not GPS"}</span>
       <div className="c2-fedit">
         <label className="c2-fedit__row"><span>Name</span>
           <input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setNameTouched(true); }} aria-label="Name" />
         </label>
+        {names.some((n) => n !== name) && (
+          <div className="c2-fedit__row is-col is-ideas"><span>Name ideas</span>
+            <div className="c2-lib__chips">
+              {names.map((n) => (
+                <button key={n} className={`c2-lib__chip${n === name ? " is-on" : ""}`} aria-pressed={n === name}
+                  onClick={() => { setName(n); setNameTouched(true); }}>{n}</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="c2-fedit__row is-col"><span>Type</span>
           <div className="c2-lib__chips">
             {CATEGORIES.map((c) => (
               <button key={c.id} className={`c2-lib__chip${category === c.id ? " is-on" : ""}`} onClick={() => {
                 setCategory(c.id);
-                if (!nameTouched) setName(suggestName(c.id, p.w.id));   // "Laydown 3" until you type a name
+                retitle(c.id, tags);   // "Northwest laydown" (or "Laydown 3" with no outline) until you choose
               }}>{c.label}</button>
             ))}
           </div>
@@ -557,7 +609,7 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSav
           <div className="c2-lib__chips">
             {TAGS.map((t) => (
               <button key={t} className={`c2-lib__chip${tags.includes(t) ? " is-on" : ""}`}
-                onClick={() => setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]))}>{t}</button>
+                onClick={() => { const next = tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t]; setTags(next); retitle(category, next); }}>{t}</button>
             ))}
           </div>
         </div>
@@ -568,11 +620,8 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; onCancel: () => void; onSav
           <input inputMode="decimal" value={depth} placeholder="ft from your graph" onChange={(e) => setDepth(e.target.value)} aria-label="Depth in feet" style={{ maxWidth: 150 }} />
         </label>
       </div>
-      <button className="c2-btn c2-ins__primary" disabled={!depthOk}
-        onClick={() => p.onSave({
-          name: name.trim() || p.w.name, category, tags, note: note.trim() || null,
-          ...(depthNum !== p.w.depth_ft ? { depth_ft: depthNum, depth_source: depthNum != null ? "manual" : null } : {}),
-        })}>Save</button>
+      <button className="c2-btn c2-ins__primary" disabled={!depthOk} onClick={save}>{p.isNew ? "Done" : "Save"}</button>
+      {p.isNew && <div className="c2-fended__row"><button onClick={p.onUndo}>Undo save</button></div>}
       {!p.isNew && (confirm ? (
         <div className="c2-fended__row">
           <button onClick={() => setConfirm(false)}>Keep</button>
