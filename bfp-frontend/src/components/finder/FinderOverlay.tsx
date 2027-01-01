@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import mapboxgl from "mapbox-gl";
+import { addLit } from "@/lib/map-lit";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { currentWind } from "@/lib/live-weather";
@@ -358,8 +359,9 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
         if (src) src.setData(trailGeo);
         else {
           map.addSource(TRAIL_SRC, { type: "geojson", data: trailGeo });
-          map.addLayer({ id: TRAIL_SRC, type: "line", source: TRAIL_SRC,
-            paint: { "line-color": "#fbbf24", "line-width": 2.5, "line-opacity": 0.85 }, layout: { "line-cap": "round", "line-join": "round" } });
+          addLit(map, { id: TRAIL_SRC, type: "line", source: TRAIL_SRC,
+            paint: { "line-color": "#ffffff", "line-width": 3, "line-opacity": 0.8, "line-dasharray": [0, 2.4] }, layout: { "line-cap": "round", "line-join": "round" } },   // dots, so it never reads as the guide line
+            ["cast-guide-ring", "waypoints-target"].find((id) => map.getLayer(id)));   // under the guide line and the spots
         }
       } catch {
         /* style reloading */

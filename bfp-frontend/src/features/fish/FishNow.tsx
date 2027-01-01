@@ -119,7 +119,7 @@ const Hand = () => (
 export function NearbyRow({ n, line }: { n: Nearby; line?: boolean }) {
   return (
     <div className={`c2-fnow__near${line ? " is-line" : ""}`} role="status">
-      <Pin size={line ? 20 : 26} color="var(--f-amber)" />
+      <Pin size={line ? 20 : 26} color="var(--f-accent)" />
       <div><strong>{n.name}</strong><span>{n.yd} yd · {n.reason}</span></div>
       <button onClick={() => setMapTools({ guideTo: { id: n.id, n: Date.now() } })}>Guide me</button>
     </div>

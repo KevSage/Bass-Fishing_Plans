@@ -2,8 +2,8 @@
 //
 // Fish with no session running (Clarity 2.0): "Where are you fishing?"
 //   on recognized water   → Fish [lake] (confirm) · Choose another lake · Start without a lake
-//   off recognized water  → with a chosen lake you're not at: Fish [lake] from here (a preview on that
-//                           lake: your spot follows the map, nothing recorded), or record here without it;
+//   off recognized water  → with a chosen lake you're not at: Preview [lake] first (nothing recorded),
+//                           or start a trip here anyway, without that lake (board 14b);
 //                           otherwise Start here anyway (the chosen lake within 1 km, else no lake)
 //   no location           → why, and what still works (log a catch, choose a lake)
 //   a preview already open → go back to it, or end it and choose again (Kevin, Jan 1: Fish never
@@ -39,6 +39,7 @@ export default function FishSheet() {
   useEffect(() => onFishSheet((c) => { setChosen(c); setOpen(true); locate(c); }), []);
 
   if (!open) return null;
+  const away = !previewing && here?.kind === "off-water" && !!chosen && offWaterIdentity(here.at, chosen).lakeType === "unidentified";
   const close = () => { setOpen(false); setHere(null); };
   const start = async (identity: Parameters<typeof begin>[0], at: Parameters<typeof begin>[1]) => {
     setBusy(true);
@@ -49,7 +50,7 @@ export default function FishSheet() {
     navigate("/members", { state: { resumeFish: true } });
   };
   // Away from the chosen lake (Kevin, Dec 30): put the angler on that lake. A preview: no GPS track or
-  // sync, the spot follows the map's centre, so they can stand anywhere on the water.
+  // sync, and press and hold puts them anywhere on the water.
   const fishRemote = async (c: Chosen) => {
     setBusy(true);
     await startPreview({ lakeType: "known", lakeId: null, lakeName: c.name, source: "selected" }, { lat: c.lat, lng: c.lng });
@@ -66,7 +67,7 @@ export default function FishSheet() {
       <div role="dialog" aria-label="Where are you fishing?" className="c2-sheet-backdrop" onClick={close}>
         <div className="c2-sheet" onClick={(e) => e.stopPropagation()}>
           <div className="c2-row-between" style={{ marginBottom: 8 }}>
-            <div className="c2-sheet__title" style={{ margin: 0 }}>Where are you fishing?</div>
+            <div className="c2-sheet__title" style={{ margin: 0 }}>{away ? `You're not at ${chosen!.name}` : "Where are you fishing?"}</div>
             <button className="c2-icon-btn" onClick={close} aria-label="Close"><Close /></button>
           </div>
           {previewing && (
@@ -95,21 +96,21 @@ export default function FishSheet() {
             </div>
           )}
 
-          {here?.kind === "off-water" && chosen && offWaterIdentity(here.at, chosen).lakeType === "unidentified" && (
+          {away && chosen && here?.kind === "off-water" && (
             <div className="c2-stack">
               <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
-                You're not at <strong style={{ color: "var(--text)" }}>{chosen.name}</strong> right now. Fish it from here: you'll be placed
-                on the lake, and moving the map sets your spot. Nothing is recorded until you're on the water.
+                Look around in Preview: check depths, plan your spots and stand anywhere on the lake. Nothing is recorded.
               </p>
               <button className="c2-btn c2-btn--primary" disabled={busy} onClick={() => fishRemote(chosen)}>
-                {busy ? "Opening…" : `Fish ${chosen.name} from here`}
+                {busy ? "Opening…" : `Preview ${chosen.name}`}
               </button>
-              <button className="c2-btn c2-btn--secondary" disabled={busy} onClick={() => start(unassigned(), here.at)}>Record a trip here without a lake</button>
+              <button className="c2-btn c2-btn--secondary" disabled={busy} onClick={() => start(unassigned(), here.at)}>Start a trip here anyway</button>
               <button className="c2-btn c2-btn--outline" onClick={chooseLake}>Choose another lake</button>
+              <p className="c2-caption" style={{ margin: 0 }}>A trip started here records where you are now, so it won't count as {chosen.name}.</p>
             </div>
           )}
 
-          {here?.kind === "off-water" && !(chosen && offWaterIdentity(here.at, chosen).lakeType === "unidentified") && (
+          {here?.kind === "off-water" && !away && (
             <div className="c2-stack">
               <p className="c2-muted" style={{ margin: 0, lineHeight: 1.5 }}>
                 {chosen ? `You don't seem to be on ${chosen.name} or other mapped water.` : "You don't seem to be on mapped water."}

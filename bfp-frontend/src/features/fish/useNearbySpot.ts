@@ -30,8 +30,8 @@ export function useNearbySpot(weakGps: boolean, catches: CatchEntry[]): Nearby |
     const off = !wanted || s.preview || s.status !== "active" || s.recoverable || weakGps;
     const spots = off ? [] : waypoints.map((w) => ({ id: w.id, yd: distanceM(fix, w) * YD, fresh: !!known.current && !known.current.has(w.id) }));
     known.current = new Set(waypoints.map((w) => w.id));
-    const next = nextNearby(ref.current, spots, off ? "off" : target ? "guiding" : null);
-    ref.current = { id: next.id, seen: next.seen };
+    const next = nextNearby(ref.current, spots, off ? "off" : target ? "guiding" : null, fix.ts ?? Date.now());
+    ref.current = { id: next.id, seen: next.seen, away: next.away };
     setSt((p) => (p.id === next.id ? p : ref.current));
     if (next.announce) void import("@capacitor/haptics").then((h) => h.Haptics.notification({ type: h.NotificationType.Success })).catch(() => {});
   }, [fix?.lat, fix?.lng, fix?.ts, waypoints, target?.id, weakGps, wanted, s.status, s.preview, s.recoverable]);

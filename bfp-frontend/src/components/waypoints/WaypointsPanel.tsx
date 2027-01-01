@@ -244,7 +244,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   const hlFrom = hl && hlW && hlW.id !== target?.id && near(hlW) ? usableFix : null;
   useEffect(() => {
     if (!map || !mapReady) return;
-    const label = hlFrom && hlW ? `${formatDistance(distanceM(hlFrom, hlW))} · ${compassPoint(bearingDeg(hlFrom, hlW))}` : null;
+    const label = hlFrom && hlW && !inFish ? `${formatDistance(distanceM(hlFrom, hlW))} · ${compassPoint(bearingDeg(hlFrom, hlW))}` : null;
     drawHighlight(map, hlFrom, hlW, label);
   }, [map, mapReady, hlW?.id, hlW?.lat, hlW?.lng, !!hlFrom]);
   useEffect(() => () => {
@@ -535,7 +535,10 @@ function SpotsView(p: {
       sub={all ? `All your waters · ${p.waypoints.length} saved` : `${lake || "This water"} · ${mine.length ? `${mine.length} saved` : "none saved yet"}`}>
       <button className="c2-btn c2-ins__primary" disabled={!!why} onClick={p.onSave}>{s.preview ? "Save the preview spot" : "Save spot here"}</button>
       <p className="c2-fsheet__meta">{why ? `${why} ` : ""}{s.preview ? "Press and hold the map to move it first." : "Or press and hold anywhere on the map to save it there."}</p>
-      {rows.length === 0 && <p className="c2-fsheet__note">Docks, brush, a rock that always holds one: save them and Clarity points them out when you come back near.</p>}
+      {rows.length === 0 && (
+        <div className="c2-fspot__none"><Pin size={34} /><strong>{p.waypoints.length ? "No spots on this water yet" : "Remember your first spot"}</strong>
+          <span>Save a dock, a brush pile or a rock that holds fish. Clarity points it out when you come back near.</span></div>
+      )}
       <div className="c2-fsheet__rows">
         {rows.map(({ w, d }) => (
           <button key={w.id} className="c2-fsheet__row c2-fspot" onClick={() => p.onPick(w)}>
