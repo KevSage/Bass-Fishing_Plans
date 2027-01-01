@@ -1,6 +1,6 @@
 // src/features/fish/FishPlanSheet.tsx
 //
-// Plan in Fish Mode (boards 05/06): a quick reference of this lake's plan (Primary ·
+// Plan in Fish Mode (boards 05/06; in the Fish drawer from the lure row, board 08): a quick reference of this lake's plan (Primary ·
 // Pivot · Timeline), View full plan, Switch plan, New plan. Opening, previewing or
 // building a plan never changes the session or the Cast Guide target. Plans are Pro.
 
@@ -58,7 +58,7 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
   );
 
   return (
-    <FishSheetFrame title={switching ? "Switch plan" : "Today's plan"} onClose={onClose} tall label="Plan">
+    <FishSheetFrame title={switching ? "Switch plan" : "Today's plan"} onClose={onClose} tall label="Plan" stop="expanded">
       {statusLoading && !pro ? null : !pro ? (
         <div>
           <p className="c2-fsheet__meta">Plans are part of Clarity Pro: the targets to start on, what to throw and when to switch, for the hours you're fishing.</p>

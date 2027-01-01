@@ -39,8 +39,8 @@ export default function ProfileChart({ pts, band, rangeYd }: { pts: ProfilePoint
     <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", marginTop: 8 }} role="img" aria-label="Bottom depth from the boat to the target">
       {band && (
         <g>
-          <rect x={L} y={y(band.minFt)} width={W - L - R} height={y(band.maxFt) - y(band.minFt)} fill="rgba(62,207,168,0.18)" />
-          <text x={L + 6} y={y(band.minFt) + 12} fill="#3ecfa8" fontSize="10.5" fontWeight="700">{band.minFt}–{band.maxFt} ft</text>
+          <rect x={L} y={y(band.minFt)} width={W - L - R} height={y(band.maxFt) - y(band.minFt)} fill="rgba(255,176,32,0.22)" />
+          <text x={L + 6} y={y(band.minFt) + 12} fill="#ffd166" fontSize="10.5" fontWeight="700">{band.minFt}–{band.maxFt} ft</text>
         </g>
       )}
       {ticks.map((f) => (

@@ -101,3 +101,16 @@ export const More = ({ size = 22, color = "currentColor", style }: P) => (
 export const Frame = ({ size = 20, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4" /></svg>
 );
+/* Fish mode's own tabs (Jan 1 2027, ChatGPT Fish and Waters boards) */
+export const Heading = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M20.5 3.5L3.5 10.6l7.3 2.6 2.6 7.3z" /></svg>
+);
+export const FishIcon = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 12c2.5-4 6-5.5 9.5-5.5S18.5 9 21 12c-2.5 3-5 5.5-8.5 5.5S5.5 16 3 12z" /><path d="M21 8.5v7M7.5 11.5h.01" /></svg>
+);
+export const Sliders = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3.5 6.5h9M17 6.5h3.5M3.5 12h3M11 12h9.5M3.5 17.5h10M18 17.5h2.5" /><path d="M14.8 4.3v4.4M8.8 9.8v4.4M15.8 15.3v4.4" /></svg>
+);
+export const Flag = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M5.5 21V4M5.5 5c3-1.8 5.5 1.6 8.5.4 1.6-.6 3-.9 4.5-.4v8.6c-1.5-.5-2.9-.2-4.5.4-3 1.2-5.5-2.2-8.5-.4" /></svg>
+);

@@ -1,15 +1,17 @@
 // src/lib/fish-layers.ts
 //
-// Which overlays show on the Fish Mode map (Layers sheet): the depth chart, waypoints
+// Which overlays show on the Fish Mode map (Tools): the depth chart, waypoints
 // and catches. Visibility only: hiding never changes stored waypoints or catches, and
 // the Cast Guide target stays drawn. Remembered on the phone.
 
 import { useSyncExternalStore } from "react";
 
-export type FishLayers = { depth: boolean; waypoints: boolean; catches: boolean };
+export type FishLayers = { depth: boolean; waypoints: boolean; catches: boolean;
+  /** Not a layer: point out a saved spot when you come near it. */
+  nearby: boolean };
 
 const LS = "bc_fish_layers";
-const DEFAULTS: FishLayers = { depth: true, waypoints: true, catches: true };
+const DEFAULTS: FishLayers = { depth: true, waypoints: true, catches: true, nearby: true };
 
 function load(): FishLayers {
   try {
@@ -19,6 +21,7 @@ function load(): FishLayers {
         depth: v.depth !== false,
         waypoints: v.waypoints !== false,
         catches: v.catches !== false,
+        nearby: v.nearby !== false,
       };
     }
   } catch {

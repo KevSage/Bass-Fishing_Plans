@@ -14,9 +14,11 @@ export type MapToolsState = {
   focus: boolean;          // Cast Guide full screen
   follow: boolean;         // Fish Mode: the map follows your position (off after you pan or Fit lake)
   holdSpot: { lat: number; lng: number; n: number } | null;   // Fish Mode: press-and-hold on a trip = save a spot here
+  guideTo: { id: string; n: number } | null;   // Fish Mode: start the Cast Guide to this spot (a nearby spot's Guide me)
+  nearbyId: string | null;                     // Fish Mode: the saved spot being pointed out (its pin stands out)
 };
 
-let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false, follow: true, holdSpot: null };
+let state: MapToolsState = { depthOn: false, bandOpen: false, depthAvailable: false, waypointsNonce: 0, focus: false, follow: true, holdSpot: null, guideTo: null, nearbyId: null };
 const listeners = new Set<() => void>();
 
 export function getMapTools(): MapToolsState {

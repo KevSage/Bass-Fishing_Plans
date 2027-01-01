@@ -85,7 +85,7 @@ export function ClockDial({ relDeg, clock, size = 220 }: { relDeg: number | null
   );
 }
 
-/** Compact guide (boards 12, 24): over the dock, the map still moves above it. */
+/** Compact guide outside Fish mode (boards 12, 24): the map still moves above it. */
 export function GuideSheet({ target, v, rangeYd, onFocus, onStop, onClose, onRange }: {
   target: Waypoint; v: GuideView; rangeYd: number; onFocus: () => void; onStop: () => void; onClose: () => void; onRange: () => void;
 }) {
@@ -114,6 +114,44 @@ export function GuideSheet({ target, v, rangeYd, onFocus, onStop, onClose, onRan
       {v.status && <p className="c2-fsheet__meta">{v.status}</p>}
       <button className="c2-btn c2-ins__primary" onClick={v.headingOk ? onFocus : onClose}>{v.headingOk ? "Focus view" : "Back to map"}</button>
       <button className="c2-btn c2-ins__secondary" onClick={onStop}>Stop guiding</button>
+    </div>
+  );
+}
+
+/** The guide at the top of Fish mode's drawer (Jan 1 2027, boards 04a–d): distance first, then the
+ *  spot, the clock when the phone is lined up with the bow, and the cast range. Over another tab it's
+ *  one compact line that goes back to Now. Stop guide is on the line below (FishNow). */
+export function GuideNow({ target, v, rangeYd, line, onOpen, onFocus, onRange }: {
+  target: Waypoint; v: GuideView; rangeYd: number; line: boolean; onOpen: () => void; onFocus: () => void; onRange: () => void;
+}) {
+  const clock = v.has && v.headingOk && v.clock ? `${v.clock} o'clock` : null;
+  if (line) {
+    return (
+      <button className="c2-fnow__guideline" onClick={onOpen} aria-label={`Cast Guide to ${target.name}. Back to Now`}>
+        {v.has && <strong>{v.yards} {v.unit}</strong>}<span>{target.name}{clock ? ` · ${clock}` : v.has ? "" : ` · ${v.short}`}</span>
+        {v.inRange != null && v.has && <em className={v.inRange ? "is-in" : ""}>{v.inRange ? "In range" : `${v.beyondYd} yd beyond`}</em>}
+      </button>
+    );
+  }
+  return (
+    <div className="c2-fnow__guide">
+      {v.has && <div className="c2-fnow__big"><strong>{v.yards}</strong><span>{v.unit}</span></div>}
+      <div className="c2-fnow__guidetext">
+        <strong>{target.name}{clock ? ` · ${clock}` : ""}</strong>
+        {v.has && v.inRange != null ? <button className={v.inRange ? "is-in" : "is-out"} onClick={onRange}>{v.inRange ? "In range" : "Out of range"} · {rangeYd} yd cast</button> : <span>{v.has ? null : v.status || v.short}</span>}
+        {v.has && !v.headingOk && v.unit === "yd" && <button className="is-quiet" onClick={() => void startCompass()}>Line up with your bow</button>}
+        {v.has && v.status && <span>{v.status}</span>}
+      </div>
+      {clock && v.relDeg != null && (
+        <button className="c2-fnow__dial" onClick={onFocus} aria-label="Large clock view">
+          <svg viewBox="0 0 48 48" width="52" height="52" aria-hidden>
+            <circle cx="24" cy="24" r="22" fill="#0B1826" stroke="#2A4560" strokeWidth="2" />
+            <path d="M24 2v5" stroke="#5D7A94" strokeWidth="2" />
+            <g transform={`rotate(${Math.round(v.relDeg)} 24 24)`}><path d="M24 24V13" stroke="#F5B83D" strokeWidth="3" strokeLinecap="round" /><path d="M24 7l5 8h-10z" fill="#F5B83D" /></g>
+            <circle cx="24" cy="24" r="3.5" fill="#39BFFF" stroke="#fff" strokeWidth="1.5" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

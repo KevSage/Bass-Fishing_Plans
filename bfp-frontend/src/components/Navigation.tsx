@@ -10,7 +10,7 @@ import { usePlatformAuth, usePlatformUser } from "@/hooks/usePlatformAuth";
 import { isNativePlatform, getApiBaseUrl } from "@/lib/platform";
 import { useNativeAuth } from "@/context/NativeAuthContext";
 import { useNewShell } from "@/hooks/useNewShell";
-import { sessionRunning, useSession } from "@/lib/session/useSession";
+import { sessionVisible, useSession } from "@/lib/session/useSession";
 
 // Define API Base for status check
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
@@ -361,7 +361,7 @@ export function Navigation() {
 
   // Fish Mode (Clarity 2.0) owns the whole screen while a session runs: the lake name and
   // timer sit where this header was, and ••• there leads to the rest of the app.
-  if (((shell && isMapPage) || (import.meta.env.DEV && location.pathname === "/dev/fish")) && sessionRunning(fishSession)) return null;
+  if (((shell && isMapPage) || (import.meta.env.DEV && location.pathname === "/dev/fish")) && sessionVisible(fishSession)) return null;   // and its Trip saved screen
   // Explore (Clarity 2.0) has no header: the map runs to the top edge and the account
   // button sits on the map (ExploreMap, Dec 30 2026). Every other page keeps this header.
   if (shellLook && isExplore) return null;

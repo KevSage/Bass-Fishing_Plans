@@ -1,35 +1,37 @@
 // src/features/fish/FishTop.tsx
 //
-// Fish mode top bar (Dec 31 2026, ChatGPT Fish boards 01, 07, 18): the lake name and the
-// "● Fishing 1 h 41 m ⌄" row, which opens Trip controls (it never ends the trip itself). •••
-// opens other parts of the app while the trip keeps recording. Preview says so and records nothing.
+// Fish mode's header (Jan 1 2027, ChatGPT Fish and Waters boards 01–13): leave Fish with the trip
+// still running (the chevron), the lake and one status, the timer (opens trip controls, never ends
+// the trip itself), and Locate. A preview says it records nothing and offers Fit lake instead.
 
-import { ChevronDown, More } from "@/design/icons";
+import { ChevronDown, Crosshair, Frame } from "@/design/icons";
 import { fishingTime } from "./fish-view";
 import { setFishSheet } from "./fish-ui";
 
-export type ViewMode = "instruments" | "hybrid" | "map";
+export type FishStatus = { text: string; tone: "live" | "preview" | "warn" };
 
-export function FishTop({ lakeName, status, preview, fishingSeconds }: {
-  lakeName: string; status: "active" | "paused"; preview: boolean; fishingSeconds: number;
+export function FishTop({ lakeName, status, preview, seconds, following, onLeave, onLocate, onFit }: {
+  lakeName: string; status: FishStatus; preview: boolean; seconds: number; following: boolean;
+  onLeave: () => void; onLocate: () => void; onFit: () => void;
 }) {
-  const state = preview ? "Preview" : status === "paused" ? "Paused" : "Fishing";
-  const tone = preview ? "is-preview" : status === "paused" ? "is-paused" : "is-on";
+  const time = fishingTime(seconds);
   return (
-    <div className="c2 c2-fish-top">
+    <header className="c2 c2-fish-top">
+      <button className="c2-fish-top__leave" onClick={onLeave} aria-label={preview ? "Leave the preview open and go to Explore" : "Leave Fish. Your trip keeps recording"}>
+        <ChevronDown size={26} />
+      </button>
       <div className="c2-fish-top__text">
         <h1 className="c2-fish-top__lake">{lakeName}</h1>
-        {preview ? (
-          <div className={`c2-fish-top__status ${tone}`} role="status"><span className="c2-fish-top__dot" /><strong>{state}</strong><span>Recording off</span></div>
-        ) : (
-          <button className={`c2-fish-top__status ${tone}`} onClick={() => setFishSheet("trip")}
-            aria-label={`${state}, ${fishingTime(fishingSeconds)}. Trip controls`} aria-haspopup="dialog">
-            <span className="c2-fish-top__dot" /><strong>{state}</strong><span>{fishingTime(fishingSeconds).replace(/(\d)([hms])/g, "$1 $2")}</span>
-            <ChevronDown size={18} />
-          </button>
-        )}
+        <div className={`c2-fish-top__status is-${status.tone}`} role="status"><span className="c2-fish-top__dot" />{status.text}</div>
       </div>
-      <button className="c2-fish-top__more" onClick={() => setFishSheet("goto")} aria-label="More"><More /></button>
-    </div>
+      {preview ? <span className="c2-fish-top__norec">No recording</span> : (
+        <button className="c2-fish-top__timer" onClick={() => setFishSheet("trip")} aria-haspopup="dialog" aria-label={`${time} fished. Trip controls`}>
+          {time}<ChevronDown size={18} color="var(--muted)" />
+        </button>
+      )}
+      {preview
+        ? <button className="c2-fish-top__btn" onClick={onFit} aria-label="Fit lake"><Frame size={26} /></button>
+        : <button className={`c2-fish-top__btn${following ? " is-on" : ""}`} onClick={onLocate} aria-pressed={following} aria-label="Locate me and follow"><Crosshair size={26} /></button>}
+    </header>
   );
 }

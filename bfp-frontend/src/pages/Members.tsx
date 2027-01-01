@@ -2886,9 +2886,9 @@ export function Members() {
           onOpen={() => { const e = pinCatch; setPinCatch(null); catchLog.showDetail(e); }} />
       )}
 
-      {/* Clarity 2.0 Fish Mode: Waypoints · Plan | Camera | Catch log, map rail */}
+      {/* Clarity 2.0 Fish Mode: Now · Spots · [Camera] · Catches · Tools, in one drawer */}
       {fishDock && !catchLog.isOpen && !showWeather && (
-        <FishDock map={mapRef.current} onCamera={() => openCapture("camera")} onCatchLog={() => catchLog.open()} />
+        <FishDock map={mapRef.current} onCamera={() => openCapture("camera")} catches={catchLog.entries} onOpenCatch={(e) => catchLog.showDetail(e)} onCatchLog={() => catchLog.open()} />
       )}
 
       {/* Clarity 2.0 Explore map: glass card for the selected water (replaces nothing in today's app) */}

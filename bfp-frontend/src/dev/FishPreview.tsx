@@ -1,4 +1,4 @@
-// src/dev/FishPreview.tsx — development only: Fish Mode (dock, rail, session controls)
+// src/dev/FishPreview.tsx — development only: Fish Mode (header, drawer, dock)
 // over a real session on Hard Labor Creek. Needs browser location (the session's GPS).
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
@@ -10,10 +10,12 @@ import { CatchLogModal, useCatchLog } from "@/components/CatchLog";
 import { FishDock } from "@/features/fish/FishDock";
 import { setAccount } from "@/lib/account-scope";
 import { openCapture } from "@/lib/capture";
-import { startSession } from "@/lib/session/session-service";
+import { startPreview, startSession } from "@/lib/session/session-service";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 
-const LAKE = { name: "Hard Labor Creek Reservoir", lat: 33.6585, lng: -83.6045 };
+// /dev/fish?charted starts on a lake with a public depth chart; &preview opens it as a preview
+const q = new URLSearchParams(window.location.search);
+const LAKE = q.has("charted") ? { name: "Randy Poynter Lake", lat: 33.7456, lng: -83.9393 } : { name: "Hard Labor Creek Reservoir", lat: 33.6585, lng: -83.6045 };
 
 export default function FishPreview() {
   const box = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ export default function FishPreview() {
 
   useEffect(() => {
     if (!ready || sessionRunning(s)) return;
-    void startSession({ lakeType: "known", lakeId: LAKE.name, lakeName: LAKE.name, source: "selected" }, { lat: LAKE.lat, lng: LAKE.lng });
+    void (q.has("preview") ? startPreview : startSession)({ lakeType: "known", lakeId: LAKE.name, lakeName: LAKE.name, source: "selected" }, { lat: LAKE.lat, lng: LAKE.lng });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -45,9 +47,9 @@ export default function FishPreview() {
     <div style={{ position: "fixed", inset: 0, background: "#0a0a0a" }}>
       <div ref={box} style={{ position: "absolute", inset: 0 }} />
       <WaypointsPanel map={map} mapReady={ready} inSession dock />
-      <FinderOverlay map={map} mapReady={ready} onOpenOverview={() => {}} dock catches={catchLog.entries} onCatchLog={() => catchLog.open()} />
+      <FinderOverlay map={map} mapReady={ready} onOpenOverview={() => {}} dock catches={catchLog.entries} onCatchLog={() => catchLog.open()} devPro />
       {sessionRunning(s) && !catchLog.isOpen && (
-        <FishDock map={map} onCamera={() => openCapture("camera")} onCatchLog={() => catchLog.open()} devPro />
+        <FishDock map={map} onCamera={() => openCapture("camera")} catches={catchLog.entries} onOpenCatch={(e) => catchLog.showDetail(e)} onCatchLog={() => catchLog.open()} devPro />
       )}
       <CatchLogModal {...catchLog} />
       <CaptureHost />

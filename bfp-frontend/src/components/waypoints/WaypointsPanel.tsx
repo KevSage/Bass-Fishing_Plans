@@ -16,6 +16,9 @@
 //     clock direction from the phone compass once you turn Clock on (test).
 //   - "Set my position": a test position on the map instead of GPS (memory only).
 //
+//   - In Fish mode (the 2.0 shell) everything here shows in Fish's one drawer: the list is the Spots
+//     tab, the guide is the top of Now, and details go back to where they were opened from.
+//
 //   - More than a mile from the spot (at home, say), Cast Guide shows how far away you are, with no
 //     line across the map. The minimised pill has its own × to stop guiding, and outside Fish mode a
 //     guide left over from an earlier visit isn't shown until you open it again (Kevin, Dec 31: the
@@ -26,10 +29,13 @@
 
 import { PinIcon as WaypointPin } from "./pin-glyphs";
 import { FishSheetFrame } from "@/features/fish/FishSheets";
-import { GuideFocus, GuidePill, GuideSheet, RangeSheet, useGuide } from "@/features/fish/CastGuide";
+import { GuideFocus, GuideNow, GuidePill, GuideSheet, RangeSheet, useGuide } from "@/features/fish/CastGuide";
+import { setFishTab, setRest, useFishUi } from "@/features/fish/fish-ui";
+import { centreOffset, mapInsets } from "@/features/fish/fish-map";
 import { Chevron, Close, Crosshair, Pin } from "@/design/icons";
 import type { LiveFix } from "./useLiveFix";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type mapboxgl from "mapbox-gl";
 import {
   CATEGORIES, TAGS, createWaypoint, deleteWaypoint, setTarget, suggestName, updateWaypoint, useWaypoints,
@@ -41,7 +47,7 @@ import { loadRangeYd, saveRangeYd, FAR_M, GPS_UNUSABLE_M } from "@/lib/cast-guid
 import { startCompass, stopCompass } from "@/lib/heading";
 import { profileAlong, targetDepth, useChartAt, type ProfilePoint } from "@/lib/depth-profile";
 import ProfileChart from "./ProfileChart";
-import { setMapTools, useMapTools } from "@/lib/map-tools";
+import { getMapTools, setMapTools, useMapTools } from "@/lib/map-tools";
 import { setAwakeReason } from "@/lib/keep-awake";
 import { useDepthBand } from "@/lib/depth-band";
 import { setSimPosition, useSimPosition } from "@/lib/sim-position";
@@ -56,6 +62,7 @@ import { getMyWatersState } from "@/lib/my-waters";
 import { fetchOfficialWater } from "@/lib/official-water";
 import { getLakesSync } from "@/hooks/useLakes";
 import { getSessionState } from "@/lib/session/session-service";
+import { useSession } from "@/lib/session/useSession";
 
 /** The shoreline around a point, from what's on the phone: the trip's lake, your lakes, the catalog. */
 function shorelineAt(p: Pt): Pt[] | null {
@@ -84,14 +91,19 @@ type Placing = { mode: "new" } | { mode: "move"; id: string } | { mode: "sim" };
 
 export default function WaypointsPanel({ map, mapReady, inSession, dock = false }: Props) {
   const layers = useFishLayers();
-  const pinsOn = !(dock && inSession) || layers.waypoints;
+  const inFish = dock && inSession;
+  const ui = useFishUi();
+  const spotsTab = inFish && ui.tab === "spots";
+  const pinsOn = !inFish || layers.waypoints;
   const { waypoints, target, pending, lastSyncOk } = useWaypoints();
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [rangeYd, setRangeYd] = useState(loadRangeYd);
   const [notice, setNotice] = useState<string | null>(null);
   const sim = useSimPosition();
-  const { waypointsNonce, focus, holdSpot } = useMapTools();
+  const { waypointsNonce, focus, holdSpot, guideTo, nearbyId } = useMapTools();
   const hiddenTypes = useHiddenTypes();
   const [hl, setHl] = useState<string | null>(null);   // highlighted waypoint (picked in the list / tapped)
   const [guideOpen, setGuideOpen] = useState(true);    // compact Cast Guide sheet vs the pill
@@ -100,14 +112,30 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   // for Fish mode, so it outlives the visit that started it).
   const [startedHere, setStartedHere] = useState(false);
   const guiding = !!target && (inSession || startedHere);
-  const needFix = guiding || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
+  const needFix = guiding || spotsTab || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
   const chart = useChartAt(target);
 
   // "Waypoints" in the Map tools menu opens the list.
   useEffect(() => {
-    if (waypointsNonce > 0) setSheet({ kind: "list" });
+    if (waypointsNonce > 0) { if (inFish) setFishTab("spots"); else setSheet({ kind: "list" }); }
   }, [waypointsNonce]);
+
+  // Fish mode's dock closes whatever detail is open (a new spot's form saves itself first)
+  const closed = useRef(ui.closedNonce);
+  useEffect(() => {
+    if (closed.current === ui.closedNonce) return;
+    closed.current = ui.closedNonce;
+    setSheet(null);
+    setRangeOpen(false);
+  }, [ui.closedNonce]);
+  // "Guide me" on a spot being pointed out
+  useEffect(() => {
+    if (!guideTo || !inFish) return;
+    setMapTools({ guideTo: null });
+    const w = byId.get(guideTo.id);
+    if (w) { void startCompass(); fishThis(w); }
+  }, [guideTo?.n]);
 
   // Full screen needs a target.
   useEffect(() => {
@@ -140,8 +168,8 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   // Dots on the map (and again after a style reload). Hidden types are left
   // out, except the Cast Guide target and the highlighted point.
   const shown = useMemo(
-    () => waypoints.filter((w) => (pinsOn && isShown(w, hiddenTypes)) || (guiding && w.id === target?.id) || w.id === hl),
-    [waypoints, hiddenTypes, target?.id, guiding, hl, pinsOn],
+    () => waypoints.filter((w) => (pinsOn && isShown(w, hiddenTypes)) || (guiding && w.id === target?.id) || w.id === hl || w.id === nearbyId),
+    [waypoints, hiddenTypes, target?.id, guiding, hl, pinsOn, nearbyId],
   );
   useEffect(() => {
     if (!map || !mapReady) return;
@@ -187,6 +215,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     const onTap = (e: mapboxgl.MapMouseEvent) => {
       if (placing) return;
       const id = waypointAt(map, e.point);
+      if (id && sheetRef.current?.kind === "edit" && sheetRef.current.id === id) return;   // letting go of the hold that made it
       if (id) {
         setHl(id);
         setSheet({ kind: "detail", id });
@@ -211,8 +240,8 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   useEffect(() => {
     if (sheet?.kind !== "detail" || sheet.id !== hl) setHl(null);
   }, [sheet, hl]);
-  const hlW = hl ? byId.get(hl) ?? null : null;
-  const hlFrom = hlW && hlW.id !== target?.id && near(hlW) ? usableFix : null;
+  const hlW = byId.get(hl ?? nearbyId ?? "") ?? null;     // a spot you're coming up on stands out too
+  const hlFrom = hl && hlW && hlW.id !== target?.id && near(hlW) ? usableFix : null;
   useEffect(() => {
     if (!map || !mapReady) return;
     const label = hlFrom && hlW ? `${formatDistance(distanceM(hlFrom, hlW))} · ${compassPoint(bearingDeg(hlFrom, hlW))}` : null;
@@ -222,9 +251,25 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     if (map) drawHighlight(map, null, null, null);
   }, [map]);
 
+  const resumeFollow = useRef(false);
+  useEffect(() => {
+    if (sheet || !resumeFollow.current) return;
+    resumeFollow.current = false;
+    setMapTools({ follow: true });
+  }, [sheet]);
   /** Fly so you and the waypoint are both on screen, clear of the sheet. */
   const showOnMap = (w: Waypoint) => {
     if (!map) return;
+    if (inFish) {
+      // Following would pull the map straight back to the boat: it picks up again when the spot closes
+      if (getMapTools().follow) { resumeFollow.current = true; setMapTools({ follow: false }); }
+      const i = mapInsets(map);
+      if (usableFix && near(w)) {
+        map.fitBounds([[Math.min(usableFix.lng, w.lng), Math.min(usableFix.lat, w.lat)], [Math.max(usableFix.lng, w.lng), Math.max(usableFix.lat, w.lat)]],
+          { padding: { top: i.top + 40, bottom: i.bottom + 30, left: 60, right: 60 }, maxZoom: 17.5, duration: 700, essential: true });
+      } else map.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16), offset: centreOffset(map), duration: 700, essential: true });
+      return;
+    }
     if (usableFix && near(w)) {
       map.fitBounds([[Math.min(usableFix.lng, w.lng), Math.min(usableFix.lat, w.lat)], [Math.max(usableFix.lng, w.lng), Math.max(usableFix.lat, w.lat)]],
         { padding: { top: 150, bottom: 380, left: 110, right: 70 }, maxZoom: 17.5, duration: 900, essential: true });
@@ -292,6 +337,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
 
   const startPlacing = (p: Placing) => {
     setSheet(null);
+    if (inFish) setMapTools({ follow: false });   // the crosshair is the middle of the map: it has to stay put
     setPlacing(p);
     if (map && p.mode === "sim" && sim) map.easeTo({ center: [sim.lng, sim.lat] });
     if (map && p.mode === "move") {
@@ -305,35 +351,54 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     setSheet(null);
     setGuideOpen(true);
     setStartedHere(true);
+    if (inFish) {          // the guide is the top of Now; the map gets the room
+      setFishTab("now");
+      setRest("now", "collapsed");
+      if (map && fix && near(w)) window.setTimeout(() => {
+        const i = mapInsets(map);
+        map.fitBounds([[Math.min(fix.lng, w.lng), Math.min(fix.lat, w.lat)], [Math.max(fix.lng, w.lng), Math.max(fix.lat, w.lat)]],
+          { padding: { top: i.top + 40, bottom: i.bottom + 30, left: 60, right: 60 }, maxZoom: 18, duration: 600 });
+      }, 60);
+      return;
+    }
     if (map && fix && near(w)) {
       map.fitBounds([[Math.min(fix.lng, w.lng), Math.min(fix.lat, w.lat)], [Math.max(fix.lng, w.lng), Math.max(fix.lat, w.lat)]],
-        { padding: inSession ? { top: 470, bottom: 140, left: 110, right: 60 } : { top: 130, bottom: 420, left: 110, right: 60 }, maxZoom: 18, duration: 600 });   // clear of the Cast Guide card
+        { padding: { top: 130, bottom: 420, left: 110, right: 60 }, maxZoom: 18, duration: 600 });   // clear of the Cast Guide card
     } else map?.easeTo({ center: [w.lng, w.lat], zoom: Math.max(map.getZoom(), 16) });
   };
 
   // ---- render (Dec 31 2026, ChatGPT Fish boards 10–13, 22–24)
   if (placing) {
+    const placeTitle = placing.mode === "new" ? "New spot" : placing.mode === "sim" ? "Test position" : "Move spot";
+    const cancelPlacing = () => {
+      const p = placing;
+      setPlacing(null);
+      if (p.mode === "move") setSheet({ kind: "detail", id: p.id });
+    };
+    const placeBody = (
+      <>
+        <span className="c2-fguide__chip is-warn">Map selection · Not GPS</span>
+        <p className="c2-fsheet__meta">{placing.mode === "sim" ? "Move the map to put the crosshair where your boat is (test)." : "Move the map to place the crosshair."}</p>
+        <button className="c2-btn c2-ins__primary" onClick={() => void finishPlacing()}>
+          {placing.mode === "new" ? "Save at crosshair" : placing.mode === "sim" ? "Put me here" : "Move here"}
+        </button>
+      </>
+    );
     return (
       <>
         <div data-crosshair style={{ ...st.crosshair, ...(crossAt ? { left: crossAt.x, top: crossAt.y } : {}) }} aria-hidden>
           <div style={st.crossH} /><div style={st.crossV} /><div style={st.crossDot} />
         </div>
-        <div className="c2 c2-fguide is-place" role="dialog" aria-label="Place on the map">
-          <div className="c2-fsheet__handle" aria-hidden />
-          <div className="c2-fsheet__head">
-            <h2>{placing.mode === "new" ? "New waypoint" : placing.mode === "sim" ? "Test position" : "Move waypoint"}</h2>
-            <button className="c2-fsheet__x" aria-label="Cancel" onClick={() => {
-              const p = placing;
-              setPlacing(null);
-              if (p.mode === "move") setSheet({ kind: "detail", id: p.id });
-            }}><Close size={22} /></button>
+        {inFish ? <FishSheetFrame title={placeTitle} onClose={cancelPlacing} tab="spots">{placeBody}</FishSheetFrame> : (
+          <div className="c2 c2-fguide is-place" role="dialog" aria-label="Place on the map">
+            <div className="c2-fsheet__handle" aria-hidden />
+            <div className="c2-fsheet__head">
+              <h2>{placeTitle}</h2>
+              <button className="c2-fsheet__x" aria-label="Cancel" onClick={cancelPlacing}><Close size={22} /></button>
+            </div>
+            {placeBody}
           </div>
-          <span className="c2-fguide__chip is-warn">Map selection · Not GPS</span>
-          <p className="c2-fsheet__meta">{placing.mode === "sim" ? "Move the map to put the crosshair where your boat is (test)." : "Move the map to place the crosshair."}</p>
-          <button className="c2-btn c2-ins__primary" onClick={() => void finishPlacing()}>
-            {placing.mode === "new" ? "Save at crosshair" : placing.mode === "sim" ? "Put me here" : "Move here"}
-          </button>
-        </div>
+        )}
       </>
     );
   }
@@ -351,13 +416,19 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       )}
 
       {guiding && target && (
-        <GuideHost target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} focus={focus}
+        <GuideHost host={inFish ? ui.guideHost : undefined} line={ui.frames.length > 0} target={target} fix={fix} ageMs={ageMs} denied={denied} rangeYd={rangeYd} focus={focus}
           open={guideOpen && !sheetOpen} rangeOpen={rangeOpen}
           onOpen={() => setGuideOpen(true)} onClose={() => setGuideOpen(false)}
           onFocus={() => setMapTools({ focus: true })} onBack={() => setMapTools({ focus: false })}
           onRange={() => setRangeOpen(true)} onRangeClose={() => setRangeOpen(false)}
           onUseRange={(yd) => { setRangeYd(saveRangeYd(yd)); setRangeOpen(false); }}
           onStop={() => { setMapTools({ focus: false }); setStartedHere(false); void setTarget(null); }} />
+      )}
+
+      {spotsTab && (
+        <SpotsView waypoints={waypoints} usable={usableFix} fix={fix} denied={denied} simulated={!!sim} pending={pending} lastSyncOk={lastSyncOk}
+          onSave={() => void addAtMyLocation()} onSim={() => startPlacing({ mode: "sim" })} onRealGps={() => setSimPosition(null)}
+          onPick={(w) => { setHl(w.id); setSheet({ kind: "detail", id: w.id }); showOnMap(w); }} />
       )}
 
       {sheet?.kind === "list" && (
@@ -376,7 +447,8 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
         <DetailSheet w={(sheet.kind === "profile" ? target : byId.get(sheet.id))!} fix={fix} usableFix={usableFix} ageMs={ageMs} denied={denied} rangeYd={rangeYd}
           isTarget={target?.id === (sheet.kind === "profile" ? target?.id : sheet.id)}
           onClose={() => setSheet(null)} onFish={() => fishThis((sheet.kind === "profile" ? target : byId.get(sheet.id))!)}
-          onOpenGuide={() => { setSheet(null); setGuideOpen(true); setStartedHere(true); }}
+          onRange={(yd) => setRangeYd(saveRangeYd(yd))}
+          onOpenGuide={() => { setSheet(null); if (inFish) setFishTab("now"); setGuideOpen(true); setStartedHere(true); }}
           onEdit={() => setSheet({ kind: "edit", id: sheet.kind === "profile" ? target!.id : sheet.id, isNew: false })} />
       )}
 
@@ -393,7 +465,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
           onDelete={async () => {
             await deleteWaypoint(sheet.id);
             setSheet(null);
-            setNotice("Waypoint deleted");
+            setNotice("Spot deleted");
           }}
           onSave={async (patch) => {
             await updateWaypoint(sheet.id, patch);
@@ -408,6 +480,8 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
 
 // ------------------------------------------------------------------ Cast Guide host
 function GuideHost(p: {
+  /** Fish mode: the guide's place in the drawer (null while the drawer isn't up yet). */
+  host?: HTMLElement | null; line: boolean;
   target: Waypoint; fix: LiveFix | null; ageMs: number | null; denied: boolean; rangeYd: number; focus: boolean; open: boolean; rangeOpen: boolean;
   onOpen: () => void; onClose: () => void; onFocus: () => void; onBack: () => void; onRange: () => void; onRangeClose: () => void;
   onUseRange: (yd: number) => void; onStop: () => void;
@@ -417,6 +491,8 @@ function GuideHost(p: {
   return (
     <>
       {p.focus ? <GuideFocus target={p.target} v={v} rangeYd={p.rangeYd} offline={offline} onRange={p.onRange} onBack={p.onBack} />
+        : p.host !== undefined ? (p.host && createPortal(
+            <GuideNow target={p.target} v={v} rangeYd={p.rangeYd} line={p.line} onOpen={() => setFishTab("now")} onFocus={p.onFocus} onRange={p.onRange} />, p.host))
         : p.open ? <GuideSheet target={p.target} v={v} rangeYd={p.rangeYd} onFocus={p.onFocus} onStop={p.onStop} onClose={p.onClose} onRange={p.onRange} />
         : <GuidePill target={p.target} v={v} onOpen={p.onOpen} onStop={p.onStop} />}
       {p.rangeOpen && <RangeSheet target={p.target} v={v} rangeYd={p.rangeYd} onUse={p.onUseRange} onClose={p.onRangeClose} />}
@@ -425,6 +501,61 @@ function GuideHost(p: {
 }
 
 // ------------------------------------------------------------------ sheets
+/** A spot's contour picture: its feature, else its type. */
+const SPOT_ICON: Record<string, string> = {
+  point: "offshore_points", hump: "deep_offshore_structure", channel: "channel_swings", break: "depth_breaks", flat: "flats", "creek mouth": "creek_channels",
+  dock: "docks", laydown: "laydowns", brush: "brush_piles", grass: "grass_edges", rock: "riprap",
+};
+const spotIcon = (w: Waypoint) => { const id = w.tags.map((t) => SPOT_ICON[t]).find(Boolean) ?? SPOT_ICON[w.category]; return id ? `/images/targets/icons/${id}.svg` : null; };
+const spotKind = (w: Waypoint) => (w.tags[0] ? w.tags[0][0].toUpperCase() + w.tags[0].slice(1) : w.category === "other" ? "Spot" : catLabel(w.category));
+function SpotPic({ w }: { w: Waypoint }) {
+  const src = spotIcon(w);
+  return <span className="c2-fspot__pic">{src ? <img src={src} alt="" /> : <WaypointPin category={w.category} color={CATEGORY_COLOR[w.category] || CATEGORY_COLOR.other} size={30} />}</span>;
+}
+
+/** The Spots tab (Jan 1 2027, board 05): save where you are, and this lake's spots, nearest first. */
+function SpotsView(p: {
+  waypoints: Waypoint[]; usable: LiveFix | null; fix: LiveFix | null; denied: boolean; simulated: boolean; pending: number; lastSyncOk: boolean | null;
+  onSave: () => void; onPick: (w: Waypoint) => void; onSim: () => void; onRealGps: () => void;
+}) {
+  const s = useSession();
+  const [all, setAll] = useState(false);
+  const lake = s.identity?.lakeType === "unidentified" ? null : s.identity?.lakeName || null;
+  const ring = s.identity?.outline?.[0];
+  // This lake's: by name once the server has placed it, else by where it is (a spot saved offline has no lake yet)
+  const here = (w: Waypoint) => (!!lake && w.lake_name?.toLowerCase() === lake.toLowerCase()) || w.session_id === s.id
+    || (!!ring && ring.length >= 3 && pointInRing(w, ring)) || (!w.lake_name && !!p.fix && distanceM(p.fix, w) < 3000);
+  const mine = p.waypoints.filter(here);
+  const rows = (all ? p.waypoints : mine).map((w) => ({ w, d: p.usable ? distanceM(p.usable, w) : null }))
+    .sort((a, b) => (a.d != null && b.d != null ? a.d - b.d : String(b.w.observed_at || "").localeCompare(String(a.w.observed_at || ""))));
+  const why = p.usable ? null : p.denied ? "Location is off for Clarity. Turn it on in Settings." : p.fix ? `GPS is weak (±${Math.round(p.fix.acc ?? 0)} m), so the spot could land in the wrong place.` : "Waiting for GPS.";
+  const others = p.waypoints.length - mine.length;
+  return (
+    <FishSheetFrame root title="Spots" onClose={() => setFishTab("now")}
+      sub={all ? `All your waters · ${p.waypoints.length} saved` : `${lake || "This water"} · ${mine.length ? `${mine.length} saved` : "none saved yet"}`}>
+      <button className="c2-btn c2-ins__primary" disabled={!!why} onClick={p.onSave}>{s.preview ? "Save the preview spot" : "Save spot here"}</button>
+      <p className="c2-fsheet__meta">{why ? `${why} ` : ""}{s.preview ? "Press and hold the map to move it first." : "Or press and hold anywhere on the map to save it there."}</p>
+      {rows.length === 0 && <p className="c2-fsheet__note">Docks, brush, a rock that always holds one: save them and Clarity points them out when you come back near.</p>}
+      <div className="c2-fsheet__rows">
+        {rows.map(({ w, d }) => (
+          <button key={w.id} className="c2-fsheet__row c2-fspot" onClick={() => p.onPick(w)}>
+            <SpotPic w={w} />
+            <span className="c2-fsheet__rowtext"><strong>{w.name}</strong><span>{[d != null ? formatDistance(d) : savedShort(w), spotKind(w), all ? w.lake_name : null].filter(Boolean).join(" · ")}</span></span>
+            <Chevron size={20} color="var(--f-accent)" />
+          </button>
+        ))}
+      </div>
+      {others > 0 && <button className="c2-fd__link" onClick={() => setAll(!all)}>{all ? "Only this lake" : `Show all ${p.waypoints.length} spots`}</button>}
+      {p.pending > 0 && p.lastSyncOk === false && <p className="c2-fsheet__meta">{p.pending} change{p.pending > 1 ? "s" : ""} will back up when online.</p>}
+      <p className="c2-fsheet__meta">
+        {p.simulated
+          ? <>Using a test position instead of GPS. <button className="c2-fguide__link" onClick={p.onSim}>Move it</button> · <button className="c2-fguide__link" onClick={p.onRealGps}>Use real GPS</button></>
+          : !s.preview && <>Not on the water? <button className="c2-fguide__link" onClick={p.onSim}>Set a test position</button></>}
+      </p>
+    </FishSheetFrame>
+  );
+}
+
 function ListSheet(p: {
   waypoints: Waypoint[]; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
   simulated: boolean; onSim: () => void; onRealGps: () => void; hiddenTypes: Category[];
@@ -504,9 +635,10 @@ function ListSheet(p: {
 
 function DetailSheet(p: {
   w: Waypoint; fix: LiveFix | null; usableFix: LiveFix | null; ageMs: number | null; denied: boolean; rangeYd: number; isTarget: boolean;
-  onClose: () => void; onFish: () => void; onOpenGuide: () => void; onEdit: () => void;
+  onClose: () => void; onFish: () => void; onOpenGuide: () => void; onEdit: () => void; onRange: (yd: number) => void;
 }) {
   const { w } = p;
+  const [range, setRange] = useState(false);
   const v = useGuide(w, p.fix, p.ageMs, p.denied, p.rangeYd);
   const chart = useChartAt(w);
   const band = useDepthBand();
@@ -518,18 +650,27 @@ function DetailSheet(p: {
   const you = pts?.[0]?.depthFt ?? null;
   const dirLine = !v.has ? v.status : `${v.yards} ${v.unit} · ${v.headingOk && v.clock ? `${v.clock} o'clock` : v.compass}`;
   return (
-    <FishSheetFrame title={w.name} onClose={p.onClose} tall>
-      <div className="c2-row-between">
-        <strong className="c2-fdetail__dir">{dirLine}</strong>
-        <button className="c2-fguide__link is-big" onClick={p.onEdit}>Edit spot</button>
+    <FishSheetFrame title={w.name} sub={["Saved spot", w.lake_name].filter(Boolean).join(" · ")} onClose={p.onClose} tall tab="spots">
+      <div className="c2-fspot__top">
+        <SpotPic w={w} />
+        <div><strong>{spotKind(w)}</strong><span>{dirLine}</span></div>
+        <button className="c2-fguide__link is-big" onClick={p.onEdit}>Edit</button>
       </div>
-      <p className="c2-fsheet__meta">{[catLabel(w.category), ...w.tags, savedLabel(w)].filter(Boolean).join(" · ")}</p>
+      <button className="c2-fsheet__row" onClick={() => setRange(true)}>
+        <span className="c2-frow__ico"><Crosshair size={22} /></span><span className="c2-fsheet__rowtext"><strong>Cast range</strong></span><span className="c2-fsheet__value">{p.rangeYd} yd</span><Chevron size={18} color="var(--muted)" />
+      </button>
+      <div data-fd-middle>
+        {p.isTarget
+          ? <button className="c2-btn c2-ins__primary" onClick={p.onOpenGuide}>Show Cast Guide</button>
+          : <button className="c2-btn c2-ins__primary" onClick={() => { void startCompass(); p.onFish(); }}>Guide to spot</button>}
+      </div>
+      {w.note && <p className="c2-fsheet__note">{w.note}</p>}
       {chart && p.usableFix && pts ? (
         <>
           <div className="c2-lib__eyebrow">Mapped depth along the route</div>
           <ProfileChart pts={pts} band={band.on ? band : null} rangeYd={p.rangeYd} />
           <div className="c2-row-between c2-fsheet__meta" style={{ marginTop: 4 }}>
-            <span>You · {you != null ? `${you.toFixed(1)} ft` : "off the chart"}</span>
+            <span>You · {you != null ? `${Math.round(you)} ft` : "off the chart"}</span>
             <span>Spot · {spot ? `${Math.round(spot.ft)} ft${spot.from === "you" ? " (you entered)" : ""}` : "–"}</span>
           </div>
           <p className="c2-fsheet__meta">Chart confidence unavailable · straight line from you, not a route, and not your lure's depth.</p>
@@ -537,11 +678,9 @@ function DetailSheet(p: {
       ) : (
         <p className="c2-fsheet__meta">{!chart ? (spot ? `Spot depth ${Math.round(spot.ft)} ft (you entered). No depth chart covers this spot.` : "No depth chart covers this spot yet.") : "The depth along the route shows once GPS is good."}</p>
       )}
-      {w.note && <p className="c2-fsheet__note">{w.note}</p>}
+      <p className="c2-fsheet__meta">{[catLabel(w.category), ...w.tags, savedLabel(w)].filter(Boolean).join(" · ")}</p>
       {w.rejected && <p className="c2-fsheet__note" style={{ color: "#fca5a5" }}>Not backed up: {w.rejected}. Edit or move it to try again.</p>}
-      {p.isTarget
-        ? <button className="c2-btn c2-ins__primary" onClick={p.onOpenGuide}>Show Cast Guide</button>
-        : <button className="c2-btn c2-ins__primary" onClick={() => { void startCompass(); p.onFish(); }}>Open Cast Guide</button>}
+      {range && <RangeSheet target={w} v={v} rangeYd={p.rangeYd} onUse={(yd) => { p.onRange(yd); setRange(false); }} onClose={() => setRange(false)} />}
     </FishSheetFrame>
   );
 }
@@ -554,6 +693,7 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; others: Waypoint[]; onCance
   const [note, setNote] = useState(p.w.note || "");
   const [depth, setDepth] = useState(p.w.depth_ft != null ? String(p.w.depth_ft) : "");
   const [confirm, setConfirm] = useState(false);
+  const [more, setMore] = useState(false);       // a new spot asks for nothing but a name until you want more
   const depthNum = depth.trim() === "" ? null : Number(depth);
   const depthOk = depthNum == null || (Number.isFinite(depthNum) && depthNum > 0 && depthNum < 400);
 
@@ -579,7 +719,7 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; others: Waypoint[]; onCance
 
   return (
     // A new spot is already saved: closing keeps it, with whatever was filled in
-    <FishSheetFrame title={p.isNew ? "Spot saved" : "Edit spot"} onClose={p.isNew ? save : p.onCancel} tall>
+    <FishSheetFrame title={p.isNew ? "Spot saved" : "Edit spot"} sub={p.isNew ? "Saved on this phone" : undefined} onClose={p.isNew ? save : p.onCancel} tall tab="spots" stop={p.isNew ? "middle" : "expanded"}>
       <span className={`c2-fguide__chip${p.w.source === "gps" ? "" : " is-warn"}`}>{p.w.source === "gps" ? "Saved at your GPS position" : "Map selection · Not GPS"}</span>
       <div className="c2-fedit">
         <label className="c2-fedit__row"><span>Name</span>
@@ -595,6 +735,10 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; others: Waypoint[]; onCance
             </div>
           </div>
         )}
+        {p.isNew && !more && (
+          <button className="c2-fedit__row" onClick={() => setMore(true)}><span>Type, feature and notes</span><span className="c2-fsheet__value">Optional</span></button>
+        )}
+        {(!p.isNew || more) && <>
         <div className="c2-fedit__row is-col"><span>Type</span>
           <div className="c2-lib__chips">
             {CATEGORIES.map((c) => (
@@ -619,13 +763,18 @@ function EditSheet(p: { w: Waypoint; isNew: boolean; others: Waypoint[]; onCance
         <label className="c2-fedit__row"><span>Depth check (optional)</span>
           <input inputMode="decimal" value={depth} placeholder="ft from your graph" onChange={(e) => setDepth(e.target.value)} aria-label="Depth in feet" style={{ maxWidth: 150 }} />
         </label>
+        </>}
       </div>
-      <button className="c2-btn c2-ins__primary" disabled={!depthOk} onClick={save}>{p.isNew ? "Done" : "Save"}</button>
-      {p.isNew && <div className="c2-fended__row"><button onClick={p.onUndo}>Undo save</button></div>}
+      {p.isNew ? (
+        <div className="c2-fpairbtn">
+          <button className="c2-btn c2-ins__primary" disabled={!depthOk} onClick={save}>Done</button>
+          <button className="c2-btn c2-fsoft" onClick={p.onUndo}>Undo save</button>
+        </div>
+      ) : <button className="c2-btn c2-ins__primary" disabled={!depthOk} onClick={save}>Save</button>}
       {!p.isNew && (confirm ? (
         <div className="c2-fended__row">
           <button onClick={() => setConfirm(false)}>Keep</button>
-          <button className="c2-fdanger" onClick={p.onDelete}>Delete waypoint</button>
+          <button className="c2-fdanger" onClick={p.onDelete}>Delete spot</button>
         </div>
       ) : (
         <div className="c2-fended__row">

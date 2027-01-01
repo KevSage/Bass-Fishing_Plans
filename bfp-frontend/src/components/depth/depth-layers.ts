@@ -32,11 +32,12 @@ export function removeDepthLayers(map: mapboxgl.Map) {
   }
 }
 
-export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: DepthBand | null) {
+/** bandOnly: just the depth band, without the shading and contours (Fish mode's separate switches). */
+export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: DepthBand | null, bandOnly = false) {
   const b = band?.on ? band : null;
-  const url = model.renderImage(b);
+  const url = model.renderImage(b, bandOnly);
   const coords = model.lake.corners as [[number, number], [number, number], [number, number], [number, number]];
-  const lines = model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
+  const lines = bandOnly ? EMPTY : model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
   const edges = b ? model.bandLines(b.minFt, b.maxFt) : EMPTY;
   try {
     const img = map.getSource(SRC_IMG) as mapboxgl.ImageSource | undefined;

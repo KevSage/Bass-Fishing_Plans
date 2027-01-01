@@ -12,6 +12,7 @@
 // weather/catch modals; no new stacking contexts on shared containers.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import mapboxgl from "mapbox-gl";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
@@ -23,17 +24,20 @@ import {
 } from "@/lib/session/session-service";
 import { sessionVisible, useSession } from "@/lib/session/useSession";
 import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-layers";
-import { pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
+import { CONF, pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
 import DepthBandControl from "@/components/depth/DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
-import { openWaypointList, setMapTools, useMapTools } from "@/lib/map-tools";
+import { setMapTools, useMapTools } from "@/lib/map-tools";
 import { useFishLayers } from "@/lib/fish-layers";
-import { FishTop } from "@/features/fish/FishTop";
-import { FishPanel, type DepthView, type Tile } from "@/features/fish/FishPanel";
-import { BandSheet, CheckSheet, EndReview, GoToSheet, TripSaved, TripSheet, type TripTotals } from "@/features/fish/FishSheets";
+import { FishTop, type FishStatus } from "@/features/fish/FishTop";
+import { FishDrawer } from "@/features/fish/FishDrawer";
+import { CastRow, NearbyRow, NowBody, NowHead, type NowDepth, type NowState, type Reading as NowReading } from "@/features/fish/FishNow";
+import { BandSheet, CheckSheet, EndTrip, FishSheetFrame, TripSaved, TripSheet, type TripTotals } from "@/features/fish/FishSheets";
+import { centreOffset, fitLake, locateMe, NO_PADDING } from "@/features/fish/fish-map";
+import { useNearbySpot } from "@/features/fish/useNearbySpot";
 import { routeMapUrl } from "@/lib/static-map";
-import { setFishSheet, useFishSheet } from "@/features/fish/fish-ui";
+import { resetFishUi, setFishSheet, useFishUi } from "@/features/fish/fish-ui";
 import { useWaypoints } from "@/lib/waypoints";
 import type { CatchEntry } from "@/components/CatchLog";
 
@@ -44,6 +48,7 @@ const LS_NAMING = "bc_finder_naming";
 const LS_PREVIEW_HINT = "bc_preview_hint_done";   // the preview hint shows until the first hold, once
 const HOLD_MS = 500;                              // press-and-hold on the map to stand there (preview)
 const HOLD_SLOP_PX = 10;
+const TAP_MS = 12_000;                            // a tapped depth stays long enough to compare, then clears
 const TRAIL_SRC = "session-trail";
 const STALE_FIX_MS = 15 * 1000;
 
@@ -171,20 +176,40 @@ function Trace({ points, height }: { points: TracePoint[]; height: number }) {
   );
 }
 
+/** A tapped depth, as on Explore: a dot on the point with the number beside it. Whole feet; an
+ *  estimated cell on your own scans carries ~. */
+function depthTapMarker(map: mapboxgl.Map, at: mapboxgl.LngLat, r: { depthFt: number; lowFt: number; highFt: number; confidence?: number | null }, band: DepthBand): mapboxgl.Marker {
+  const el = document.createElement("div");
+  el.className = `c2-depthtap${map.project(at).x > map.getContainer().clientWidth / 2 ? " is-left" : ""}`;
+  el.setAttribute("role", "status");
+  const text = document.createElement("span");
+  const main = document.createElement("strong");
+  main.textContent = r.depthFt <= 0 ? "Dry today" : `${r.confidence === CONF.ESTIMATED ? "~" : ""}${Math.round(r.depthFt)} ft`;
+  text.append(main);
+  const pos = bandStatus(r.depthFt, band);
+  const lo = Math.round(r.lowFt), hi = Math.round(r.highFt);
+  const sub = pos === "in" ? `In your ${bandLabel(band)} band` : r.depthFt > 0 && hi > lo ? `${lo}–${hi} nearby` : null;
+  if (sub) { const small = document.createElement("small"); small.textContent = sub; text.append(small); }
+  el.append(text);
+  return new mapboxgl.Marker({ element: el, anchor: "center" }).setLngLat(at).addTo(map);
+}
+
 // ---------------------------------------------------------------- component
 type Props = {
   map: mapboxgl.Map | null;
   mapReady: boolean;
   onOpenOverview: () => void;
-  /** Clarity 2.0 Fish Mode: lake + timer bar on top (session controls under the timer),
-   *  dock and map rail elsewhere (features/fish). Off: the original glass header. */
+  /** Clarity 2.0 Fish Mode: header and one drawer (features/fish/FishDrawer); the dock is FishDock.
+   *  Off: the original glass header and panel. */
   dock?: boolean;
   /** Fish mode: today's catches on this lake (the trip's are picked by session id) and the catch log. */
   catches?: CatchEntry[];
   onCatchLog?: () => void;
+  /** Development preview only (/dev/fish): show the Pro plan signed out. */
+  devPro?: boolean;
 };
 
-export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = false, catches = [], onCatchLog }: Props) {
+export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = false, catches = [], onCatchLog, devPro }: Props) {
   const s = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -195,7 +220,6 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
   const { follow, bandOpen: bandRequested } = useMapTools();
   const setFollow = (v: boolean) => setMapTools({ follow: v });
   const layers = useFishLayers();
-  const depthShown = !dock || layers.depth;
   const [, tick] = useState(0);
   const [tapped, setTapped] = useState<{ text: string; until: number } | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -203,13 +227,22 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
   const [toast, setToast] = useState<{ text: string; until: number } | null>(null);
   const [bandOpen, setBandOpen] = useState(false);
   const band = useDepthBand();
+  // Fish mode's Depth map and Depth band switches are separate: the band can show on its own
+  const bandOnly = dock && !layers.depth;
+  const depthShown = !bandOnly || band.on;
   const markerRef = useRef<mapboxgl.Marker | null>(null);
   const followedRef = useRef(false);   // the zoom-in happens once when following starts, not on every fix
   const [previewHint, setPreviewHint] = useState(() => lsGet(LS_PREVIEW_HINT, "") !== "1");
   const visible = sessionVisible(s);
   const running = s.status === "active" || s.status === "paused";
-  const fishSheet = useFishSheet();
-  const { waypoints } = useWaypoints();
+  const fishUi = useFishUi();
+  const fishSheet = fishUi.sheet;
+  const { target } = useWaypoints();
+  // Too uncertain to say where you are: position, depth, distance, speed and guide all go together
+  const weakGps = !s.preview && (s.reading.state === "gps_suppressed" || (!!s.lastFix && (s.lastFix.acc ?? 0) > 30));
+  const nearby = useNearbySpot(weakGps || !dock, catches);
+  useEffect(() => { if (dock && s.id) resetFishUi(); }, [dock, s.id]);
+  const tapMarker = useRef<mapboxgl.Marker | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
   const [saved, setSaved] = useState<{ text: string; sub: string; until: number } | null>(null);
   const [ending, setEnding] = useState(false);
@@ -281,23 +314,23 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     }
     const m = getSessionDepthModel();
     if (!m) return;
-    drawDepthLayers(map, m, getDepthBand());
+    drawDepthLayers(map, m, getDepthBand(), bandOnly);
     const redraw = () => {
       const mm = getSessionDepthModel();
-      if (mm) drawDepthLayers(map, mm, getDepthBand());
+      if (mm) drawDepthLayers(map, mm, getDepthBand(), bandOnly);
     };
     map.on("style.load", redraw);
     return () => {
       map.off("style.load", redraw);
       removeDepthLayers(map);
     };
-  }, [map, mapReady, visible, depthKey, s.reading.state === "loading", depthShown]);
+  }, [map, mapReady, visible, depthKey, s.reading.state === "loading", depthShown, bandOnly]);
 
   // Band changed: redraw in place (no layer teardown).
   useEffect(() => {
     if (!map || !mapReady || !visible || !depthShown) return;
     const m = getSessionDepthModel();
-    if (m) drawDepthLayers(map, m, band);
+    if (m) drawDepthLayers(map, m, band, bandOnly);
   }, [map, mapReady, visible, band, depthShown]);
 
   // Fish Mode's Layers sheet asks for the depth band editor
@@ -357,20 +390,25 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     }
     const f = s.lastFix;
     if (!f) return;
+    if (dock && weakGps) {       // no dot where you might not be
+      markerRef.current?.remove();
+      return;
+    }
     if (!markerRef.current) {
       const el = document.createElement("div");
       el.style.cssText = "width:18px;height:18px;border-radius:50%;background:#4fb3ff;border:3px solid #fff;box-shadow:0 0 0 6px rgba(79,179,255,.25)";
       markerRef.current = new mapboxgl.Marker({ element: el });
     }
     markerRef.current.setLngLat([f.lng, f.lat]).addTo(map);
-    const following = follow && mode !== "instruments" && running && !s.preview;   // a preview never moves the map
+    const following = follow && (dock || mode !== "instruments") && running && !s.preview;   // a preview never moves the map
     if (following) {
       // Zoom in once when following starts; after that keep the angler's zoom (zooming out to look
       // around no longer snaps back in on the next fix)
-      map.easeTo({ center: [f.lng, f.lat], ...(followedRef.current ? {} : { zoom: Math.max(map.getZoom(), 15.5) }), duration: 600 });
+      map.easeTo({ center: [f.lng, f.lat], ...(followedRef.current ? {} : { zoom: Math.max(map.getZoom(), 15.5) }),
+        ...(dock ? { offset: centreOffset(map), padding: NO_PADDING } : {}), duration: 600 });   // the middle of the map you can see, above the drawer
     }
     followedRef.current = following;
-  }, [map, visible, s.lastFix, follow, mode, running]);
+  }, [map, visible, s.lastFix, follow, mode, running, dock, weakGps, dock ? fishUi.mapBottom : null]);
 
   // Manual pan stops following; taps show depth there (Kevin, Jan 1: tap = depth). Press and hold:
   // in a preview, stand there (the map pans freely, "you" stay put); on a trip, save a spot there.
@@ -379,10 +417,12 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     let holdTimer: ReturnType<typeof setTimeout> | null = null;
     let holdStart: { x: number; y: number } | null = null;
     let heldAt = 0;
+    let held = false;                        // this touch was a hold: letting go isn't a tap, however long it was
     const cancelHold = () => { if (holdTimer) clearTimeout(holdTimer); holdTimer = null; holdStart = null; };
     const standAt = (lngLat: mapboxgl.LngLat) => {
       if (Date.now() - heldAt < 700) return;   // some phones also send contextmenu for the same hold
       heldAt = Date.now();
+      held = true;
       void import("@capacitor/haptics").then((h) => h.Haptics.impact({ style: h.ImpactStyle.Medium })).catch(() => {});
       if (!s.preview) {   // a trip: WaypointsPanel saves a spot here and opens it to name
         setMapTools({ holdSpot: { lat: lngLat.lat, lng: lngLat.lng, n: heldAt } });
@@ -395,6 +435,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     const onDrag = () => { setFollow(false); cancelHold(); };
     const onTouchStart = (e: mapboxgl.MapTouchEvent) => {
       cancelHold();
+      held = false;
       if (e.originalEvent.touches.length !== 1 || waypointAt(map, e.point)) return;
       const at = e.lngLat;
       holdStart = { x: e.point.x, y: e.point.y };
@@ -406,11 +447,18 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     };
     const onContext = (e: mapboxgl.MapMouseEvent) => standAt(e.lngLat);   // mouse: right-click
     const onTap = (e: mapboxgl.MapMouseEvent) => {
-      if (Date.now() - heldAt < 700) return;   // the end of a hold isn't a tap
+      if (held || Date.now() - heldAt < 700) { held = false; return; }   // the end of a hold isn't a tap
       if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints
       const m = getSessionDepthModel();
       if (!m) return;
       const r = m.depthAt(e.lngLat.lng, e.lngLat.lat, 5);
+      if (dock) {      // the number goes on the map, at the point; the drawer stays where it is
+        tapMarker.current?.remove();
+        const mk = r ? depthTapMarker(map, e.lngLat, r, getDepthBand()) : null;
+        tapMarker.current = mk;
+        if (mk) window.setTimeout(() => mk.remove(), TAP_MS);
+        return;
+      }
       const bs = r && r.depthFt > 0 ? bandStatus(r.depthFt, getDepthBand()) : null;
       const text = !r ? "Outside the depth map" : r.depthFt <= 0 ? "Dry at today's level"
         : `${Math.round(r.depthFt)} ft there · ${Math.round(r.lowFt)}–${Math.round(r.highFt)} nearby` +
@@ -436,7 +484,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       map.off("contextmenu", onContext);
       map.off("click", onTap);
     };
-  }, [map, visible, s.preview]);
+  }, [map, visible, s.preview, dock]);
+  useEffect(() => () => { tapMarker.current?.remove(); tapMarker.current = null; }, [map, s.id, visible]);
 
   if (!visible) return null;
 
@@ -490,6 +539,16 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       </button>
     </div>
   );
+
+  const drawOutline = () => {
+    const at = s.lastFix || s.trail[Math.floor(s.trail.length / 2)];
+    if (!at || !naming?.trim()) return;
+    try {
+      sessionStorage.setItem(LS_NAMING, JSON.stringify({ sessionId: s.id, name: naming.trim() }));
+    } catch { /* ignore */ }
+    setNaming(null);
+    navigate("/lake-builder", { state: { lat: at.lat, lng: at.lng, suggestedName: naming.trim(), returnTo: "/members" } });
+  };
 
   // ---- prompts (non-modal cards above the panel)
   let prompt: JSX.Element | null = null;
@@ -551,69 +610,58 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
         <div style={st.promptText}>Next, trace its shoreline in Lake Builder so catches and sessions here stay together.</div>
         <div style={st.promptRow}>
           <button style={st.secondary} onClick={() => setNaming(null)}>Cancel</button>
-          <button style={st.primary} disabled={!naming.trim()} onClick={() => {
-            const at = s.lastFix || s.trail[Math.floor(s.trail.length / 2)];
-            if (!at) return;
-            try {
-              sessionStorage.setItem(LS_NAMING, JSON.stringify({ sessionId: s.id, name: naming.trim() }));
-            } catch { /* ignore */ }
-            setNaming(null);
-            navigate("/lake-builder", { state: { lat: at.lat, lng: at.lng, suggestedName: naming.trim(), returnTo: "/members" } });
-          }}>Draw outline</button>
+          <button style={st.primary} disabled={!naming.trim()} onClick={drawOutline}>Draw outline</button>
         </div>
       </div>
     );
   }
 
-  // ---- Fish mode (Dec 31 2026, ChatGPT Fish boards 01–09, 17–21)
+  // ---- Fish mode (Jan 1 2027, ChatGPT Fish and Waters boards 01–13)
   if (dock) {
     const r = s.reading;
     const personal = !!s.depthLake?.personal;
-    const validish = (r.state === "valid" || r.state === "gps_weak") && !stale;
-    const weakGps = !s.preview && (r.state === "gps_suppressed" || (!!s.lastFix && (s.lastFix.acc ?? 0) > 30));
-    const depthView: DepthView = {
-      big: weakGps && !validish ? "—" : dc.big === "--" ? "—" : dc.big, unit: dc.unit || (weakGps ? "ft" : ""),
-      source: s.preview ? "Mapped at spot" : stale ? "Last reading" : r.state === "valid" || r.state === "gps_weak" ? "Mapped bottom"
-        : r.state === "gps_suppressed" ? "Waiting for GPS" : r.state === "dry" ? "Dry at today's level" : r.state === "no_data" ? "Outside the depth map" : "Loading chart",
-      confidence: validish ? (personal && r.confidence ? `${({ 3: "High", 2: "Medium", 1: "Low" } as Record<number, string>)[r.confidence]} confidence` : "Confidence unavailable") : null,
-      line: br || (r.state === "gps_weak" && !stale ? `GPS weak (±${Math.round(r.radiusM || 0)} m)` : stale && validish ? "No recent GPS fix" : null),
-      noChart, tone: dc.tone === "warn" ? "warn" : dc.tone === "muted" ? "muted" : "ok",
+    const readable = (r.state === "valid" || r.state === "gps_weak") && !weakGps;
+    const state: NowState = weakGps ? "weak" : r.state === "unmapped" || (r.state === "no_data" && !s.depthLake) ? "nochart" : "ok";
+    const lo = r.lowFt != null ? Math.round(r.lowFt) : null, hi = r.highFt != null ? Math.round(r.highFt) : null;
+    const depth: NowDepth = {
+      big: readable && r.depthFt != null ? `${personal && r.confidence === CONF.ESTIMATED ? "~" : ""}${Math.round(r.depthFt)}` : r.state === "dry" ? "Dry" : "—",
+      unit: readable ? "ft" : "",
+      label: readable ? (stale ? "Last reading" : "Chart depth") : r.state === "dry" ? "At today's lake level" : r.state === "no_data" ? "Outside the chart"
+        : r.state === "loading" ? "Loading the chart" : "Waiting for GPS",
+      source: s.depthLake ? (personal ? "Your scans" : "Public chart") : null,
+      nearby: readable && lo != null && hi != null && hi > lo ? `${lo}–${hi} ft nearby` : null,
+      note: r.state === "gps_weak" && readable ? `GPS ±${Math.round(r.radiusM || 0)} m`
+        : readable && personal && r.confidence === CONF.ESTIMATED ? "estimated ±3–4 ft" : null,
+      tone: !readable || stale ? "muted" : r.state === "gps_weak" ? "warn" : "ok",
     };
-    const big = mode === "instruments";
     const waterTxt = waterT != null ? `${waterMeasured ? "" : "~"}${Math.round(waterT)}°F` : "–";
-    const speedTxt = s.speedMph != null && !stale && !s.preview && !weakGps ? `${s.speedMph.toFixed(1)} mph` : "—";
-    const windTxt = wind.mph != null ? `${wind.dir ? `${wind.dir} ` : ""}${Math.round(wind.mph)}${big ? " mph" : ""}` : "–";
-    const pressTxt = w?.pressure_mb ? `${inHg(w.pressure_mb)}${big ? " inHg" : ""}` : "–";
-    const tiles: Tile[] = [
-      { label: "Water", value: waterTxt, onTap: onOpenOverview },
-      { label: "Speed", value: speedTxt },
-      { label: big ? "Wind" : "Wind · mph", value: windTxt, onTap: onOpenOverview },
-      { label: big ? "Pressure" : "Press. · inHg", value: pressTxt, onTap: onOpenOverview },
+    const speedTxt = s.speedMph != null && !stale ? `${s.speedMph.toFixed(1)} mph` : "–";
+    const windTxt = wind.mph != null ? `${Math.round(wind.mph)} mph` : "–";
+    const press = w?.pressure_mb ? inHg(w.pressure_mb) : "–";
+    const readings: NowReading[] = [
+      { label: waterT == null ? "Water" : waterMeasured ? "Water · measured" : "Water · estimated", short: waterT == null || waterMeasured ? "Water" : "Water · est.", value: waterTxt, shortValue: waterTxt, onTap: onOpenOverview },
+      // Speed means nothing standing in a preview, and nothing true with weak GPS
+      ...(s.preview || weakGps ? [] : [{ label: "GPS speed", short: "Speed", value: speedTxt, shortValue: speedTxt }]),
+      { label: wind.dir ? `Wind from ${wind.dir}` : "Wind", short: wind.dir ? `${wind.dir} wind` : "Wind", value: windTxt, shortValue: windTxt, onTap: onOpenOverview },
+      { label: "Pressure", short: "inHg", value: press === "–" ? press : `${press} inHg ${trendArrow(w?.pressure_trend)}`.trim(), shortValue: press, onTap: onOpenOverview },
     ];
     const notesList = [ln, !s.preview && s.locationSource === "foreground" ? "Recording pauses if you lock your phone or leave the app." : null,
       !s.preview && !s.precise ? "Precise Location is off for Clarity. Depth needs it (Settings › Clarity › Location)." : null].filter(Boolean) as string[];
-    const canCheck = !s.preview && !!s.depthLake;
     const fishSeconds = d.elapsed_s - d.paused_s;
+    const wxTime = s.weather ? new Date(s.weather.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
 
-    // Status cards under the top bar: one thing at a time, most important first
-    const cards: { title: string; sub?: string; tone?: "warn" | "ok"; onTap?: () => void }[] = [];
-    // Preview: a one-time hint (Kevin, Jan 1: no floating pills). The top bar already says Preview.
-    if (s.preview && previewHint) cards.push({ title: "Preview: not GPS", sub: "Press and hold the map to stand there", tone: "warn",
-      onTap: () => { setPreviewHint(false); lsSet(LS_PREVIEW_HINT, "1"); } });
-    else if (s.status === "paused") cards.push({ title: "Paused · Recording off", tone: "warn", onTap: () => setFishSheet("trip") });
-    if (!s.preview && weakGps) cards.push({ title: "Weak GPS", sub: "Depth and Cast Guide on hold", tone: "warn" });
-    if (!online) cards.push({ title: `Offline${s.lastFix && !weakGps ? " · GPS active" : ""}`, sub: s.weather ? `Weather saved at ${new Date(s.weather.fetchedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "Catches save on this phone", tone: "warn" });
-    if (saved && saved.until > Date.now()) cards.push({ title: saved.text, sub: saved.sub, tone: "ok", onTap: onCatchLog });
-    // The depth band lives in the panel's band line and in map tools, not as a card over the map (Kevin, Jan 1)
-    const tapText = (toast && toast.until > Date.now() && toast.text) || (tapped && tapped.until > Date.now() && mode !== "instruments" && tapped.text) || null;
+    // One status, the most important first
+    const status: FishStatus = s.preview ? { text: "Preview", tone: "preview" }
+      : s.status === "paused" ? { text: "Paused", tone: "warn" }
+      : weakGps ? { text: "Weak GPS", tone: "warn" }
+      : !online ? { text: "Offline", tone: "warn" }
+      : state === "nochart" ? { text: "Live · no chart", tone: "live" }
+      : { text: "Live", tone: "live" };
+    const toastText = toast && toast.until > Date.now() ? toast.text : null;
 
     const totals: TripTotals = (() => {
       const ws = tripCatches.map((e) => Number(e.weight)).filter((x) => x > 0);
-      return {
-        fish: tripCatches.length, weighed: ws.length, bagLb: ws.reduce((a, b) => a + b, 0), bestLb: ws.length ? Math.max(...ws) : null,
-        unweighed: tripCatches.length - ws.length,
-        spotsAdded: s.startedAt ? waypoints.filter((x) => x.observed_at && new Date(x.observed_at).getTime() >= s.startedAt!).length : 0,
-      };
+      return { fish: tripCatches.length, weighed: ws.length, bagLb: ws.reduce((a, b) => a + b, 0) };
     })();
 
     const fishPrompt = prompt && <div className="c2-fprompt">{prompt}</div>;
@@ -663,22 +711,49 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       );
     }
 
+    const guiding = !!target;
     return (
       <>
-        <FishTop lakeName={lakeName} status={s.status === "paused" ? "paused" : "active"} preview={s.preview} fishingSeconds={fishSeconds} />
+        <FishTop lakeName={lakeName} status={status} preview={s.preview} seconds={fishSeconds} following={follow && !weakGps}
+          onLeave={() => navigate("/explore")}
+          onLocate={() => void locateMe(map).then((t) => t && setToast({ text: t, until: Date.now() + 3500 }))}
+          onFit={() => { const t = fitLake(map); if (t) setToast({ text: t, until: Date.now() + 3500 }); }} />
         <div className="c2 c2-fcards" aria-live="polite">
-          {cards.slice(0, 2).map((c) => (
-            <button key={c.title} className={`c2-fcard${c.tone === "ok" ? " is-ok" : ""}`} onClick={c.onTap} disabled={!c.onTap}>
-              <strong>{c.title}</strong>{c.sub && <span>{c.sub}</span>}
-            </button>
-          ))}
-          {tapText && <div className="c2-fcard is-plain"><span>{tapText}</span></div>}
+          {saved && saved.until > Date.now() && <button className="c2-fcard is-ok" onClick={onCatchLog}><strong>{saved.text}</strong>{saved.sub && <span>{saved.sub}</span>}</button>}
+          {toastText && <div className="c2-fcard is-plain"><span>{toastText}</span></div>}
         </div>
-        {!follow && running && mode !== "instruments" && !s.preview && (
-          <button className="c2 c2-ffollow" onClick={() => setFollow(true)}>Follow me</button>
-        )}
-        <FishPanel mode={mode} setMode={setMode} depth={depthView} tiles={tiles} trace={s.trace} preview={s.preview}
-          onCheck={canCheck ? () => setFishSheet("check") : undefined} notes={notesList} prompt={fishPrompt} />
+        <FishDrawer
+          head={<NowHead state={state} depth={depth} guiding={guiding} />}
+          peek={guiding ? null : nearby ? <NearbyRow n={nearby} /> : <CastRow compact devPro={devPro} />}
+          body={(expanded) => (
+            <NowBody expanded={expanded} state={state} guiding={guiding} preview={s.preview} previewHint={previewHint}
+              noChartText={online ? `No public chart or scans for ${lakeName}.` : "A depth chart couldn't be checked while you're offline."}
+              depth={depth} band={s.depthLake ? { on: band.on, range: bandLabel(band), where: readable && !stale ? bandStatus(r.depthFt, band) : null } : null}
+              readings={readings} trace={s.trace} notes={notesList}
+              offline={online ? (wxAge > 30 && wxTime ? `Weather from ${wxTime}.` : null) : `Catches and spots save on this phone.${wxTime ? ` Weather from ${wxTime}.` : " No weather until you're back online."}`}
+              cast={nearby ? <NearbyRow n={nearby} /> : <CastRow cue={expanded} devPro={devPro} />} onClosePreview={() => void endSession()} />
+          )} />
+        {nearby && fishUi.frames.length > 0 && fishUi.guideHost && createPortal(<NearbyRow n={nearby} line />, fishUi.guideHost)}
+
+        {/* These need an answer before anything else */}
+        {s.recoverable ? (
+          <FishSheetFrame sticky title={`Resume on ${lakeName}?`} onClose={() => {}}>
+            <p className="c2-fsheet__note">The app closed while recording. Time since your last fix won't count as fishing time.</p>
+            <button className="c2-btn c2-ins__primary" onClick={() => void resumeRecovered()}>Resume trip</button>
+            <button className="c2-btn c2-fsoft" onClick={() => void endSession()}>End and save it</button>
+          </FishSheetFrame>
+        ) : s.leftLake && running ? (
+          <FishSheetFrame title={`You've left ${lakeName}`} onClose={dismissLeftLake}>
+            <button className="c2-btn c2-ins__primary" onClick={() => void endSession()}>End and save trip</button>
+            <button className="c2-btn c2-fsoft" onClick={dismissLeftLake}>Keep going</button>
+          </FishSheetFrame>
+        ) : naming !== null ? (
+          <FishSheetFrame title="Name this water" onClose={() => setNaming(null)}>
+            <div className="c2-fedit"><label className="c2-fedit__row"><span>Name</span><input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. Grandpa's pond" aria-label="Name" /></label></div>
+            <p className="c2-fsheet__meta">Next, trace its shoreline so catches and trips here stay together.</p>
+            <button className="c2-btn c2-ins__primary" disabled={!naming.trim()} onClick={drawOutline}>Draw outline</button>
+          </FishSheetFrame>
+        ) : null}
 
         {fishSheet === "trip" && !s.preview && (
           <TripSheet status={s.status === "paused" ? "paused" : "active"} seconds={fishSeconds} startedAt={s.startedAt} fish={tripCatches.length}
@@ -687,11 +762,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
             onName={unidentified && !s.nameDismissed ? () => { setFishSheet(null); setNaming(""); } : undefined}
             pause={pauseSession} resume={resumeSession} onEnd={() => setFishSheet("end")} onClose={() => setFishSheet(null)} />
         )}
-        {fishSheet === "end" && (
-          <EndReview lake={lakeName} startedAt={s.startedAt} seconds={fishSeconds} distanceMi={s.distanceM / 1609.34} totals={totals}
-            savedOnPhone={!online || s.pendingSync > 0} busy={ending}
-            onReviewCatches={() => { setFishSheet(null); onCatchLog?.(); }}
-            onSpots={() => { setFishSheet(null); openWaypointList(); }}
+        {fishSheet === "end" && !s.preview && (
+          <EndTrip paused={s.status === "paused"} seconds={fishSeconds} fish={totals.fish} savedOnPhone={!online || s.pendingSync > 0} busy={ending}
             onKeep={() => setFishSheet(null)}
             onEnd={async () => {
               setEnding(true);
@@ -703,7 +775,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
         )}
         {fishSheet === "band" && <BandSheet personal={personal} onClose={() => setFishSheet(null)} />}
         {fishSheet === "check" && (
-          <CheckSheet chartFt={validish && r.depthFt != null ? r.depthFt : null}
+          <CheckSheet chartFt={readable && !stale && r.depthFt != null ? r.depthFt : null}
             canSave={!!s.lastFix && !!s.depthLake && !weakGps}
             reason={!s.lastFix ? "Waiting for GPS." : weakGps ? "GPS is too weak to place a check." : !s.depthLake ? "Checks need a depth chart for this lake." : null}
             onClose={() => setFishSheet(null)}
@@ -722,7 +794,6 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
               setToast({ text: sent ? "Depth check saved" : `Check saved on this phone (${pendingDepthChecks()} to send)`, until: Date.now() + 3000 });
             }} />
         )}
-        {fishSheet === "goto" && <GoToSheet preview={s.preview} onClose={() => setFishSheet(null)} />}
       </>
     );
   }

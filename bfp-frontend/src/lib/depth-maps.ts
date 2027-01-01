@@ -346,7 +346,7 @@ export class DepthModel {
    * Estimated cells (personal charts, 8–20 m from a sounding) inside the band
    * are striped, so they read as a band but never as measured.
    */
-  renderImage(band?: { minFt: number; maxFt: number } | null): string {
+  renderImage(band?: { minFt: number; maxFt: number } | null, bandOnly = false): string {
     const canvas = document.createElement("canvas");
     canvas.width = this.W;
     canvas.height = this.H;
@@ -367,7 +367,7 @@ export class DepthModel {
           if (k >= 2) alpha = k >= 3 ? 235 : 215;
           else alpha = ((i % this.W) + Math.floor(i / this.W)) % 4 < 2 ? 200 : 50;   // stripes
         } else {
-          alpha = Math.round(alpha * 0.4);
+          alpha = bandOnly ? 0 : Math.round(alpha * 0.4);   // the band on its own, without the depth map
         }
       }
       px[i * 4] = c[0];
