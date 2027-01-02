@@ -23,7 +23,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
 import { currentWind } from "@/lib/live-weather";
 import {
-  dismissEndedSession, dismissLeftLake, dismissNamePrompt, endSession, getSessionDepthModel, getSessionState, pauseSession, startSession,
+  deleteSession, dismissEndedSession, dismissLeftLake, dismissNamePrompt, endSession, getSessionDepthModel, getSessionState, pauseSession, startSession,
   resumeRecovered, resumeSession, sessionDurations, setPreviewPoint, setSessionIdentity, setSessionKeepAwake,
   type Reading, type SessionState, type TracePoint,
 } from "@/lib/session/session-service";
@@ -34,6 +34,7 @@ import DepthBandControl from "@/components/depth/DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import { setMapTools, useMapTools } from "@/lib/map-tools";
+import { onCatchPin } from "@/lib/pin-hold";
 import { useFishLayers } from "@/lib/fish-layers";
 import { FishTop, type FishStatus } from "@/features/fish/FishTop";
 import { FishDrawer } from "@/features/fish/FishDrawer";
@@ -426,7 +427,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     const onTouchStart = (e: mapboxgl.MapTouchEvent) => {
       cancelHold();
       held = false;
-      if (e.originalEvent.touches.length !== 1 || waypointAt(map, e.point)) return;
+      if (e.originalEvent.touches.length !== 1 || waypointAt(map, e.point) || onCatchPin(e)) return;   // a held pin shows its catch
       const at = e.lngLat;
       holdStart = { x: e.point.x, y: e.point.y };
       holdTimer = setTimeout(() => { holdTimer = null; standAt(at); }, HOLD_MS);
@@ -435,7 +436,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       if (!holdStart) return;
       if (e.originalEvent.touches.length !== 1 || Math.hypot(e.point.x - holdStart.x, e.point.y - holdStart.y) > HOLD_SLOP_PX) cancelHold();
     };
-    const onContext = (e: mapboxgl.MapMouseEvent) => standAt(e.lngLat);   // mouse: right-click
+    const onContext = (e: mapboxgl.MapMouseEvent) => { if (!onCatchPin(e)) standAt(e.lngLat); };   // mouse: right-click
     const onTap = (e: mapboxgl.MapMouseEvent) => {
       if (held || Date.now() - heldAt < 700) { held = false; return; }   // the end of a hold isn't a tap
       if (waypointAt(map, e.point)) return;   // WaypointsPanel owns taps on waypoints
@@ -754,6 +755,14 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
         {fishSheet === "end" && !s.preview && (
           <EndTrip paused={s.status === "paused"} seconds={fishSeconds} fish={totals.fish} savedOnPhone={!online || s.pendingSync > 0} busy={ending}
             onKeep={() => setFishSheet(null)}
+            onDelete={async () => {
+              setEnding(true);
+              try {
+                await deleteSession();
+                setFishSheet(null);
+                raiseAlert({ id: "trip-deleted", kind: "note", title: "Trip deleted" });
+              } finally { setEnding(false); }
+            }}
             onEnd={async () => {
               setEnding(true);
               try {

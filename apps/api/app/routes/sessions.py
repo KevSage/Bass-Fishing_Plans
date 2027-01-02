@@ -90,6 +90,18 @@ async def upsert_session(session_id: str, body: SessionUpsert, authorization: Op
     return {"ok": True, "session": session}
 
 
+@router.delete("/mobile-auth/sessions/{session_id}")
+async def delete_session(session_id: str, email: Optional[str] = None, authorization: Optional[str] = Header(None)):
+    """End and delete a trip. Its catches stay. Ok even when it never reached the server."""
+    _check_id(session_id)
+    email = await authenticated_email(email, authorization, "sessions")
+    try:
+        deleted = await asyncio.to_thread(SessionStore().delete, email, session_id)
+    except PermissionError:
+        raise HTTPException(status_code=403, detail="Not allowed for this account")
+    return {"ok": True, "deleted": deleted}
+
+
 @router.post("/mobile-auth/sessions/{session_id}/events")
 async def add_session_events(session_id: str, body: EventBatch, authorization: Optional[str] = Header(None)):
     _check_id(session_id)

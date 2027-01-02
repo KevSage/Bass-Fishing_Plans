@@ -57,7 +57,9 @@ export type Waypoint = {
 
 export type NewWaypoint = Partial<Omit<Waypoint, "id" | "client_updated_at" | "deleted">> & { lat: number; lng: number };
 
-type Blob = { items: Record<string, Waypoint>; pending: string[]; since: number | null; targetId: string | null };
+type Blob = { items: Record<string, Waypoint>; pending: string[]; since: number | null; targetId: string | null;
+  /** The trip the guide was started on (lib/spot-here.ts); null: picked outside Fish mode. */
+  targetTrip?: string | null };
 
 const KEY = (account: string) => `bc_waypoints_v1:${account}`;
 const SYNC_DEBOUNCE_MS = 1500;
@@ -123,7 +125,7 @@ export function ensureLoaded(): Promise<void> {
       } catch {
         b = null;
       }
-      blob = b && b.items ? { items: b.items, pending: b.pending || [], since: b.since ?? null, targetId: b.targetId ?? null }
+      blob = b && b.items ? { items: b.items, pending: b.pending || [], since: b.since ?? null, targetId: b.targetId ?? null, targetTrip: b.targetTrip ?? null }
         : { items: {}, pending: [], since: null, targetId: null };
       emit();
     }
@@ -137,12 +139,13 @@ export function ensureLoaded(): Promise<void> {
 export type WaypointsSnapshot = {
   waypoints: Waypoint[];          // not deleted, oldest first
   target: Waypoint | null;
+  targetTrip: string | null;      // the trip its guide was started on
   pending: number;                // changes not yet on the server
   lastSyncAt: number | null;
   lastSyncOk: boolean | null;
 };
 
-let snapshot: WaypointsSnapshot = { waypoints: [], target: null, pending: 0, lastSyncAt: null, lastSyncOk: null };
+let snapshot: WaypointsSnapshot = { waypoints: [], target: null, targetTrip: null, pending: 0, lastSyncAt: null, lastSyncOk: null };
 
 function emit() {
   const waypoints = Object.values(blob.items).filter((w) => !w.deleted)
@@ -151,6 +154,7 @@ function emit() {
   snapshot = {
     waypoints,
     target: target && !target.deleted ? target : null,
+    targetTrip: target && !target.deleted ? blob.targetTrip ?? null : null,
     pending: blob.pending.length,
     lastSyncAt,
     lastSyncOk,
@@ -263,9 +267,10 @@ export async function deleteWaypoint(id: string): Promise<void> {
   scheduleSync();
 }
 
-export async function setTarget(id: string | null): Promise<void> {
+export async function setTarget(id: string | null, trip: string | null = null): Promise<void> {
   await ensureLoaded();
   blob.targetId = id && blob.items[id] && !blob.items[id].deleted ? id : null;
+  blob.targetTrip = blob.targetId ? trip : null;
   persist();
   emit();
 }

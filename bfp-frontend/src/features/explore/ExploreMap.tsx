@@ -50,6 +50,8 @@ import { unsaveWater } from "@/lib/my-waters";
 import { LakeSheet } from "@/features/explore/LakeSheet";
 import { Overlay } from "@/design/Overlay";
 import WaypointsPanel from "@/components/waypoints/WaypointsPanel";
+import { CatchPeekHost, showCatchPeek } from "@/components/CatchPeek";
+import { onCatchPin } from "@/lib/pin-hold";
 import { skyOf } from "@/lib/insights/engine";
 import { seasonOf } from "@/lib/insights/journey";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
@@ -289,8 +291,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
     const m = mapRef.current;
     if (!m) return;
     const onClick = (e: mapboxgl.MapMouseEvent) => {
-      // A catch pin owns its tap (it opens the catch); so does a waypoint (WaypointsPanel)
-      if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
+      // A waypoint owns its tap (WaypointsPanel). A catch pin doesn't: it opens on a hold, so a tap is for the map
       if (waypointAt(m, e.point)) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       if (depthTap.current(p.lng, p.lat)) return;
@@ -302,7 +303,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
       }
       const feats = m.queryRenderedFeatures(e.point);
       const water = feats.find(isWaterFeature);
-      if (!water) { clear(); return; }
+      if (!water) { if (!onCatchPin(e)) clear(); return; }   // a stray tap on a pin never closes the lake
       const t = tok.current.next();
       setSel({ kind: "pending", ...p });
       setDetent("collapsed");
@@ -327,7 +328,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
   const started = useRef(false);    // the start water was chosen (or a catch focus replaced it)
 
   // Catch pins: every catch with its own position (none for catches saved without one).
-  // Tap opens the catch. The Catches layer (Layers) hides them; nothing stored changes.
+  // Press and hold shows the catch (lib/pin-hold.ts). The Catches layer (Layers) hides them; nothing stored changes.
   const pins = useRef<mapboxgl.Marker[]>([]);
   useEffect(() => {
     const m = mapRef.current;
@@ -337,7 +338,7 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
     if (!layers.catches) return;
     const placed = catches.filter((c) => c.source !== "demo" && c.catchLat != null && c.catchLng != null &&
       !(c.catchLat === 0 && c.catchLng === 0));
-    pins.current = createCatchMarkers(m, placed, (entry) => catchLog.showDetail(entry));
+    pins.current = createCatchMarkers(m, placed, { onHold: showCatchPeek, onRelease: () => showCatchPeek(null), onOpen: (entry) => catchLog.showDetail(entry) });
     return () => { removeCatchMarkers(pins.current); pins.current = []; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, catches, layers.catches]);
@@ -583,7 +584,8 @@ export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: De
       {today && home.data && (home.data.hourly_locked || !home.data.hourly
         ? <Overlay><TodaySheet data={home.data} onClose={() => setToday(false)} /></Overlay>
         : <ConditionsPro data={home.data} lakeName={water?.name || ""} onClose={() => setToday(false)} />)}
-      <WaypointsPanel map={mapRef.current} mapReady={ready} inSession={false} />
+      <WaypointsPanel map={mapRef.current} mapReady={ready} inSession={false} lake={water ? { name: water.name, spots: here } : null} />
+      <CatchPeekHost />
       <CatchLogModal {...catchLog} disableListView
         onFlyToLocation={(lat, lng) => { catchLog.close(); mapRef.current?.flyTo({ center: [lng, lat], zoom: Math.max(mapRef.current.getZoom(), 15.5), duration: 800 }); }} />
       {gallery && <HighlightsGallery items={gallery} title={`${water?.name || "Lake"} highlights`} onClose={() => setGallery(null)} />}

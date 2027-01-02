@@ -23,6 +23,7 @@ import { Chevron, MapIcon, Pin } from "@/design/icons";
 import { activeSetup, setSetup, useFishPlan } from "./fish-plan";
 import { setFishSheet } from "./fish-ui";
 import type { Nearby } from "./useNearbySpot";
+import { tripOf } from "@/lib/spot-here";
 
 export type NowDepth = {
   big: string; unit: string;
@@ -42,7 +43,7 @@ function useCast(devPro?: boolean) {
   const s = useSession();
   const { status } = useMemberStatus();
   const pro = !!status?.is_member || (import.meta.env.DEV && !!devPro);
-  const fp = useFishPlan(s.id, s.identity?.lakeName || "", pro);
+  const fp = useFishPlan(tripOf(s).key, s.identity?.lakeName || "", pro);
   if (!pro || !fp.plan || fp.plan === "error") return { pro, fp, cast: null };
   const a = activeSetup(fp.plan, fp.setup);
   return { pro, fp, cast: { ...a, name: (LURE_CATALOG[a.lureId]?.display_name || a.lure).split(" (")[0],
@@ -172,9 +173,9 @@ export function CastRow({ compact, cue, card, devPro }: { compact?: boolean; cue
   const { pro, fp } = useCast(devPro);
   if (!pro) return null;
   if (!fp.plan || fp.plan === "error") {
-    if (fp.rows && fp.rows.length > 0) return null;     // the plan is still loading
+    if (fp.row) return null;     // the plan is still loading
     if (!fp.rows && !fp.error) return null;
-    return <button className={`c2-fnow__cast is-empty${compact ? " is-compact" : ""}${card ? " is-card" : ""}`} onClick={() => setFishSheet("plan")}>{card && <PlanIcon />}<strong>No plan selected</strong><span>Choose plan</span><Chevron size={20} /></button>;
+    return <button className={`c2-fnow__cast is-empty${compact ? " is-compact" : ""}${card ? " is-card" : ""}`} onClick={() => setFishSheet("plan")}>{card && <PlanIcon />}<strong>{fp.rows?.length ? "No plan for today" : "No plan selected"}</strong><span>Choose plan</span><Chevron size={20} /></button>;
   }
   const a = activeSetup(fp.plan, fp.setup);
   const icon = iconFor(a.target);

@@ -241,7 +241,7 @@ export function ScanReview() {
   return (
     <Page>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0 }}>Review passes</h1>
+        <h1 style={{ fontSize: 28, fontWeight: 700, margin: 0 }}>Review passes</h1>
         <span style={{ color: MUTED, fontSize: 13 }}>{lakeDate(t0, zone)}</span>
       </div>
       <div style={{ color: MUTED, fontSize: 15 }}>
@@ -278,17 +278,17 @@ export function ScanReview() {
       <Card style={{ border: `1px solid ${cand ? "rgba(251,191,36,0.35)" : "rgba(238,242,247,0.08)"}` }}>
         {cand ? (
           <>
-            <div style={{ display: "flex", justifyContent: "space-between", color: AMBER, fontSize: 12, fontWeight: 800, letterSpacing: "0.08em" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", color: AMBER, fontSize: 12, fontWeight: 700, letterSpacing: "0.08em" }}>
               <span>PASS {String(sel + 1).padStart(2, "0")} / {String(cands.length).padStart(2, "0")}</span>
               <span style={{ color: MUTED, fontWeight: 600, letterSpacing: 0 }}>{elapsed(cand.focus_s)} elapsed</span>
             </div>
-            <div style={{ fontSize: 22, fontWeight: 800, marginTop: 6 }}>{cand.label}</div>
+            <div style={{ fontSize: 22, fontWeight: 700, marginTop: 6 }}>{cand.label}</div>
             <div style={{ color: MUTED, fontSize: 15 }}>
               {fmtFt(cand.depth_m.first)} → {fmtFt(cand.depth_m.focus)} → {fmtFt(cand.depth_m.last)} smoothed · {cand.net_displacement_m} m between endpoints
             </div>
           </>
         ) : (
-          <div style={{ fontWeight: 700 }}>{disc.flags.includes("no_gps") ? "No passes without GPS" : "No passes stood out in this scan"}
+          <div style={{ fontWeight: 600 }}>{disc.flags.includes("no_gps") ? "No passes without GPS" : "No passes stood out in this scan"}
             <div style={{ color: MUTED, fontWeight: 400, marginTop: 4 }}>You can still replay the whole trip below.</div></div>
         )}
 
@@ -312,8 +312,8 @@ export function ScanReview() {
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 10 }}>
-          <span style={{ fontSize: 34, fontWeight: 800, color: "#7dd3fc" }}>{cur?.[1] != null ? fmtFt(cur[1]) : "No reading"}</span>
-          <span style={{ fontSize: 17, fontWeight: 700 }}>{lakeTime(t0, Math.round(sec), zone, true)}</span>
+          <span style={{ fontSize: 34, fontWeight: 700, color: "#7dd3fc" }}>{cur?.[1] != null ? fmtFt(cur[1]) : "No reading"}</span>
+          <span style={{ fontSize: 17, fontWeight: 600 }}>{lakeTime(t0, Math.round(sec), zone, true)}</span>
         </div>
         <div style={{ color: MUTED, fontSize: 13 }}>
           Water {fmtTemp(cur?.[2])} · {elapsed(sec)} elapsed · {cur?.[3] != null ? "Sonar position recorded" : "No GPS this second"}
@@ -354,7 +354,7 @@ export function ScanReview() {
       </Card>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ color: BLUE, fontWeight: 800, fontSize: 13, letterSpacing: "0.08em" }}>PASSES TO REVISIT</span>
+        <span style={{ color: BLUE, fontWeight: 700, fontSize: 13, letterSpacing: "0.08em" }}>PASSES TO REVISIT</span>
         <button onClick={() => setShowShortlist(true)} style={btnDark}>Shortlist ({shortlist.length})</button>
       </div>
       <div>
@@ -363,9 +363,9 @@ export function ScanReview() {
             style={{ width: "100%", display: "flex", gap: 12, alignItems: "center", textAlign: "left", padding: "12px 10px",
               background: i === sel ? "rgba(50,139,220,0.12)" : "transparent", border: "none", color: "#eef2f7",
               borderBottom: "1px solid rgba(238,242,247,0.06)", cursor: "pointer", opacity: markOf(c)?.dismissed ? 0.5 : 1 }}>
-            <span style={{ color: MUTED, fontWeight: 800, width: 22 }}>{String(i + 1).padStart(2, "0")}</span>
+            <span style={{ color: MUTED, fontWeight: 700, width: 22 }}>{String(i + 1).padStart(2, "0")}</span>
             <span style={{ flex: 1 }}>
-              <span style={{ display: "block", fontWeight: 800, color: i === sel ? AMBER : "#eef2f7" }}>{c.label}</span>
+              <span style={{ display: "block", fontWeight: 700, color: i === sel ? AMBER : "#eef2f7" }}>{c.label}</span>
               <span style={{ color: MUTED, fontSize: 13 }}>{lakeTime(t0, c.focus_s, zone)} · {c.end_s - c.start_s} sec</span>
             </span>
             <span style={{ fontSize: 13, whiteSpace: "nowrap" }}>
@@ -390,7 +390,7 @@ export function ScanReview() {
 
       {showShortlist && (
         <Sheet onClose={() => setShowShortlist(false)}>
-          <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 6 }}>Saved for next trip</div>
+          <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 6 }}>Saved for next trip</div>
           {shortlist.length === 0 && <div style={{ color: MUTED }}>Nothing saved yet on this lake.</div>}
           {shortlist.map((m) => (
             <button key={m.candidate_id} style={rowBtn} onClick={() => {
@@ -455,12 +455,12 @@ function WaypointSheet({ survey, sec, label, onJump, onClose, onSaved }: {
   };
   return (
     <Sheet onClose={onClose}>
-      <div style={{ fontWeight: 800, fontSize: 17 }}>Save waypoint</div>
+      <div style={{ fontWeight: 700, fontSize: 17 }}>Save waypoint</div>
       {existing ? (
         <p style={{ color: MUTED }}>You already saved a waypoint at this moment: “{existing.name}”.</p>
       ) : hasFix ? (
         <>
-          {failed && <p role="alert" style={{ color: "#F87171", fontWeight: 700 }}>Couldn't save spot. Your phone may be out of storage.</p>}
+          {failed && <p role="alert" style={{ color: "#F87171", fontWeight: 600 }}>Couldn't save spot. Your phone may be out of storage.</p>}
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Waypoint name" maxLength={80}
             style={{ width: "100%", boxSizing: "border-box", minHeight: 46, borderRadius: 10, padding: "0 12px", marginTop: 10,
               background: "rgba(238,242,247,0.06)", border: "1px solid rgba(238,242,247,0.18)", color: "#fff", fontSize: 16 }} />
@@ -497,8 +497,8 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
   );
 }
 
-const link: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 700, fontSize: 15, cursor: "pointer", minHeight: 44, padding: 0, textAlign: "left" };
-const btnPrimary: CSSProperties = { minHeight: 50, borderRadius: 12, border: "none", background: BLUE, color: "#fff", fontWeight: 700, fontSize: 17, cursor: "pointer" };
-const btnDark: CSSProperties = { minHeight: 50, minWidth: 64, borderRadius: 12, border: "none", background: "rgba(238,242,247,0.08)", color: "#eef2f7", fontWeight: 700, fontSize: 15, cursor: "pointer", padding: "0 14px" };
-const btnSoft: CSSProperties = { width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "rgba(50,139,220,0.16)", color: "#9cc9f5", fontWeight: 700, fontSize: 15, cursor: "pointer" };
+const link: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 600, fontSize: 15, cursor: "pointer", minHeight: 44, padding: 0, textAlign: "left" };
+const btnPrimary: CSSProperties = { minHeight: 50, borderRadius: 12, border: "none", background: BLUE, color: "#fff", fontWeight: 600, fontSize: 17, cursor: "pointer" };
+const btnDark: CSSProperties = { minHeight: 50, minWidth: 64, borderRadius: 12, border: "none", background: "rgba(238,242,247,0.08)", color: "#eef2f7", fontWeight: 600, fontSize: 15, cursor: "pointer", padding: "0 14px" };
+const btnSoft: CSSProperties = { width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "rgba(50,139,220,0.16)", color: "#9cc9f5", fontWeight: 600, fontSize: 15, cursor: "pointer" };
 const rowBtn: CSSProperties = { width: "100%", minHeight: 52, background: "none", border: "none", color: "#eef2f7", borderBottom: "1px solid rgba(238,242,247,0.06)", textAlign: "left", fontSize: 15, cursor: "pointer", padding: "8px 0" };

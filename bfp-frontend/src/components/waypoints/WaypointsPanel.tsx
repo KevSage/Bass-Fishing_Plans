@@ -66,6 +66,7 @@ import { fetchOfficialWater } from "@/lib/official-water";
 import { getLakesSync } from "@/hooks/useLakes";
 import { getSessionState } from "@/lib/session/session-service";
 import { useSession } from "@/lib/session/useSession";
+import { guideOnTrip, spotOnWater, tripOf } from "@/lib/spot-here";
 
 /** The shoreline around a point, from what's on the phone: the trip's lake, your lakes, the catalog. */
 function shorelineAt(p: Pt): Pt[] | null {
@@ -82,6 +83,8 @@ type Props = {
   map: mapboxgl.Map | null; mapReady: boolean; inSession: boolean;
   /** Fish Mode (features/fish): Layers can hide waypoints; the top card leaves room for the map rail. */
   dock?: boolean;
+  /** Explore: the lake that's open and its spots. The list shows those, not every water's. */
+  lake?: { name: string; spots: Waypoint[] } | null;
 };
 
 type Sheet =
@@ -93,13 +96,15 @@ type Sheet =
 
 type Placing = { mode: "new" } | { mode: "move"; id: string } | { mode: "sim" };
 
-export default function WaypointsPanel({ map, mapReady, inSession, dock = false }: Props) {
+export default function WaypointsPanel({ map, mapReady, inSession, dock = false, lake = null }: Props) {
   const layers = useFishLayers();
   const inFish = dock && inSession;
   const ui = useFishUi();
   const spotsTab = inFish && ui.tab === "spots";
   const pinsOn = !inFish || layers.waypoints;
-  const { waypoints, target, pending, lastSyncOk } = useWaypoints();
+  const { waypoints, target, targetTrip, pending, lastSyncOk } = useWaypoints();
+  const session = useSession();
+  const trip = useMemo(() => tripOf(session), [session]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const sheetRef = useRef(sheet);
   sheetRef.current = sheet;
@@ -115,7 +120,15 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   // Outside Fish mode, only a guide started on this screen shows (the target is saved on the phone
   // for Fish mode, so it outlives the visit that started it).
   const [startedHere, setStartedHere] = useState(false);
-  const guiding = !!target && (inSession || startedHere);
+  // On a trip, only this trip's guide shows. One picked before it carries in on the same water;
+  // one left over from another trip or another lake is dropped.
+  const carry = inSession && target ? guideOnTrip(target, targetTrip, trip) : null;
+  const guiding = !!target && (inSession ? carry === "keep" || carry === "adopt" : startedHere && !targetTrip);
+  useEffect(() => {
+    if (!target || !inSession) return;
+    if (carry === "adopt") void setTarget(target.id, trip.key);
+    else if (carry === "clear") void setTarget(null);
+  }, [carry, target?.id, trip.key, inSession]);
   const needFix = guiding || spotsTab || sheet?.kind === "list" || sheet?.kind === "detail" || sheet?.kind === "profile";
   const { fix, ageMs, denied } = useLiveFix(needFix);
   const chart = useChartAt(target);
@@ -359,10 +372,10 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   };
 
   const fishThis = (w: Waypoint) => {
-    void setTarget(w.id);
+    void setTarget(w.id, inSession ? trip.key : null);
     setSheet(null);
     setGuideOpen(true);
-    setStartedHere(true);
+    setStartedHere(!inSession);
     if (inFish) {          // the guide is the top of Now; the map gets the room
       setFishTab("now");
       setRest("now", "collapsed");
@@ -444,7 +457,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       )}
 
       {sheet?.kind === "list" && (
-        <ListSheet waypoints={waypoints} from={from} fromIsGps={!!usableFix} pending={pending} lastSyncOk={lastSyncOk}
+        <ListSheet all={waypoints} lake={lake} from={from} fromIsGps={!!usableFix} pending={pending} lastSyncOk={lastSyncOk}
           simulated={!!sim} onSim={() => startPlacing({ mode: "sim" })} onRealGps={() => setSimPosition(null)}
           onClose={() => setSheet(null)} onAddHere={() => void addAtMyLocation()} onAddOnMap={() => startPlacing({ mode: "new" })}
           hiddenTypes={hiddenTypes}
@@ -534,20 +547,16 @@ function SpotsView(p: {
   onSave: () => void; onPick: (w: Waypoint) => void; onSim: () => void; onRealGps: () => void;
 }) {
   const s = useSession();
-  const [all, setAll] = useState(false);
-  const lake = s.identity?.lakeType === "unidentified" ? null : s.identity?.lakeName || null;
-  const ring = s.identity?.outline?.[0];
-  // This lake's: by name once the server has placed it, else by where it is (a spot saved offline has no lake yet)
-  const here = (w: Waypoint) => (!!lake && w.lake_name?.toLowerCase() === lake.toLowerCase()) || w.session_id === s.id
-    || (!!ring && ring.length >= 3 && pointInRing(w, ring)) || (!w.lake_name && !!p.fix && distanceM(p.fix, w) < 3000);
-  const mine = p.waypoints.filter(here);
-  const rows = (all ? p.waypoints : mine).map((w) => ({ w, d: p.usable ? distanceM(p.usable, w) : null }))
+  const trip = tripOf(s);
+  const lake = trip.lakeName;
+  // Only this lake's. The full list, every water, opens from a lake on the Explore map
+  const mine = p.waypoints.filter((w) => spotOnWater(w, { ...trip, at: p.fix ?? trip.at }));
+  const rows = mine.map((w) => ({ w, d: p.usable ? distanceM(p.usable, w) : null }))
     .sort((a, b) => (a.d != null && b.d != null ? a.d - b.d : String(b.w.observed_at || "").localeCompare(String(a.w.observed_at || ""))));
   const why = p.usable ? null : p.denied ? "Location is off for Clarity. Turn it on in Settings." : p.fix ? `GPS is weak (±${Math.round(p.fix.acc ?? 0)} m), so the spot could land in the wrong place.` : "Waiting for GPS.";
-  const others = p.waypoints.length - mine.length;
   return (
     <FishSheetFrame root title="Spots" onClose={() => setFishTab("now")}
-      sub={all ? `All your waters · ${p.waypoints.length} saved` : `${lake || "This water"} · ${mine.length ? `${mine.length} saved` : "none saved yet"}`}>
+      sub={`${lake || "This water"} · ${mine.length ? `${mine.length} saved` : "none saved yet"}`}>
       <button className="c2-btn c2-ins__primary" disabled={!!why} onClick={p.onSave}>{s.preview ? "Save the preview spot" : "Save spot here"}</button>
       <p className="c2-fsheet__meta">{why ? `${why} ` : ""}{s.preview ? "Press and hold the map to move it first." : "Or press and hold anywhere on the map to save it there."}</p>
       {rows.length === 0 && (
@@ -558,12 +567,11 @@ function SpotsView(p: {
         {rows.map(({ w, d }) => (
           <button key={w.id} className="c2-fsheet__row c2-fspot" onClick={() => p.onPick(w)}>
             <SpotPic w={w} />
-            <span className="c2-fsheet__rowtext"><strong>{w.name}</strong><span>{[d != null ? formatDistance(d) : savedShort(w), spotKind(w), all ? w.lake_name : null].filter(Boolean).join(" · ")}</span></span>
+            <span className="c2-fsheet__rowtext"><strong>{w.name}</strong><span>{[d != null ? formatDistance(d) : savedShort(w), spotKind(w)].filter(Boolean).join(" · ")}</span></span>
             <Chevron size={20} color="var(--f-accent)" />
           </button>
         ))}
       </div>
-      {others > 0 && <button className="c2-fd__link" onClick={() => setAll(!all)}>{all ? "Only this lake" : `Show all ${p.waypoints.length} spots`}</button>}
       {p.pending > 0 && p.lastSyncOk === false && <p className="c2-fsheet__meta">{p.pending} change{p.pending > 1 ? "s" : ""} will back up when online.</p>}
       <p className="c2-fsheet__meta">
         {p.simulated
@@ -574,11 +582,13 @@ function SpotsView(p: {
   );
 }
 
-function ListSheet(p: {
-  waypoints: Waypoint[]; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
+function ListSheet({ all, lake, ...rest }: {
+  all: Waypoint[]; lake: { name: string; spots: Waypoint[] } | null; from: { lat: number; lng: number } | null; fromIsGps: boolean; pending: number; lastSyncOk: boolean | null;
   simulated: boolean; onSim: () => void; onRealGps: () => void; hiddenTypes: Category[];
   onClose: () => void; onAddHere: () => void; onAddOnMap: () => void; onPick: (w: Waypoint) => void;
 }) {
+  const [every, setEvery] = useState(false);
+  const p = { ...rest, waypoints: lake && !every ? lake.spots : all };
   const [q, setQ] = useState("");
   const counts = useMemo(() => {
     const c = new Map<Category, number>();
@@ -601,7 +611,7 @@ function ListSheet(p: {
   }, [p.waypoints, p.from?.lat, p.from?.lng, q, p.hiddenTypes, byDistance]);
 
   return (
-    <FishSheetFrame title="Waypoints" onClose={p.onClose} tall>
+    <FishSheetFrame title="Waypoints" onClose={p.onClose} tall sub={lake ? (every ? "All your waters" : lake.name) : undefined}>
       <div className="c2-ftools">
         <button onClick={p.onAddHere}><Crosshair size={20} /> Save here</button>
         <button onClick={p.onAddOnMap}><Pin size={20} /> On map</button>
@@ -641,6 +651,7 @@ function ListSheet(p: {
       {p.waypoints.length > 0 && rows.length === 0 && (
         <p className="c2-fsheet__meta">{q ? `No waypoints match “${q}”.` : "All your waypoints are hidden by the filter."}</p>
       )}
+      {lake && all.length > lake.spots.length && <button className="c2-fd__link" onClick={() => setEvery(!every)}>{every ? `Only ${lake.name}` : "Show every water"}</button>}
       {hiddenCount > 0 && rows.length > 0 && <p className="c2-fsheet__meta">{hiddenCount} hidden by the filter</p>}
       <p className="c2-fsheet__meta">
         {p.simulated

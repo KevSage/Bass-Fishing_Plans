@@ -139,7 +139,7 @@ export function FishfinderImport() {
   return (
     <div style={{ minHeight: "100%", background: INK, color: "#eef2f7", padding: "16px 16px 32px" }}>
       <div style={{ maxWidth: 560, margin: "0 auto", display: "grid", gap: 14 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, margin: "4px 0 0" }}>
+        <h1 style={{ fontSize: 28, fontWeight: 700, margin: "4px 0 0" }}>
           {step === "review" ? "Review scan" : step === "done" ? "Lake map updated" : "Fishfinder data"}
         </h1>
 
@@ -147,8 +147,8 @@ export function FishfinderImport() {
         <Card>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
-              <div style={{ color: MUTED, fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>Lake</div>
-              <div style={{ fontWeight: 800, fontSize: 17 }}>{lake?.name || "Choose a lake"}</div>
+              <div style={{ color: MUTED, fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em" }}>Lake</div>
+              <div style={{ fontWeight: 700, fontSize: 17 }}>{lake?.name || "Choose a lake"}</div>
             </div>
             {(step === "choose" || step === "review") && (
               <button onClick={() => setPicker(true)} style={linkBtn}>{lake ? "Change" : "Choose"}</button>
@@ -160,10 +160,10 @@ export function FishfinderImport() {
           <>
             <p style={{ color: MUTED, margin: 0 }}>Add depth readings from your own fishfinder to your private lake map.</p>
             <Card>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>Sonar source</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>Sonar source</div>
               <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 0" }}>
                 <span><b>Deeper</b> <span style={{ color: MUTED }}>CSV export</span></span>
-                <span style={{ color: BLUE, fontWeight: 700 }}>Supported</span>
+                <span style={{ color: BLUE, fontWeight: 600 }}>Supported</span>
               </div>
               {(formats?.not_supported_yet || [{ id: "humminbird", label: "Humminbird" }]).map((f) => (
                 <div key={f.id} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0",
@@ -188,7 +188,7 @@ export function FishfinderImport() {
           <>
             <PathPreview path={s.path} />
             <Card>
-              <div style={{ fontWeight: 700, overflowWrap: "anywhere" }}>{scan?.label || "Scan"}</div>
+              <div style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{scan?.label || "Scan"}</div>
               <div style={{ color: MUTED, fontSize: 13 }}>Deeper · CSV export</div>
               <Rows rows={[
                 ["When", s.started_at ? `${lakeDate(s.started_at, zone)} · ${lakeTime(s.started_at, 0, zone)} – ${lakeTime(s.started_at, survey?.duration_s ?? s.duration_min * 60, zone, true)}` : "Unknown"],
@@ -212,14 +212,14 @@ export function FishfinderImport() {
         )}
 
         {step === "processing" && (
-          <Card><div style={{ fontWeight: 700 }}>Building your map…</div>
+          <Card><div style={{ fontWeight: 600 }}>Building your map…</div>
             <div style={{ color: MUTED, marginTop: 4 }}>Your existing map stays as it is until this finishes.</div></Card>
         )}
 
         {step === "done" && scan?.result && (
           <>
             <Card>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>
+              <div style={{ fontSize: 28, fontWeight: 700 }}>
                 {scan.result.area_measurable === false ? "Depth readings added"
                   : scan.result.newly_charted_acres.total > 0
                   ? `${scan.result.newly_charted_acres.total.toFixed(1)} acres newly charted`
@@ -241,7 +241,7 @@ export function FishfinderImport() {
         {/* Scans already on this lake */}
         {step === "choose" && mine.filter((m) => m.status === "added").length > 0 && (
           <Card>
-            <div style={{ fontWeight: 700, marginBottom: 6 }}>Your scans on this lake</div>
+            <div style={{ fontWeight: 600, marginBottom: 6 }}>Your scans on this lake</div>
             {mine.filter((m) => m.status === "added").map((m) => (
               <div key={m.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8,
                 padding: "8px 0", borderTop: "1px solid rgba(238,242,247,0.06)" }}>
@@ -267,7 +267,7 @@ export function FishfinderImport() {
 
       {proPrompt && (
         <Sheet onClose={() => setProPrompt(false)}>
-          <div style={{ fontWeight: 800, fontSize: 17 }}>Build your own depth map</div>
+          <div style={{ fontWeight: 700, fontSize: 17 }}>Build your own depth map</div>
           <p style={{ color: MUTED, lineHeight: 1.45 }}>Turning your fishfinder scans into a private depth map is part of Clarity Pro.</p>
           <button onClick={() => navigate("/upgrade")} style={primary(false)}>See Pro</button>
         </Sheet>
@@ -275,7 +275,7 @@ export function FishfinderImport() {
 
       {picker && (
         <Sheet onClose={() => setPicker(false)}>
-          <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 6 }}>Which lake is this scan from?</div>
+          <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 6 }}>Which lake is this scan from?</div>
           {items.map((w) => (
             <button key={w.key} onClick={() => {
               setLakeKey(w.key); setPicker(false);
@@ -331,12 +331,12 @@ function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void
 }
 
 const primary = (disabled: boolean): CSSProperties => ({
-  width: "100%", minHeight: 50, borderRadius: 12, border: "none", fontWeight: 700, fontSize: 16,
+  width: "100%", minHeight: 50, borderRadius: 12, border: "none", fontWeight: 600, fontSize: 16,
   background: disabled ? "rgba(238,242,247,0.12)" : BLUE, color: disabled ? MUTED : "#fff", cursor: disabled ? "default" : "pointer",
 });
 const secondary: CSSProperties = { width: "100%", minHeight: 48, borderRadius: 12, border: `1px solid ${BLUE}`,
-  background: "transparent", color: BLUE, fontWeight: 700, fontSize: 15, cursor: "pointer" };
-const linkBtn: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 700, fontSize: 15,
+  background: "transparent", color: BLUE, fontWeight: 600, fontSize: 15, cursor: "pointer" };
+const linkBtn: CSSProperties = { background: "none", border: "none", color: BLUE, fontWeight: 600, fontSize: 15,
   cursor: "pointer", minHeight: 44, padding: 0 };
 const rowBtn: CSSProperties = { width: "100%", minHeight: 50, background: "none", border: "none", color: "#eef2f7",
   borderBottom: "1px solid rgba(238,242,247,0.06)", textAlign: "left", fontSize: 15, cursor: "pointer" };

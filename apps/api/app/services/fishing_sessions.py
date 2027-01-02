@@ -184,6 +184,16 @@ class SessionStore:
             self._exec(f"INSERT INTO fishing_sessions ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})", vals)
         return self._public(row)
 
+    def delete(self, email: str, session_id: str) -> bool:
+        """Delete a trip the caller owns: its times, track and events. Catches logged on it are
+        their own records and stay (build_trips groups them by day and water). Safe to repeat."""
+        existing = self.get(session_id)
+        if existing and existing["email"] != email:
+            raise PermissionError("session belongs to another account")
+        self._exec("DELETE FROM session_events WHERE session_id = ? AND email = ?", (session_id, email))
+        self._exec("DELETE FROM fishing_sessions WHERE id = ? AND email = ?", (session_id, email))
+        return bool(existing)
+
     def add_events(self, email: str, session_id: str, events: List[Dict[str, Any]]) -> int:
         existing = self.get(session_id)
         if existing and existing["email"] != email:

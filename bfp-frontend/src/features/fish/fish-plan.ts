@@ -16,7 +16,7 @@ import { defaultPlan, sessionPlans } from "./fish-view";
 
 export type Setup = "primary" | "pivot";
 type State = {
-  key: string | null;              // session id the state belongs to
+  key: string | null;              // the trip the state belongs to (lib/spot-here.ts: each preview is its own)
   rows: PlanRow[] | null;
   error: boolean;
   pickedId: string | null;

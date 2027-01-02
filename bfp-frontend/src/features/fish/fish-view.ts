@@ -7,7 +7,7 @@
 
 import type { Water } from "@/lib/my-waters";
 import type { LatLng, SessionIdentity } from "@/lib/session/session-service";
-import { ownDate, type PlanRow } from "@/features/plans/plan-list";
+import { dayText, ownDate, type PlanRow } from "@/features/plans/plan-list";
 
 /** The water the session is on, as the plan builder needs it. Null for water with no name. */
 export function sessionWater(identity: SessionIdentity | null, at: LatLng | null): Water | null {
@@ -27,13 +27,30 @@ const norm = (s: string | null | undefined) => (s || "").trim().toLowerCase();
 const localDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** The day a plan is for. */
+const dayOf = (r: PlanRow) => (r.planned_start ? ownDate(r.planned_start) : localDay(new Date(r.generation_date)));
+
+/** A plan is built on one day's conditions: once its day is over it goes to the earlier plans and is
+ *  never opened by itself (Kevin, Jan 1 2027). One whose hours ended less than 6 hours ago stays, so
+ *  a night trip keeps its plan past midnight. */
+export function isArchived(r: PlanRow, now = new Date()): boolean {
+  if (dayOf(r) >= localDay(now)) return false;
+  const end = new Date(r.planned_end || r.planned_start || r.generation_date).getTime();
+  return !(now.getTime() - end < 6 * 3600 * 1000);
+}
+
+/** The plan sheet's title: whose day this plan is for. */
+export function planTitle(r: PlanRow | null, now = new Date()): string {
+  if (!r || (!isArchived(r, now) && dayOf(r) <= localDay(now))) return "Today's plan";
+  return `Plan ${isArchived(r, now) ? "from" : "for"} ${dayText(r)}`;
+}
+
 /** This lake's plans: today's first (earliest window first; a morning plan stays "today"
  *  after its window ends), then upcoming (soonest first), then previous (newest first).
  *  Other lakes' plans are left out. */
 export function sessionPlans(rows: PlanRow[], lakeName: string | null | undefined, now = new Date()): PlanRow[] {
   if (!norm(lakeName)) return [];
   const today = localDay(now);
-  const dayOf = (r: PlanRow) => (r.planned_start ? ownDate(r.planned_start) : localDay(new Date(r.generation_date)));
   const at = (r: PlanRow) => new Date(r.planned_start || r.generation_date).getTime();
   const mine = rows.filter((r) => norm(r.lake_name) === norm(lakeName));
   const t = mine.filter((r) => dayOf(r) === today).sort((a, b) => at(a) - at(b));
@@ -43,9 +60,9 @@ export function sessionPlans(rows: PlanRow[], lakeName: string | null | undefine
 }
 
 /** The plan the sheet opens on: the one opened earlier in this session if it's still
- *  there, else the first of this lake's plans. */
-export function defaultPlan(rows: PlanRow[], rememberedId: string | null): PlanRow | null {
-  return rows.find((r) => r.id === rememberedId) || rows[0] || null;
+ *  there, else this lake's plan for today or the next one coming. Never an earlier day's. */
+export function defaultPlan(rows: PlanRow[], rememberedId: string | null, now = new Date()): PlanRow | null {
+  return rows.find((r) => r.id === rememberedId) || rows.find((r) => !isArchived(r, now)) || null;
 }
 
 export type Bounds = [[number, number], [number, number]];

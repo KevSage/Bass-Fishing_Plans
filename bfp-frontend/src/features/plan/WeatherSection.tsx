@@ -206,7 +206,7 @@ const HourlyForecast = ({ hours }: { hours: PlanConditions["hourly_forecast"] })
             {hour.pop > 0 ? (
               <span style={{
                 fontSize: "0.45rem",
-                fontWeight: 700,
+                fontWeight: 600,
                 color: "#60a5fa",
                 marginTop: 1,
               }}>
@@ -219,7 +219,7 @@ const HourlyForecast = ({ hours }: { hours: PlanConditions["hourly_forecast"] })
             {/* Temperature */}
             <span style={{
               fontSize: "0.6rem",
-              fontWeight: 700,
+              fontWeight: 600,
               color: "#fff",
             }}>
               {hour.temp}°
@@ -322,10 +322,10 @@ const WindCompassGauge = ({
           textAlign: "center",
           marginTop: 4,
         }}>
-          <div style={{ fontSize: "1.8rem", fontWeight: 800, color: "#fff", lineHeight: 1 }}>
+          <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#fff", lineHeight: 1 }}>
             {speed !== null ? Math.round(speed) : "--"}
           </div>
-          <div style={{ fontSize: "0.6rem", fontWeight: 700, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+          <div style={{ fontSize: "0.6rem", fontWeight: 600, color: "rgba(255,255,255,0.5)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
             mph
           </div>
         </div>
@@ -345,14 +345,14 @@ const WindCompassGauge = ({
         }}>
           <span style={{
             fontSize: "0.5rem",
-            fontWeight: 700,
+            fontWeight: 600,
             color: "rgba(255,255,255,0.4)",
             textTransform: "uppercase",
             letterSpacing: "0.05em",
           }}>Sustained</span>
           <span style={{
             fontSize: "0.9rem",
-            fontWeight: 800,
+            fontWeight: 700,
             color: "#fff",
           }}>
             {speed !== null ? `${Math.round(speed)}` : "--"}
@@ -374,14 +374,14 @@ const WindCompassGauge = ({
         }}>
           <span style={{
             fontSize: "0.5rem",
-            fontWeight: 700,
+            fontWeight: 600,
             color: "rgba(255,255,255,0.4)",
             textTransform: "uppercase",
             letterSpacing: "0.05em",
           }}>Gusts</span>
           <span style={{
             fontSize: "0.9rem",
-            fontWeight: 800,
+            fontWeight: 700,
             color: gustValue !== null && gustValue >= 20 ? "#f87171" :
                    gustValue !== null && gustValue >= 12 ? "#facc15" : "#fff",
           }}>
@@ -481,7 +481,7 @@ const PressureArcGauge = ({ pressureMb }: { pressureMb: number | null }) => {
       <div style={{ textAlign: "center", marginTop: 4 }}>
         <span style={{
           fontSize: "1.4rem",
-          fontWeight: 800,
+          fontWeight: 700,
           color: isOptimal ? "#4ade80" : "#fff",
         }}>
           {pressureInHg ? pressureInHg.toFixed(2) : "--"}
@@ -496,7 +496,7 @@ const PressureArcGauge = ({ pressureMb }: { pressureMb: number | null }) => {
         <div style={{
           marginTop: 6,
           fontSize: "0.6rem",
-          fontWeight: 700,
+          fontWeight: 600,
           color: "#4ade80",
           background: "rgba(74, 222, 128, 0.15)",
           padding: "3px 10px",
@@ -556,7 +556,7 @@ const TemperatureDisplay = ({
       <div style={{ display: "flex", alignItems: "flex-start" }}>
         <span style={{
           fontSize: "2.8rem",
-          fontWeight: 800,
+          fontWeight: 700,
           color: "#fff",
           lineHeight: 1,
           letterSpacing: "-0.02em",
@@ -576,13 +576,13 @@ const TemperatureDisplay = ({
         {high !== null && (
           <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
             <span style={{ fontSize: "0.6rem", color: "rgba(255,255,255,0.4)", fontWeight: 600 }}>H:</span>
-            <span style={{ fontSize: "0.8rem", color: "#fff", fontWeight: 700 }}>{Math.round(high)}°</span>
+            <span style={{ fontSize: "0.8rem", color: "#fff", fontWeight: 600 }}>{Math.round(high)}°</span>
           </div>
         )}
         {low !== null && (
           <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
             <span style={{ fontSize: "0.6rem", color: "rgba(255,255,255,0.4)", fontWeight: 600 }}>L:</span>
-            <span style={{ fontSize: "0.8rem", color: "#fff", fontWeight: 700 }}>{Math.round(low)}°</span>
+            <span style={{ fontSize: "0.8rem", color: "#fff", fontWeight: 600 }}>{Math.round(low)}°</span>
           </div>
         )}
       </div>
@@ -626,7 +626,7 @@ const TemperatureDisplay = ({
             </svg>
             <span style={{
               fontSize: "0.75rem",
-              fontWeight: 700,
+              fontWeight: 600,
               color: waterColor,
             }}>
               {waterSource?.type === "usgs" ? "" : "~"}{Math.round(waterTemp)}°
@@ -809,7 +809,7 @@ const ActivityBadge = ({ rating }: { rating: string; score?: number }) => {
           style={{
             fontSize: "0.55rem",
             color: "rgba(255,255,255,0.6)",
-            fontWeight: 700,
+            fontWeight: 600,
             textTransform: "uppercase",
             letterSpacing: "0.08em",
             marginBottom: 2,
@@ -820,7 +820,7 @@ const ActivityBadge = ({ rating }: { rating: string; score?: number }) => {
         <span
           style={{
             fontSize: "0.75rem",
-            fontWeight: 800,
+            fontWeight: 700,
             color: "#fff",
             textTransform: "uppercase",
             letterSpacing: "0.05em",
@@ -1124,7 +1124,7 @@ export function WeatherSection({
               <span
                 style={{
                   fontSize: "0.85rem",
-                  fontWeight: 800,
+                  fontWeight: 700,
                   color: "#4A90E2",
                   textTransform: "uppercase",
                   background: "rgba(0,0,0,0.6)",
@@ -1153,7 +1153,7 @@ export function WeatherSection({
                     color: "#fff",
                     padding: "4px 12px",
                     borderRadius: 20,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     backdropFilter: "blur(4px)",
                   }}
                 >
@@ -1189,7 +1189,7 @@ export function WeatherSection({
                 fontSize: "1.05rem",
                 color: "rgba(255,255,255,0.7)",
                 paddingLeft: 34,
-                fontWeight: 500,
+                fontWeight: 400,
                 display: "flex",
                 alignItems: "center",
                 gap: 12,
@@ -1228,7 +1228,7 @@ export function WeatherSection({
                     style={{
                       color: "#4ade80",
                       fontSize: "0.65rem",
-                      fontWeight: 800,
+                      fontWeight: 700,
                       letterSpacing: "0.05em",
                     }}
                   >
@@ -1264,7 +1264,7 @@ export function WeatherSection({
             >
               <div style={{
                 fontSize: "0.55rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 color: "#4A90E2",
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -1299,7 +1299,7 @@ export function WeatherSection({
             >
               <div style={{
                 fontSize: "0.55rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 color: "#4A90E2",
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -1326,7 +1326,7 @@ export function WeatherSection({
                 }}>
                   <CloudIcon size={20} style={{ color: "#4A90E2" }} />
                 </div>
-                <span style={{ fontSize: "1.05rem", fontWeight: 700, color: "#fff" }}>
+                <span style={{ fontSize: "1.05rem", fontWeight: 600, color: "#fff" }}>
                   {derived.lightPrimary}
                 </span>
               </div>
@@ -1351,13 +1351,13 @@ export function WeatherSection({
                   <span style={{
                     fontSize: "0.5rem",
                     color: "rgba(255,255,255,0.4)",
-                    fontWeight: 700,
+                    fontWeight: 600,
                     textTransform: "uppercase",
                     marginBottom: 2,
                   }}>UV Index</span>
                   <span style={{
                     fontSize: "1.1rem",
-                    fontWeight: 800,
+                    fontWeight: 700,
                     color: Number(derived.uvValue) >= 8 ? "#f87171" :
                            Number(derived.uvValue) >= 6 ? "#facc15" :
                            Number(derived.uvValue) >= 3 ? "#4ade80" : "#60a5fa",
@@ -1380,13 +1380,13 @@ export function WeatherSection({
                   <span style={{
                     fontSize: "0.5rem",
                     color: "rgba(255,255,255,0.4)",
-                    fontWeight: 700,
+                    fontWeight: 600,
                     textTransform: "uppercase",
                     marginBottom: 2,
                   }}>Visibility</span>
                   <span style={{
                     fontSize: "1.1rem",
-                    fontWeight: 800,
+                    fontWeight: 700,
                     color: "#fff",
                   }}>
                     {liveConditions.visibility_miles != null ? `${Math.round(liveConditions.visibility_miles)}` : "--"}
@@ -1413,7 +1413,7 @@ export function WeatherSection({
             >
               <div style={{
                 fontSize: "0.55rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 color: "#4A90E2",
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -1445,7 +1445,7 @@ export function WeatherSection({
             >
               <div style={{
                 fontSize: "0.55rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 color: "#4A90E2",
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -1474,8 +1474,8 @@ export function WeatherSection({
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A90E2" strokeWidth="2">
                 <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z" />
               </svg>
-              <span style={{ fontSize: "0.55rem", fontWeight: 700, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Humidity</span>
-              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#fff" }}>
+              <span style={{ fontSize: "0.55rem", fontWeight: 600, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Humidity</span>
+              <span style={{ fontSize: "0.85rem", fontWeight: 600, color: "#fff" }}>
                 {liveConditions.humidity != null ? `${Math.round(liveConditions.humidity)}%` : "--"}
               </span>
             </div>
@@ -1488,10 +1488,10 @@ export function WeatherSection({
                 <line x1="12" y1="17" x2="12" y2="23" />
                 <line x1="16" y1="19" x2="16" y2="21" />
               </svg>
-              <span style={{ fontSize: "0.55rem", fontWeight: 700, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Rain</span>
+              <span style={{ fontSize: "0.55rem", fontWeight: 600, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Rain</span>
               <span style={{
                 fontSize: "0.85rem",
-                fontWeight: 700,
+                fontWeight: 600,
                 color: liveConditions.has_recent_rain ? "#60a5fa" : "#fff"
               }}>
                 {liveConditions.precipitation_1h != null && liveConditions.precipitation_1h > 0
@@ -1505,8 +1505,8 @@ export function WeatherSection({
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4A90E2" strokeWidth="2">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
-              <span style={{ fontSize: "0.55rem", fontWeight: 700, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Phase</span>
-              <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "#fff" }}>
+              <span style={{ fontSize: "0.55rem", fontWeight: 600, color: "rgba(255,255,255,0.4)", textTransform: "uppercase" }}>Phase</span>
+              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "#fff" }}>
                 {derived.phase || "--"}
               </span>
             </div>
@@ -1592,7 +1592,7 @@ export function WeatherSection({
                 {activeCard === "pressure" && <ActivityIcon size={24} />}
                 {activeCard === "light" && <CloudIcon size={24} />}
               </div>
-              <h3 style={{ fontSize: "1.25rem", fontWeight: 700, margin: 0, color: "#fff", flex: 1 }}>
+              <h3 style={{ fontSize: "1.25rem", fontWeight: 600, margin: 0, color: "#fff", flex: 1 }}>
                 {expansion.title}
               </h3>
               <button
@@ -1635,7 +1635,7 @@ export function WeatherSection({
                 >
                   <div style={{
                     fontSize: "0.6rem",
-                    fontWeight: 700,
+                    fontWeight: 600,
                     color: "rgba(255,255,255,0.4)",
                     textTransform: "uppercase",
                     letterSpacing: "0.08em",
@@ -1693,7 +1693,7 @@ export function WeatherSection({
                 <div>
                   <div style={{
                     fontSize: "0.55rem",
-                    fontWeight: 700,
+                    fontWeight: 600,
                     color: "rgba(255,255,255,0.4)",
                     textTransform: "uppercase",
                     letterSpacing: "0.05em",
@@ -1702,7 +1702,7 @@ export function WeatherSection({
                   </div>
                   <div style={{
                     fontSize: "0.9rem",
-                    fontWeight: 700,
+                    fontWeight: 600,
                     color: expansion.trend.direction === "up" ? "#4ade80" :
                            expansion.trend.direction === "down" ? "#60a5fa" : "#fff",
                   }}>
@@ -1722,7 +1722,7 @@ export function WeatherSection({
             }}>
               <div style={{
                 fontSize: "0.6rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 color: "#4A90E2",
                 textTransform: "uppercase",
                 letterSpacing: "0.1em",
@@ -1742,7 +1742,7 @@ export function WeatherSection({
                 fontSize: "0.95rem",
                 lineHeight: 1.65,
                 color: "rgba(255,255,255,0.85)",
-                fontWeight: 450,
+                fontWeight: 400,
               }}>
                 {expansion.insight}
               </p>
@@ -1779,7 +1779,7 @@ function CompactHUD({ icon, label, value, subValue, onClick }: any) {
       <div
         style={{
           fontSize: "1.6rem",
-          fontWeight: 800,
+          fontWeight: 700,
           color: "#fff",
           lineHeight: 1,
           marginBottom: 4,
@@ -1790,7 +1790,7 @@ function CompactHUD({ icon, label, value, subValue, onClick }: any) {
       <div
         style={{
           fontSize: "0.65rem",
-          fontWeight: 800,
+          fontWeight: 700,
           color: "rgba(255,255,255,0.4)",
           textTransform: "uppercase",
           letterSpacing: "0.05em",

@@ -26,13 +26,13 @@ export const radius = { sm: 10, md: 14, lg: 18, pill: 999 } as const;
 
 /** Type scale (px / weight / letter-spacing). */
 export const type = {
-  display: { fontSize: 34, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.08 },
-  title: { fontSize: 22, fontWeight: 800, letterSpacing: "-0.01em", lineHeight: 1.2 },
-  section: { fontSize: 19, fontWeight: 800, letterSpacing: "-0.01em" },
-  body: { fontSize: 16, fontWeight: 500 },
+  display: { fontSize: 34, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.08 },
+  title: { fontSize: 22, fontWeight: 700, letterSpacing: "-0.01em", lineHeight: 1.2 },
+  section: { fontSize: 19, fontWeight: 700, letterSpacing: "-0.01em" },
+  body: { fontSize: 16, fontWeight: 400 },
   label: { fontSize: 14.5, fontWeight: 600 },
-  caption: { fontSize: 13, fontWeight: 500, color: "rgba(238,242,247,0.62)" },
-  micro: { fontSize: 11.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" as const },
+  caption: { fontSize: 13, fontWeight: 400, color: "rgba(238,242,247,0.62)" },
+  micro: { fontSize: 11.5, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase" as const },
 } as const;
 
 /** Activity outlook: colour and orb pulse speed per level (from the original plan page badge). */

@@ -43,7 +43,7 @@ export function PlanDownloads({
               background:
                 "linear-gradient(135deg, rgba(74, 144, 226, 0.15) 0%, rgba(74, 144, 226, 0.08) 100%)",
               border: "1px solid rgba(74, 144, 226, 0.3)",
-              fontWeight: 500,
+              fontWeight: 400,
             }}
           >
             📱 Mobile Dark
@@ -58,7 +58,7 @@ export function PlanDownloads({
               background:
                 "linear-gradient(135deg, rgba(74, 144, 226, 0.15) 0%, rgba(74, 144, 226, 0.08) 100%)",
               border: "1px solid rgba(74, 144, 226, 0.3)",
-              fontWeight: 500,
+              fontWeight: 400,
             }}
           >
             🖨️ A4 Printable
@@ -113,7 +113,7 @@ export function PlanDownloads({
             background:
               "linear-gradient(135deg, rgba(74, 144, 226, 0.15) 0%, rgba(74, 144, 226, 0.08) 100%)",
             border: "1px solid rgba(74, 144, 226, 0.3)",
-            fontWeight: 500,
+            fontWeight: 400,
           }}
         >
           📱 Mobile Dark
@@ -128,7 +128,7 @@ export function PlanDownloads({
             background:
               "linear-gradient(135deg, rgba(74, 144, 226, 0.15) 0%, rgba(74, 144, 226, 0.08) 100%)",
             border: "1px solid rgba(74, 144, 226, 0.3)",
-            fontWeight: 500,
+            fontWeight: 400,
           }}
         >
           🖨️ A4 Printable

@@ -149,7 +149,7 @@ export function TodaySheet({ data, onClose }: { data: LakeHomeData; onClose: () 
             {data.hourly.slice(0, 12).map((h) => (
               <div key={h.time} className="c2-hours__cell">
                 <span className="c2-caption">{h.time.replace(":00 ", " ")}</span>
-                <span style={{ fontWeight: 700, fontSize: 17 }}>{h.temp}°</span>
+                <span style={{ fontWeight: 600, fontSize: 17 }}>{h.temp}°</span>
                 <span className="c2-caption">{h.wind} mph</span>
                 <span className="c2-caption" style={{ color: h.pop >= 40 ? "var(--cyan)" : undefined }}>{h.pop ? `${h.pop}% rain` : "dry"}</span>
               </div>
@@ -341,7 +341,7 @@ export function WaypointsRow({ count, onOpen, onSave }: { count: number; onOpen:
         <span className="c2-list-row__title" style={{ display: "block" }}>{count ? "Saved waypoints" : "Save a waypoint"}</span>
         {!count && <span className="c2-list-row__sub">Mark a spot to come back to</span>}
       </span>
-      {count > 0 && <span style={{ fontWeight: 700 }}>{count}</span>}
+      {count > 0 && <span style={{ fontWeight: 600 }}>{count}</span>}
       <Chevron color="var(--muted)" />
     </button>
   );

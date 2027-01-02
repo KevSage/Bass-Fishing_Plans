@@ -4,7 +4,7 @@
 // Pivot · Timeline), View full plan, Switch plan, New plan. Opening, previewing or
 // building a plan never changes the session or the Cast Guide target. Plans are Pro.
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 import { useLakeHome } from "@/lib/lake-home-api";
@@ -23,7 +23,8 @@ import { FishSheetFrame } from "./FishSheets";
 import { LURE_CATALOG } from "@/data/lures";
 import { Overlay } from "@/design/Overlay";
 import { Chevron } from "@/design/icons";
-import { sessionWater } from "./fish-view";
+import { isArchived, planTitle, sessionWater } from "./fish-view";
+import { tripOf } from "@/lib/spot-here";
 
 type Tab = "primary" | "pivot" | "timeline";
 
@@ -34,7 +35,7 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
   const pro = !!status?.is_member || (import.meta.env.DEV && devPro);   // devPro: /dev/fish preview only
   const lakeName = s.identity?.lakeName || "";
   const water = useMemo(() => sessionWater(s.identity, s.lastFix), [s.identity, s.lastFix?.lat, s.lastFix?.lng]);
-  const fp = useFishPlan(s.id, lakeName, pro);
+  const fp = useFishPlan(tripOf(s).key, lakeName, pro);
   const [switching, setSwitching] = useState(false);
   const [building, setBuilding] = useState(false);
   const [tab, setTab] = useState<Tab>(fp.setup === "pivot" ? "pivot" : "primary");
@@ -52,13 +53,13 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
 
   const links = pro && !switching && (
     <div className="c2-row-between c2-fplan__links">
-      {fp.rows && fp.rows.length > 1 ? <button onClick={() => setSwitching(true)}>Switch plan</button> : <span />}
+      {fp.rows && fp.rows.length > (row ? 1 : 0) ? <button onClick={() => setSwitching(true)}>{row ? "Switch plan" : "Earlier plans"}</button> : <span />}
       {water ? <button onClick={() => setBuilding(true)}>New plan</button> : <span className="c2-fsheet__meta" style={{ margin: 0 }}>Name this water to build a plan</span>}
     </div>
   );
 
   return (
-    <FishSheetFrame title={switching ? "Switch plan" : "Today's plan"} onClose={onClose} tall label="Plan" stop="expanded">
+    <FishSheetFrame title={switching ? (row ? "Switch plan" : "Earlier plans") : planTitle(row)} onClose={onClose} tall label="Plan" stop="expanded">
       {statusLoading && !pro ? null : !pro ? (
         <div>
           <p className="c2-fsheet__meta">Plans are part of Clarity Pro: the targets to start on, what to throw and when to switch, for the hours you're fishing.</p>
@@ -70,19 +71,20 @@ export function FishPlanSheet({ onClose, devPro = false }: { onClose: () => void
         <p className="c2-fsheet__meta">Loading your plans…</p>
       ) : switching ? (
         <div className="c2-fsheet__rows">
-          {fp.rows.map((r) => (
-            <button key={r.id} className="c2-fsheet__row" onClick={() => { pickPlan(r.id); setSwitching(false); setTab("primary"); }} aria-current={r.id === row?.id}>
+          {fp.rows.map((r, i, all) => (<Fragment key={r.id}>
+            {row && isArchived(r) && !(i > 0 && isArchived(all[i - 1])) && <div className="c2-lib__eyebrow c2-fplan__earlier">Earlier plans</div>}
+            <button className="c2-fsheet__row" onClick={() => { pickPlan(r.id); setSwitching(false); setTab("primary"); }} aria-current={r.id === row?.id}>
               <span className="c2-fsheet__rowtext">
                 <strong>{[dayText(r), windowText(r)].filter(Boolean).join(" · ")}{r.id === row?.id ? " · showing" : ""}</strong>
                 <span>{[r.inputs?.result?.primary, r.inputs?.result?.pivot].filter(Boolean).map((x) => cap(x!)).join(" → ") || "Plan"}</span>
               </span>
               <Chevron size={18} color="var(--muted)" />
             </button>
-          ))}
+          </Fragment>))}
           <button className="c2-fplan__back" onClick={() => setSwitching(false)}>Back</button>
         </div>
       ) : !row ? (
-        <p className="c2-fsheet__meta">No plan for {lakeName || "this water"} yet. Fishing doesn't need one.</p>
+        <p className="c2-fsheet__meta">{fp.rows.length ? `No plan for today on ${lakeName || "this water"}. Your earlier ones were built for their own day's weather.` : `No plan for ${lakeName || "this water"} yet. Fishing doesn't need one.`}</p>
       ) : (
         <>
           {fp.cached && <p className="c2-fsheet__note">Offline: showing the plan saved on this phone.</p>}

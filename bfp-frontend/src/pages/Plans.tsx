@@ -67,7 +67,7 @@ export function Plans({ devPro = false }: { devPro?: boolean } = {}) {
       {fishing && (
         <button className="c2-resume" onClick={() => { const a = fishAction(true); navigate(a.path, { state: a.state }); }}>
           <span><span className="c2-live">● FISHING</span> {session.identity?.lakeName || "Your water"}</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 700 }}>Resume <Arrow size={18} /></span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontWeight: 600 }}>Resume <Arrow size={18} /></span>
         </button>
       )}
 

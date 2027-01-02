@@ -459,24 +459,3 @@ export function MediaBadge({ videos, photos }: { videos?: number; photos?: numbe
   }
   return null;
 }
-
-/** A compact media card for a catch pin (boards 22–23): media and key facts over the map, Open catch for
- *  the full card. Nothing plays until tapped; switching pins replaces the card. */
-export function CatchPinCard({ title, line, catchId, clientId, photo, onOpen, onClose }: {
-  title: string; line: string; catchId: string | null; clientId?: string | null; photo: string | null;
-  onOpen: () => void; onClose: () => void;
-}) {
-  const media = useCatchMedia(catchId, clientId, photo);
-  return (
-    <div className="c2 c2-pincard" role="dialog" aria-label={title}>
-      <div className="c2-fsheet__handle" aria-hidden />
-      <div className="c2-fsheet__head">
-        <h2>{title}</h2>
-        <button className="c2-fsheet__x" onClick={onClose} aria-label="Close"><Close size={22} /></button>
-      </div>
-      <p className="c2-fsheet__meta">{line}</p>
-      {media.slides.length > 0 && <CatchMediaViewer key={catchId || clientId || ""} media={media} compact />}
-      <button className="c2-btn c2-ins__primary" style={{ marginTop: 12 }} onClick={onOpen}>Open catch</button>
-    </div>
-  );
-}

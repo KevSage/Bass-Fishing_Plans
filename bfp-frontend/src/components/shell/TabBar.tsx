@@ -91,7 +91,7 @@ export default function TabBar() {
                 boxShadow: "0 6px 18px rgba(0,0,0,0.45)" }}>
                 <MapOrb size={30} active />
               </span>
-              <span style={{ fontSize: 10.5, fontWeight: 700, color: running ? "#4ade80" : "rgba(238,242,247,0.75)",
+              <span style={{ fontSize: 10.5, fontWeight: 600, color: running ? "#4ade80" : "rgba(238,242,247,0.75)",
                 letterSpacing: "0.02em" }}>
                 {running ? "Resume" : "Fish"}
               </span>
