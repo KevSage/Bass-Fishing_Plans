@@ -16,6 +16,13 @@ describe("chartForWater", () => {
   it("doesn't give a pond inside the box the big lake's chart", () => {
     expect(chartForWater([poynter], water({ bbox: [-83.945, 33.740, -83.943, 33.742] }))).toBeNull();
   });
+  it("gives Hard Labor Creek Reservoir its chart, and the state park's lake none", () => {
+    const hlc = { id: "hard-labor-creek-reservoir-ga", gnis_id: "", name: "Hard Labor Creek Reservoir", bbox: [-83.6715, 33.6706, -83.6273, 33.7283] } as any;
+    expect(chartForWater([poynter, hlc], water({ lake_key: "cat:hard-labor-creek-reservoir-ga", name: "Hard Labor Creek Reservoir",
+      bbox: [-83.67096, 33.6722, -83.6284, 33.72593] }))).toBe(hlc);
+    expect(chartForWater([poynter, hlc], water({ lake_key: "gnis:00322024", name: "Hard Labor Creek Lake",
+      bbox: [-83.5977, 33.63826, -83.57858, 33.65644] }))).toBeNull();
+  });
   it("matches your own scan of one cove", () => {
     expect(chartForWater([scan, poynter], water({ bbox: [-84.36, 33.99, -84.33, 34.02] }))).toBe(scan);
   });

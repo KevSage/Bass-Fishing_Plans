@@ -27,6 +27,7 @@ export type DepthLake = {
   bbox: [number, number, number, number];
   gauge_site: string;
   survey_level_ft: number;
+  level_basis?: "full_pool";  // no gauge on this lake: depths are at full pool (survey_level_ft)
   survey: string;
   citation: string;
   accuracy_ft?: number;
@@ -55,6 +56,10 @@ export type LakeLevel = {
   source: "usgs_gauge" | "survey" | "scan_day";
   stale: boolean;
 };
+
+/** The level's wording when it isn't a gauge reading or a scan. */
+export const noGaugeText = (lake: DepthLake) =>
+  lake.level_basis === "full_pool" ? "Depths at full pool · no level gauge here" : "Lake level unknown · using survey-day level";
 
 /** Water-surface elevation to subtract the bottom from (datum-adjusted when the server provides it). */
 export function surfaceFt(lv: LakeLevel): number {

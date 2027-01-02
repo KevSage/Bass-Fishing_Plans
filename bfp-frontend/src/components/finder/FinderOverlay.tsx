@@ -26,7 +26,7 @@ import {
 } from "@/lib/session/session-service";
 import { sessionVisible, useSession } from "@/lib/session/useSession";
 import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-layers";
-import { CONF, pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
+import { CONF, noGaugeText, pendingDepthChecks, saveDepthCheck } from "@/lib/depth-maps";
 import DepthBandControl from "@/components/depth/DepthBandControl";
 import { bandLabel, bandStatus, getDepthBand, useDepthBand, type DepthBand } from "@/lib/depth-band";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
@@ -132,7 +132,7 @@ function bandReadout(r: Reading, stale: boolean, band: DepthBand): string | null
 function levelNote(s: SessionState): string | null {
   if (!s.depthLake || !s.level) return null;
   if (s.level.source === "scan_day") return `Your chart · depths as of ${s.depthLake.scan_date || "your scan"} (no level gauge)`;
-  if (s.level.source === "survey") return "Lake level unknown · using survey-day level";
+  if (s.level.source === "survey") return noGaugeText(s.depthLake);
   const age = s.level.observed_at ? Date.now() - new Date(s.level.observed_at).getTime() : 0;
   if (s.level.stale || age > 24 * 3600 * 1000) return `Lake level from ${new Date(s.level.observed_at || 0).toLocaleDateString([], { month: "short", day: "numeric" })} (last known)`;
   return null;

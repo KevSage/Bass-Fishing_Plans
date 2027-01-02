@@ -200,7 +200,7 @@ function ToolsView({ onFit }: { onFit: () => void }) {
         <Row icon={<Frame size={22} />} label="Fit lake" onClick={onFit} />
         {chart && !s.preview && <Row icon={<Plus size={22} />} label="Log a depth check" onClick={() => setFishSheet("check")} />}
       </div>
-      {chart && <p className="c2-fsheet__meta">Depths come from {chart.personal ? "your saved scans" : "a public survey"} at today's lake level where it's known. Gaps stay blank. This isn't sonar.</p>}
+      {chart && <p className="c2-fsheet__meta">Depths come from {chart.personal ? "your saved scans" : "a public survey"} {chart.level_basis === "full_pool" ? "at full pool: this lake has no level gauge" : "at today's lake level where it's known"}. Gaps stay blank. This isn't sonar.</p>}
     </FishSheetFrame>
   );
 }

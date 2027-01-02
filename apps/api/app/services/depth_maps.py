@@ -15,7 +15,11 @@ Grid file: data/depth/<id>.u16.gz, uint16 little-endian, row 0 = north edge,
 value = (bottom elevation m - 200) * 100, 65535 = no data. `corners` are the
 grid's outer corners [lng, lat] in order NW, NE, SE, SW.
 
+A lake with no gauge has level_basis "full_pool": depths are at full pool
+(survey_level_ft), and the app says so instead of naming a level it doesn't know.
+
 Adding a lake: grid the survey points, write the .u16.gz, add an entry below.
+elev_offset_m must be below the deepest point of the bed.
 """
 
 from __future__ import annotations
@@ -61,6 +65,40 @@ LAKES: Dict[str, Dict[str, Any]] = {
         "license": "Public domain (USGS)",
         "model_version": "00320229:v1",
     },
+    # Newer than the USGS lake names, so there's no GNIS id: the app matches it by area. Not Hard Labor
+    # Creek Lake, the state park's lake to the south-east (catalog hard-labor-creek-lake-ga).
+    # The bed is the valley as USGS lidar mapped it before the lake filled. Checked against the 2019
+    # lidar on dry land (median difference 0.1 ft, 90% within 0.8 ft), against the published depth at
+    # the dam (82.7 vs 82 ft), and against the published area (1,276 of 1,370 acres).
+    "hard-labor-creek-reservoir-ga": {
+        "id": "hard-labor-creek-reservoir-ga",
+        "gnis_id": "",
+        "name": "Hard Labor Creek Reservoir",
+        "state": "GA",
+        "grid": "hard-labor-creek-reservoir-ga.u16.gz",
+        "grid_version": 1,
+        "width": 1016,
+        "height": 1603,
+        "cell_m": 4.0,
+        "elev_offset_m": 150.0,
+        "elev_scale": 100.0,
+        "corners": [[-83.6719215469161, 33.72817692943334], [-83.62810007906558, 33.72911794267648],
+                    [-83.6263403455443, 33.67134679203187], [-83.67013255558868, 33.67040782027145]],
+        "bbox": [-83.6715, 33.6706, -83.6273, 33.7283],
+        "gauge_site": "",
+        "level_basis": "full_pool",
+        "survey_level_ft": 700.0,      # spillway
+        "survey": "USGS lidar, 2010-11, before the lake filled",
+        "citation": "USGS National Elevation Dataset 1/9 arc-second, GA 17 Counties Lot 4 East (public domain)",
+        "accuracy_ft": 1.0,
+        "survey_date": "2011",
+        "vertical_datum": "NAVD88",
+        "datum_offset_ft": 0.0,
+        "resolution_m": 4.0,
+        "source": "USGS lidar of the valley before the lake filled",
+        "license": "Public domain (USGS)",
+        "model_version": "hard-labor-creek-reservoir-ga:v1",
+    },
 }
 
 _levels: Dict[str, Dict[str, Any]] = {}
@@ -84,10 +122,12 @@ def grid_path(lake_id: str) -> Optional[str]:
 
 async def current_level(lake_id: str) -> Optional[Dict[str, Any]]:
     """Latest gauge reading (cached 15 min). Falls back to the last good
-    reading (stale=True), then to the survey-day level."""
+    reading (stale=True), then to the survey-day level (full pool when there's no gauge)."""
     lake = LAKES.get(lake_id)
     if not lake:
         return None
+    if not lake["gauge_site"]:
+        return _survey_level(lake)
     cached = _levels.get(lake_id)
     if cached and time.time() - cached["fetched_at"] < LEVEL_TTL_S:
         return cached["value"]
@@ -113,6 +153,10 @@ async def current_level(lake_id: str) -> Optional[Dict[str, Any]]:
         return value
     if cached:
         return {**cached["value"], "stale": True}
+    return _survey_level(lake)
+
+
+def _survey_level(lake: Dict[str, Any]) -> Dict[str, Any]:
     return {"level_ft": lake["survey_level_ft"], "surface_ft": lake["survey_level_ft"],
             "observed_at": None, "source": "survey", "stale": True}
 

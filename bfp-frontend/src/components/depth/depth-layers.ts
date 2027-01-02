@@ -74,11 +74,12 @@ export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: Dep
   }
 }
 
-/** With the band on, ordinary contours step back so the band edges read first. */
+/** Lines fade out as the whole lake comes into view, where 5 ft lines would merge into white; the
+ *  shading carries it there. With the band on they step back so the band edges read first. */
 function setContourDim(map: mapboxgl.Map, dim: boolean) {
   try {
-    map.setPaintProperty(`${SRC_LINES}-minor`, "line-opacity", dim ? 0.35 : 1);
-    map.setPaintProperty(`${SRC_LINES}-major`, "line-opacity", dim ? 0.5 : 1);
+    map.setPaintProperty(`${SRC_LINES}-minor`, "line-opacity", ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, dim ? 0.35 : 1]);
+    map.setPaintProperty(`${SRC_LINES}-major`, "line-opacity", ["interpolate", ["linear"], ["zoom"], 11.5, 0.12, 14, dim ? 0.5 : 1]);
   } catch {
     /* style reloading */
   }

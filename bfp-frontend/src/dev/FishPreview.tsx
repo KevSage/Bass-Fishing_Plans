@@ -1,5 +1,5 @@
 // src/dev/FishPreview.tsx — development only: Fish Mode (header, drawer, dock)
-// over a real session on Hard Labor Creek. Needs browser location (the session's GPS).
+// over a real session. Needs browser location (the session's GPS).
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -13,10 +13,12 @@ import { openCapture } from "@/lib/capture";
 import { startPreview, startSession } from "@/lib/session/session-service";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 
-// /dev/fish?charted starts on a lake with a public depth chart; &preview opens it as a preview;
+// /dev/fish?charted starts on a lake with a public depth chart (=hlc for Hard Labor Creek Reservoir); &preview opens it as a preview;
 // &fish=6 puts six sample catches on the trip, and an earlier day to beat
 const q = new URLSearchParams(window.location.search);
-const LAKE = q.has("charted") ? { name: "Randy Poynter Lake", lat: 33.7456, lng: -83.9393 } : { name: "Hard Labor Creek Reservoir", lat: 33.6585, lng: -83.6045 };
+const LAKE = q.get("charted") === "hlc" ? { name: "Hard Labor Creek Reservoir", lat: 33.69625, lng: -83.63621 }
+  : q.has("charted") ? { name: "Randy Poynter Lake", lat: 33.7456, lng: -83.9393 }
+  : { name: "Hard Labor Creek Lake", lat: 33.6496, lng: -83.5892 };   // the state park's lake: no chart
 
 const SIZES: [number | undefined, number | undefined][] = [[2.5, 16.3], [3.25, 18.25], [undefined, 14.5], [4.5, 20], [1.25, 11.75], [2, 15], [3, 17.75]];
 function sampleFish(trip: string | null): CatchEntry[] {

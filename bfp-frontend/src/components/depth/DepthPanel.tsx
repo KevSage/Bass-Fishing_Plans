@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { setMapTools, useMapTools } from "@/lib/map-tools";
 import mapboxgl from "mapbox-gl";
 import {
-  DepthLake, DepthModel, LakeLevel, confidenceLabel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom,
+  DepthLake, DepthModel, LakeLevel, confidenceLabel, fetchDepthLakes, fetchLakeLevel, lakeInView, loadBottom, noGaugeText,
   loadConfidence, surfaceFt,
 } from "@/lib/depth-maps";
 import { drawDepthLayers, removeDepthLayers } from "./depth-layers";
@@ -181,7 +181,7 @@ export default function DepthPanel({ map, mapReady }: Props) {
       ? `Your chart · depths as of ${visibleLake.scan_date || "your scan"}`
       : level.source === "usgs_gauge"
       ? `Lake ${level.level_ft.toFixed(1)} ft · USGS ${fmtTime(level.observed_at)}${level.stale ? " (last known)" : ""}`
-      : "Survey-day level (no gauge)"
+      : noGaugeText(visibleLake)
     : "";
 
   return (

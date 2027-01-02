@@ -9,7 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import { waterKey, type Water } from "@/lib/my-waters";
 import {
-  CONF, DepthModel, fetchDepthLakes, fetchLakeLevel, loadBottom, loadConfidence, surfaceFt, type DepthLake, type LakeLevel,
+  CONF, DepthModel, fetchDepthLakes, fetchLakeLevel, loadBottom, loadConfidence, noGaugeText, surfaceFt, type DepthLake, type LakeLevel,
 } from "@/lib/depth-maps";
 import { chartForWater } from "@/lib/depth-chart-match";
 import { drawDepthLayers, removeDepthLayers } from "@/components/depth/depth-layers";
@@ -23,7 +23,7 @@ export function levelText(chart: DepthLake, lv: LakeLevel | null): string | null
   if (!lv) return null;
   if (lv.source === "scan_day") return `Depths as of ${chart.scan_date || "your scan"}`;
   if (lv.source === "usgs_gauge") return `Lake level ${lv.level_ft.toFixed(1)} ft, USGS gauge${lv.stale ? " (last known)" : ""}`;
-  return "Lake level from the survey day";
+  return noGaugeText(chart);
 }
 
 export function useLakeDepth(map: mapboxgl.Map | null, ready: boolean, water: Water | null) {
