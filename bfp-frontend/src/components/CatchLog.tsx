@@ -74,6 +74,7 @@ import { enqueuePhotos } from "@/lib/highlights/queue";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { ShareCatch } from "@/features/catches/ShareCatch";
+import type { CardFacts } from "@/lib/catch-card";
 import { ShareVideo, shareableClips } from "@/features/share-video/ShareVideo";
 import { canShareVideo } from "@/lib/highlights/native";
 import { Overlay } from "@/design/Overlay";
@@ -1912,6 +1913,18 @@ export function CatchDetailView({
   const openMap = where && (onLocationClick || onFlyToLocation)
     ? () => (onLocationClick ? onLocationClick() : onFlyToLocation?.(entry.catchLat!, entry.catchLng!)) : null;
 
+  // The catch card (lib/catch-card): the only values that can reach the shared picture
+  const cardFacts = React.useMemo<CardFacts>(() => ({
+    weight, length, species: speciesName, record: isPB ? "Personal best" : isLongest ? "My longest" : null, day: dayShort, lake: publicLake || null,
+    lure: entry.lure ? formatLureName(entry.lure) : null, finish: entry.color ? formatLureName(entry.color) : null, example: lureInfo.example,
+    air: entry.temp ?? null, windDir: entry.windDir || null, wind: entry.windSpeed ?? null, pressureIn: entry.pressure != null ? entry.pressure * 0.02953 : null, sky: entry.skyCondition || null,
+  }), [entry, weight, length, speciesName, isPB, isLongest, dayShort, publicLake, lureInfo.example]);
+  const cardPhotos = React.useMemo(() => {
+    const list = media.slides.filter((x) => x.kind === "photo" && x.image);
+    if (!list.length) return { list: photo ? [photo] : [], at: 0 };
+    return { list: list.map((x) => x.image!), at: Math.max(0, list.findIndex((x) => x.cover || x.image === photo)) };
+  }, [media.slides, photo]);
+  const cardLure = hasLure && lurePic ? { src: lurePic, bbox: lureInfo.art?.bbox ?? null } : null;
   const mediaContext = catchLine({ species: getSpeciesLabel(entry.species), weight: entry.weight, lure: formatLureName(entry.lure), date: localDateString(new Date(entry.caughtAt)) });
   const lureRow = (entry.lure || entry.color) && (
     <button className="c2-cdx__lure" onClick={() => hasLure && setLureOpen(true)} disabled={!hasLure}>
@@ -2080,12 +2093,7 @@ export function CatchDetailView({
         <ShareVideo clips={shareClips} facts={shareFacts} onClose={() => setSharingVideo(false)} />
       )}
       {sharing && (
-        <ShareCatch onClose={() => setSharing(false)} facts={{
-          photo, lurePicture: !photo && hasLure ? lurePic : null,
-          weight, length: lengthOf(entry), species: speciesName, lure: entry.lure ? formatLureName(entry.lure) : null, color: entry.color ? formatLureName(entry.color) : null,
-          day: dayShort, personalBest: isPB, longest: isLongest, lake: publicLake || null,
-          waterF: entry.waterTemp ?? null, wind: entry.windSpeed != null ? [entry.windDir, `${Math.round(entry.windSpeed)} mph`].filter(Boolean).join(" ") : null,
-        }} />
+        <ShareCatch onClose={() => setSharing(false)} facts={cardFacts} photos={cardPhotos.list} start={cardPhotos.at} lure={cardLure} />
       )}
     </div>
   );
