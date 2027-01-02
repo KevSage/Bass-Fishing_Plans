@@ -13,6 +13,7 @@ import {
 import { LureImage } from "@/features/lures/LureImage";
 import { lureDisplayName } from "@/data/lures";
 import { bestDay, lakeStats, shares, speciesRecords, totals, unitWord, weightOf } from "@/lib/insights/engine";
+import { daysOf } from "@/lib/insights/overview";
 import { amount, bestBag, inches, lengthOf, longestRecords, useBagRules } from "@/lib/bag";
 import { Chevron, Star } from "@/design/icons";
 
@@ -32,7 +33,7 @@ export function NumbersPage({ ctx }: { ctx: Ctx }) {
       <p className="c2-ins__bigline">{t.weighed ? `${lbOz(t.totalLb)} across ${t.weighed} weighed ${t.weighed === 1 ? "fish" : "fish"}.` : "No weights logged yet."}</p>
       <Strip items={[
         { value: String(t.lakes), label: t.lakes === 1 ? "Lake" : "Lakes" },
-        { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
+        { value: String(daysOf(ctx.scoped)), label: daysOf(ctx.scoped) === 1 ? "Day" : "Days" },
         { value: String(t.lures), label: t.lures === 1 ? "Lure" : "Lures" },
         { value: t.avgLb != null ? lbOz(t.avgLb) : "–", label: "Average" },
       ]} />

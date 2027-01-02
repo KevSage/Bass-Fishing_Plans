@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultPlan, fishingTime, fitBounds, sessionPlans, sessionWater } from "./fish-view";
+import { defaultPlan, fishingTime, fitBounds, isArchived, planTitle, sessionPlans, sessionWater } from "./fish-view";
 
 const row = (id: string, lake: string, start: string | null, made = "2026-12-20T08:00:00Z") =>
   ({ id, lake_name: lake, generation_date: made, planned_start: start, planned_end: null });
@@ -23,9 +23,27 @@ describe("Fish Mode helpers", () => {
     const got = sessionPlans(rows, "Fox Lake", now).map((r) => r.id);
     expect(got).toEqual(["today", "next", "old"]);
     expect(sessionPlans(rows, "", now)).toEqual([]);
-    expect(defaultPlan(sessionPlans(rows, "Fox Lake", now), "old")?.id).toBe("old");
-    expect(defaultPlan(sessionPlans(rows, "Fox Lake", now), "gone")?.id).toBe("today");
+    expect(defaultPlan(sessionPlans(rows, "Fox Lake", now), "old", now)?.id).toBe("old");
+    expect(defaultPlan(sessionPlans(rows, "Fox Lake", now), "gone", now)?.id).toBe("today");
     expect(defaultPlan([], null)).toBeNull();
+  });
+
+  it("an earlier day's plan is never opened by itself, only when it's picked", () => {
+    const now = new Date(2026, 11, 28, 9, 0);
+    const old = [row("old", "Fox Lake", "2026-12-20T07:00:00-05:00"), row("unplanned", "Fox Lake", null, "2026-12-26T15:00:00Z")];
+    expect(defaultPlan(old, null, now)).toBeNull();
+    expect(defaultPlan(old, "old", now)?.id).toBe("old");
+    expect(planTitle(old[0], now)).toBe("Plan from Sun, Dec 20");
+    const next = row("next", "Fox Lake", "2026-12-30T07:00:00-05:00");
+    expect(defaultPlan([next, ...old], null, now)?.id).toBe("next");
+    expect(planTitle(next, now)).toBe("Plan for Wed, Dec 30");
+  });
+  it("a morning plan lasts the day, and a night trip keeps its plan past midnight", () => {
+    const morning = { ...row("m", "Fox Lake", new Date(2026, 11, 28, 6).toISOString()), planned_end: new Date(2026, 11, 28, 10).toISOString() };
+    expect(isArchived(morning, new Date(2026, 11, 28, 20))).toBe(false);
+    const night = { ...row("n", "Fox Lake", new Date(2026, 11, 27, 18).toISOString()), planned_end: new Date(2026, 11, 27, 23).toISOString() };
+    expect(isArchived(night, new Date(2026, 11, 28, 1))).toBe(false);
+    expect(isArchived(night, new Date(2026, 11, 28, 9))).toBe(true);
   });
 
   it("fit lake: shoreline, else chart, else the trail; nothing invented", () => {

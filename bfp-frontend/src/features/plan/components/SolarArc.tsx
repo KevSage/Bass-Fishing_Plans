@@ -188,13 +188,13 @@ const labelStyle: React.CSSProperties = {
   fontSize: "0.65rem",
   textTransform: "uppercase",
   color: "rgba(255,255,255,0.5)",
-  fontWeight: 700,
+  fontWeight: 600,
   letterSpacing: "0.05em",
   marginBottom: 2,
 };
 
 const timeStyle: React.CSSProperties = {
   fontSize: "0.9rem",
-  fontWeight: 700,
+  fontWeight: 600,
   color: "#fff",
 };

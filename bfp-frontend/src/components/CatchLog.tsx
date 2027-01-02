@@ -67,7 +67,7 @@ import { catchSaved, processQueue as processHighlightQueue } from "@/lib/highlig
 import { canAddClips } from "@/lib/highlights/native";
 import { suggestedCatchLure } from "@/features/fish/fish-plan";
 import { useCatchVideos } from "@/lib/highlights/catch-videos";
-import { AddFirstMedia, AddMediaSheet, CatchMediaViewer, CatchPinCard, ManageMedia, MediaBadge, useCatchMedia } from "@/features/highlights/CatchMedia";
+import { AddFirstMedia, AddMediaSheet, CatchMediaViewer, ManageMedia, MediaBadge, useCatchMedia } from "@/features/highlights/CatchMedia";
 import { AddVideoButton, FormClips, catchLine, discardClip, queueClip } from "@/features/highlights/Highlights";
 import { canAddClips as canAddMedia } from "@/lib/highlights/native";
 import { VideoHighlight, type PickedPhoto, type PickedVideo } from "@/lib/highlights/native";
@@ -99,6 +99,7 @@ import { LocationSearch } from "@/components/LocationSearch";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 // IMPORT FORM DRAFT UTILITIES
 import { saveCatchFormDraft, loadCatchFormDraft, loadCatchFormDraftAsync, clearCatchFormDraft } from "@/lib/form-draft";
+import { attachPinHold } from "@/lib/pin-hold";
 import { bestFive, getBagRules, inches, isBest, lengthOf, sizeText } from "@/lib/bag";
 import { raiseAlert } from "@/lib/alerts";
 import { catchAlert } from "@/lib/catch-alert";
@@ -509,7 +510,7 @@ function formatCatchDate(isoString: string): string {
   });
 }
 
-function formatCatchTime(isoString: string): string {
+export function formatCatchTime(isoString: string): string {
   const date = new Date(isoString);
   return date.toLocaleTimeString("en-US", {
     hour: "numeric",
@@ -536,11 +537,11 @@ function formatCoord(lat: number, lng: number): string {
   return `${Math.abs(lat).toFixed(4)}°${latDir}, ${Math.abs(lng).toFixed(4)}°${lngDir}`;
 }
 
-function formatLureName(value: string): string {
+export function formatLureName(value: string): string {
   return lureDisplayName(value);   // lures by their catalogue name; colours in title case
 }
 
-function getSpeciesLabel(species?: BassSpecies): string {
+export function getSpeciesLabel(species?: BassSpecies): string {
   if (!species) return "Largemouth";
   return (
     SPECIES_OPTIONS.find((s) => s.value === species)?.label || "Largemouth"
@@ -3567,10 +3568,17 @@ export function CatchFormView({
 // MAP PIN RENDERING LOGIC (Moved to bottom to fix TS hoisting)
 // =============================================================================
 
+/** Press and hold shows the catch, letting go hides it; the keyboard opens it. */
+export type PinActions = {
+  onHold: (entry: CatchEntry, at: { x: number; y: number }) => void;
+  onRelease: () => void;
+  onOpen: (entry: CatchEntry) => void;
+};
+
 export function createCatchMarker(
   entry: CatchEntry,
   allCatches: CatchEntry[],
-  onClick: (entry: CatchEntry) => void,
+  pin: PinActions,
 ): HTMLElement {
   const tier = getDensityTier(entry, allCatches);
   const config = DENSITY_CONFIG[tier];
@@ -3631,15 +3639,18 @@ export function createCatchMarker(
 
   container.appendChild(visual);
 
-  // Handle both click and touch for better mobile response
-  const handleTap = (e: Event) => {
-    e.stopPropagation();
-    e.preventDefault();
-    onClick(entry);
-  };
-
-  container.addEventListener("click", handleTap);
-  container.addEventListener("touchend", handleTap, { passive: false });
+  container.style.touchAction = "none";     // a drag that starts on a pin moves the map, as anywhere else
+  container.style.setProperty("-webkit-touch-callout", "none");
+  container.style.setProperty("-webkit-user-select", "none");
+  container.style.userSelect = "none";
+  attachPinHold(container, {
+    onHold: (at) => {
+      void import("@capacitor/haptics").then((h) => h.Haptics.impact({ style: h.ImpactStyle.Light })).catch(() => {});
+      pin.onHold(entry, at);
+    },
+    onRelease: pin.onRelease,
+    onKey: () => pin.onOpen(entry),
+  });
 
   return container;
 }
@@ -3688,30 +3699,17 @@ export function injectCatchPinStyles(): void {
   document.head.appendChild(style);
 }
 
-/** A catch pin's compact card (ChatGPT media boards 22–23): the catch's media and key facts over the
- *  map; Open catch shows the full card. */
-export function CatchPinSheet({ entry, onOpen, onClose }: { entry: CatchEntry; onOpen: () => void; onClose: () => void }) {
-  const w = sizeText(entry);
-  const day = new Date(entry.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  return (
-    <CatchPinCard key={entry.id} title={[getSpeciesLabel(entry.species), w].filter(Boolean).join(" · ")}
-      line={[day, formatCatchTime(entry.caughtAt), entry.lure ? formatLureName(entry.lure) : null].filter(Boolean).join(" · ")}
-      catchId={entry.source === "demo" ? null : entry.id} clientId={entry.clientId} photo={entry.imageData || entry.photoUrl || null}
-      onOpen={onOpen} onClose={onClose} />
-  );
-}
-
 export function createCatchMarkers(
   map: mapboxgl.Map,
   catches: CatchEntry[],
-  onPinClick: (entry: CatchEntry) => void,
+  pin: PinActions,
 ): mapboxgl.Marker[] {
   injectCatchPinStyles();
 
   // A catch saved without a position has no pin (never one at the lake's center)
   const placed = catches.filter((e) => e.catchLat != null && e.catchLng != null);
   const markers = placed.map((entry) => {
-    const el = createCatchMarker(entry, placed, onPinClick);
+    const el = createCatchMarker(entry, placed, pin);
 
     // Create marker but don't add to map yet
     const marker = new mapboxgl.Marker({ element: el }).setLngLat([

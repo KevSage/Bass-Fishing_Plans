@@ -82,7 +82,7 @@ export function MapTargetCard({ weather }: { weather: any }) {
               margin: 0,
               fontSize: "0.95rem",
               color: "#fff",
-              fontWeight: 700,
+              fontWeight: 600,
               letterSpacing: "0.02em",
             }}
           >
@@ -92,7 +92,7 @@ export function MapTargetCard({ weather }: { weather: any }) {
             style={{
               fontSize: "0.75rem",
               color: "rgba(255,255,255,0.6)",
-              fontWeight: 500,
+              fontWeight: 400,
             }}
           >
             {/* Show relevant weather stat based on the strategy type */}

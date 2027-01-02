@@ -147,7 +147,8 @@ let depthPending = false;   // true until we know whether this lake has a depth 
 // Items queued before Dec 2026 have none and upload as whoever is signed in.
 type QueueItem =
   | { kind: "event"; sessionId: string; account?: string; event: { id: string; type: string; ts: string; schema_version: number; payload: any } }
-  | { kind: "header"; sessionId: string; account?: string; withTrack: boolean; body: any };   // body: snapshot at queue time
+  | { kind: "header"; sessionId: string; account?: string; withTrack: boolean; body: any }   // body: snapshot at queue time
+  | { kind: "delete"; sessionId: string; account?: string };
 
 /** The account this session's queued data belongs to. */
 const owner = (): string | undefined => state.account || getAccount() || undefined;
@@ -392,6 +393,12 @@ export async function syncNow(): Promise<void> {
       const body = h.sessionId === state.id ? headerBody(h.withTrack, state) : h.body;
       if (!(await putHeader(base, h.sessionId, h.withTrack, email, body))) return;
       writeQueue(readQueue().filter((i) => !(i.kind === "header" && i.sessionId === h.sessionId && (!i.withTrack || h.withTrack))));
+    }
+    // Deleted trips last, so nothing sent above can bring one back
+    for (const x of readQueue().filter((i) => i.kind === "delete" && mine(i))) {
+      const res = await fetch(`${base}/mobile-auth/sessions/${x.sessionId}${email ? `?email=${encodeURIComponent(email)}` : ""}`, { method: "DELETE" }).catch(() => null);
+      if (!res || !(res.ok || isRejected(res.status))) return;
+      writeQueue(readQueue().filter((i) => !(i.kind === "delete" && i.sessionId === x.sessionId)));
     }
   } finally {
     syncing = false;
@@ -659,7 +666,9 @@ export async function startPreview(identity: SessionIdentity, at: LatLng): Promi
   emit();
   await loadDepthFor(at);
   void refreshWeather(false);
-  setPreviewPoint(at);
+  // The lake's own point can be land or off the chart: start on the nearest charted water instead
+  const off = model && !((model.depthAt(at.lng, at.lat)?.depthFt ?? 0) > 0);
+  setPreviewPoint((off && model?.nearestWater(at.lng, at.lat)) || at);
 }
 
 /** Preview only: move the virtual angler (e.g. to the map center). */
@@ -706,6 +715,24 @@ export async function endSession(opts: { at?: number; reason?: "left_lake" } = {
   queueHeader(true);
   emit();
   await syncNow();
+}
+
+/** End the trip and delete it: its time and track go, on the phone now and on the server as soon as
+ *  there's signal. Catches logged on it and spots saved on it are their own records and stay. */
+export async function deleteSession(): Promise<void> {
+  if (state.status === "idle") return;
+  if (state.preview) return endSession();
+  const id = state.id!, account = owner();
+  stopTimers();
+  if (source) await source.stop();       // also clears the fixes the recorder was holding
+  void setAwakeReason("session", false);
+  source = null;
+  model = null;
+  anchor = null;
+  writeQueue([...readQueue().filter((i) => i.sessionId !== id), { kind: "delete", sessionId: id, account }]);
+  state = { ...initial(), pendingSync: readQueue().length };
+  emit();
+  void syncNow();
 }
 
 /** Clear an ended session from the UI (its data stays queued until synced). */

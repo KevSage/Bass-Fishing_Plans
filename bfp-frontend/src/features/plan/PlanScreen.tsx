@@ -79,7 +79,7 @@ function LureDetailModal({
           <span
             style={{
               fontSize: "0.75rem",
-              fontWeight: 700,
+              fontWeight: 600,
               color: "#4A90E2",
               textTransform: "uppercase",
               letterSpacing: "0.1em",
@@ -132,7 +132,7 @@ function LureDetailModal({
               style={{
                 margin: "0 0 8px",
                 fontSize: "1.25rem",
-                fontWeight: 700,
+                fontWeight: 600,
                 color: "#fff",
               }}
             >
@@ -191,7 +191,7 @@ function LureDetailModal({
                       padding: "4px 10px",
                       borderRadius: 100,
                       fontSize: "0.75rem",
-                      fontWeight: 500,
+                      fontWeight: 400,
                       background: "rgba(76, 175, 80, 0.15)",
                       color: "#4CAF50",
                     }}
@@ -225,7 +225,7 @@ function LureDetailModal({
                       padding: "4px 10px",
                       borderRadius: 100,
                       fontSize: "0.75rem",
-                      fontWeight: 500,
+                      fontWeight: 400,
                       background: "rgba(33, 150, 243, 0.15)",
                       color: "#2196F3",
                     }}
@@ -259,7 +259,7 @@ function LureDetailModal({
                       padding: "4px 10px",
                       borderRadius: 100,
                       fontSize: "0.75rem",
-                      fontWeight: 500,
+                      fontWeight: 400,
                       background: "rgba(255, 193, 7, 0.15)",
                       color: "#FFC107",
                     }}
@@ -293,7 +293,7 @@ function LureDetailModal({
                       padding: "4px 10px",
                       borderRadius: 100,
                       fontSize: "0.75rem",
-                      fontWeight: 500,
+                      fontWeight: 400,
                       background: "rgba(156, 39, 176, 0.15)",
                       color: "#CE93D8",
                     }}
@@ -322,7 +322,7 @@ const UI = {
     fontSize: "0.75rem",
     textTransform: "uppercase",
     letterSpacing: "0.12em",
-    fontWeight: 700,
+    fontWeight: 600,
     color: "rgba(255, 255, 255, 0.55)",
     marginBottom: 4,
   } as React.CSSProperties,
@@ -481,7 +481,7 @@ function PatternView({
           <span
             style={{
               fontSize: "0.75rem",
-              fontWeight: 800,
+              fontWeight: 700,
               letterSpacing: "0.1em",
               textTransform: "uppercase",
               color: isPrimary ? "#4A90E2" : "rgba(255,255,255,0.8)",
@@ -493,7 +493,7 @@ function PatternView({
         <h2
           style={{
             fontSize: "2.2rem",
-            fontWeight: 700,
+            fontWeight: 600,
             lineHeight: 1,
             color: "#fff",
             margin: 0,
@@ -551,7 +551,7 @@ function PatternView({
               marginTop: 12,
               fontSize: "0.75rem",
               color: "rgba(255, 255, 255, 0.4)",
-              fontWeight: 500,
+              fontWeight: 400,
             }}
           >
             Tap for lure details
@@ -567,7 +567,7 @@ function PatternView({
             lineHeight: 1.6,
             color: "rgba(255,255,255,0.9)",
             margin: 0,
-            fontWeight: 500,
+            fontWeight: 400,
           }}
         >
           {pattern.pattern_summary}
@@ -602,7 +602,7 @@ function PatternView({
         <h4
           style={{
             fontSize: "0.8rem",
-            fontWeight: 800,
+            fontWeight: 700,
             textTransform: "uppercase",
             letterSpacing: "0.15em",
             color: "#4A90E2",
@@ -638,7 +638,7 @@ function PatternView({
             <div
               style={{
                 fontSize: "1.35rem",
-                fontWeight: 700,
+                fontWeight: 600,
                 color: "#fff",
                 textTransform: "capitalize",
               }}
@@ -749,7 +749,7 @@ function PatternView({
           >
             <div style={UI.eyebrow}>Line Selection</div>
             <div
-              style={{ fontSize: "1rem", fontWeight: 700, color: "#4A90E2" }}
+              style={{ fontSize: "1rem", fontWeight: 600, color: "#4A90E2" }}
             >
               {pattern.gear?.line || "N/A"}
             </div>
@@ -796,7 +796,7 @@ function PatternView({
         <h3
           style={{
             fontSize: "1.2rem",
-            fontWeight: 700,
+            fontWeight: 600,
             color: "#fff",
             marginBottom: 20,
             paddingLeft: 4,
@@ -844,7 +844,7 @@ function PatternView({
             <h4
               style={{
                 fontSize: "0.9rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 textTransform: "uppercase",
                 letterSpacing: "0.15em",
                 color: "#fff",
@@ -907,7 +907,7 @@ function PatternView({
             <h4
               style={{
                 fontSize: "0.9rem",
-                fontWeight: 800,
+                fontWeight: 700,
                 textTransform: "uppercase",
                 letterSpacing: "0.15em",
                 color: "#fff",
@@ -924,7 +924,7 @@ function PatternView({
                 lineHeight: 1.75,
                 margin: 0,
                 fontSize: "1.1rem",
-                fontWeight: 500,
+                fontWeight: 400,
                 color: "rgba(255, 255, 255, 0.95)",
               }}
             >
@@ -942,7 +942,7 @@ function PatternView({
           <h4
             style={{
               fontSize: "1.3rem",
-              fontWeight: 700,
+              fontWeight: 600,
               marginBottom: 20,
               color: "#fff",
               borderBottom: "3px solid #4A90E2",
@@ -1015,7 +1015,7 @@ function PatternView({
                     <h5
                       style={{
                         fontSize: "1.25rem",
-                        fontWeight: 700,
+                        fontWeight: 600,
                         margin: 0,
                         color: "#fff",
                         textTransform: "uppercase",
@@ -1030,7 +1030,7 @@ function PatternView({
                   {isObject && item.definition && (
                     <div
                       style={{
-                        fontWeight: 700,
+                        fontWeight: 600,
                         fontSize: "0.9rem",
                         color: "rgba(74, 144, 226, 0.85)",
                         marginBottom: 14,
@@ -1079,7 +1079,7 @@ function TimelineView({
         <h2
           style={{
             fontSize: "1.8rem",
-            fontWeight: 700,
+            fontWeight: 600,
             color: "#fff",
             margin: 0,
           }}
@@ -1134,7 +1134,7 @@ function TimelineView({
               <div
                 style={{
                   color: "#4A90E2",
-                  fontWeight: 800,
+                  fontWeight: 700,
                   fontSize: "0.9rem",
                   marginBottom: 6,
                   textTransform: "uppercase",

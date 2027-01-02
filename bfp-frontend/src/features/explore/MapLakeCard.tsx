@@ -128,7 +128,7 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
     }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 17, fontWeight: 800, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</div>
+          <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.2, overflowWrap: "anywhere" }}>{title}</div>
           {place && <div style={{ color: MUTED, fontSize: 13, marginTop: 2 }}>{place}</div>}
         </div>
         {!setupMode && water && !needsBuilder(water) && (
@@ -161,7 +161,7 @@ export default function MapLakeCard({ name, lat, lng, city, state, favoriteId, s
       {lookup === "done" && official && !official.name && (
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10,
           padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(238,242,247,0.14)", fontSize: 15 }}>
-          <span style={{ fontWeight: 700 }}>USGS outline available</span>
+          <span style={{ fontWeight: 600 }}>USGS outline available</span>
           {official.acres ? <span style={{ color: MUTED }}>{official.acres.toLocaleString()} ac</span> : null}
         </div>
       )}
@@ -200,5 +200,5 @@ const iconBtn: CSSProperties = {
 
 function primaryBtn(disabled: boolean): CSSProperties {
   return { width: "100%", minHeight: 46, borderRadius: 12, border: "none", cursor: disabled ? "default" : "pointer",
-    background: disabled ? "rgba(238,242,247,0.12)" : BLUE, color: disabled ? MUTED : "#fff", fontWeight: 700, fontSize: 15 };
+    background: disabled ? "rgba(238,242,247,0.12)" : BLUE, color: disabled ? MUTED : "#fff", fontWeight: 600, fontSize: 15 };
 }

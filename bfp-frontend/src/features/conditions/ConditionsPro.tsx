@@ -104,7 +104,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
         <header className="c2-cpro__head">
           <button className="c2-icon-btn" onClick={onClose} aria-label="Close conditions"><Close /></button>
           <div style={{ textAlign: "center" }}>
-            <div style={{ fontWeight: 800, fontSize: 17 }}>Conditions</div>
+            <div style={{ fontWeight: 700, fontSize: 17 }}>Conditions</div>
             <div className="c2-caption">{lakeName}</div>
           </div>
           <span className="c2-pro-tag">PRO</span>
@@ -138,7 +138,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
             <div className="c2-row-between" style={{ alignItems: "flex-end", marginTop: -36 }}>
               <div className="c2-cpro__temp">{w.temp_f != null ? `${Math.round(w.temp_f)}°F` : "—"}</div>
               <div style={{ textAlign: "right" }}>
-                <div style={{ fontWeight: 700 }}>{w.sky_condition || ""}{w.feels_like_f != null ? ` · Feels ${Math.round(w.feels_like_f)}°` : ""}</div>
+                <div style={{ fontWeight: 600 }}>{w.sky_condition || ""}{w.feels_like_f != null ? ` · Feels ${Math.round(w.feels_like_f)}°` : ""}</div>
                 <div className="c2-caption">Updated {ago(data.as_of)}</div>
               </div>
             </div>
@@ -165,7 +165,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                     {waterTrend(data.water_trend || []) ? ` · ${waterTrend(data.water_trend || [])!.text}` : ""}</span>
                 </span>
                 <Thermometer f={water} />
-                <span style={{ fontWeight: 800, fontSize: 17 }}>{measured ? "" : "~"}{Math.round(water)}°F</span>
+                <span style={{ fontWeight: 700, fontSize: 17 }}>{measured ? "" : "~"}{Math.round(water)}°F</span>
                 <Chevron color="var(--muted)" />
               </button>
             )}
@@ -223,7 +223,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                   return (
                     <div key={d.date} className="c2-cpro__day" style={{ ["--i" as any]: i }}>
                       <button className="c2-row-between" style={{ width: "100%", minHeight: 48 }} onClick={() => setDay(isOpen ? null : d.date)} aria-expanded={isOpen}>
-                        <span style={{ width: 56, fontWeight: 700, textAlign: "left" }}>{label}</span>
+                        <span style={{ width: 56, fontWeight: 600, textAlign: "left" }}>{label}</span>
                         <span className="c2-muted" style={{ flex: 1, textAlign: "left" }}>{d.description}</span>
                         <span style={{ width: 84, textAlign: "right", fontWeight: 600 }}>{d.low}° <span className="c2-muted">/</span> {d.high}°</span>
                         <span className={`c2-actdot c2-actdot--${(act || "").toLowerCase()}`} title={act || ""} />
@@ -255,7 +255,7 @@ export function ConditionsPro({ data, lakeName, onClose }: { data: LakeHomeData;
                 <button className="c2-icon-btn" onClick={() => setWaterOpen(false)} aria-label="Close"><Close /></button>
               </div>
               <div className="c2-row-between" style={{ alignItems: "center", margin: "10px 0 4px" }}>
-                <span style={{ fontSize: 40, fontWeight: 800 }}>{measured ? "" : "~"}{Math.round(water * 10) / 10}°F</span>
+                <span style={{ fontSize: 40, fontWeight: 700 }}>{measured ? "" : "~"}{Math.round(water * 10) / 10}°F</span>
                 <span className="c2-pro-tag" style={{ background: measured ? "var(--blue)" : "var(--surface-2)" }}>{measured ? "Measured" : "Estimated"}</span>
               </div>
               <p className="c2-caption" style={{ margin: 0 }}>
@@ -312,8 +312,8 @@ function Thermometer({ f }: { f: number }) {
 function Fact({ title, value, sub }: { title: string; value: string; sub?: string }) {
   return (
     <div className="c2-row-between" style={{ padding: "12px 0", borderBottom: "1px solid var(--line)", gap: 12 }}>
-      <span><span style={{ fontWeight: 700, display: "block" }}>{title}</span>{sub && <span className="c2-caption">{sub}</span>}</span>
-      <span style={{ fontWeight: 700, textAlign: "right" }}>{value}</span>
+      <span><span style={{ fontWeight: 600, display: "block" }}>{title}</span>{sub && <span className="c2-caption">{sub}</span>}</span>
+      <span style={{ fontWeight: 600, textAlign: "right" }}>{value}</span>
     </div>
   );
 }

@@ -11,6 +11,7 @@
 // reception once a lake has been opened. Nothing here throws to callers.
 
 import { contours as d3contours } from "d3-contour";
+import { between } from "@/lib/band-shape";
 import { getApiBaseUrl } from "@/lib/platform";
 
 export type DepthLake = {
@@ -347,9 +348,9 @@ export class DepthModel {
 
   /**
    * Depth shading as a PNG data URL (transparent where dry / no data).
-   * With a band: bottom inside the band is amber, everything else is dimmed.
-   * Estimated cells (personal charts, 8–20 m from a sounding) inside the band
-   * are striped, so they read as a band but never as measured.
+   * With a band everything is dimmed and the band itself is drawn on top as a
+   * shape (bandFill). Only estimated cells inside it (personal charts, 8–20 m
+   * from a sounding) are painted here, striped, so they never read as measured.
    */
   renderImage(band?: { minFt: number; maxFt: number } | null, bandOnly = false): string {
     const canvas = document.createElement("canvas");
@@ -367,10 +368,9 @@ export class DepthModel {
       let alpha = k >= 3 ? 215 : k === 2 ? 180 : 90;
       let c = depthColor(d);
       if (band) {
-        if (d >= band.minFt && d <= band.maxFt) {
+        if (k < 2 && d >= band.minFt && d <= band.maxFt) {
           c = BAND_COLOR;
-          if (k >= 2) alpha = k >= 3 ? 235 : 215;
-          else alpha = ((i % this.W) + Math.floor(i / this.W)) % 4 < 2 ? 200 : 50;   // stripes
+          alpha = ((i % this.W) + Math.floor(i / this.W)) % 4 < 2 ? 200 : 50;   // stripes
         } else {
           alpha = bandOnly ? 0 : Math.round(alpha * 0.4);   // the band on its own, without the depth map
         }
@@ -420,6 +420,36 @@ export class DepthModel {
       }
     }
     return { type: "FeatureCollection", features };
+  }
+
+  /** The band itself, filled: exactly the water between bandLines' two edges, however narrow.
+   *  Trusted chart only, like the lines. */
+  bandFill(minFt: number, maxFt: number): GeoJSON.FeatureCollection {
+    const { w, h, vals } = this.contourField();
+    // Missing cells and the grid's own edge drop away like a cliff, so no sliver of band forms there
+    const f = vals.map((v, i) => (v === -5 || i < w || i >= w * (h - 1) || i % w === 0 || i % w === w - 1 ? -1e6 : v));
+    const at = d3contours().size([w, h]);
+    const polys = between(at.contour(f, Math.max(minFt, 0.01)).coordinates, at.contour(f, maxFt).coordinates);
+    const coordinates = polys.map((p) => p.map((r) => r.map(([x, y]) => this.toLngLat(x / w, y / h))));
+    return { type: "FeatureCollection", features: coordinates.length
+      ? [{ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates } }] : [] };
+  }
+
+  /** The nearest water at least `minFt` deep: where a preview starts when the lake's own point is off the chart. */
+  nearestWater(lng: number, lat: number, minFt = 5): { lng: number; lat: number } | null {
+    const [c0, r0] = this.cell(lng, lat);
+    let best: [number, number] | null = null, bestD = Infinity;
+    for (let r = 0; r < this.H; r++) {
+      const dr = (r - r0) * (r - r0);
+      if (dr >= bestD) continue;
+      for (let c = 0; c < this.W; c++) {
+        const d = dr + (c - c0) * (c - c0);
+        if (d < bestD && this.levelFt - this.bed[r * this.W + c] >= minFt) { bestD = d; best = [c, r]; }
+      }
+    }
+    if (!best) return null;
+    const [x, y] = this.toLngLat((best[0] + 0.5) / this.W, (best[1] + 0.5) / this.H);
+    return { lng: x, lat: y };
   }
 
   /**

@@ -118,15 +118,26 @@ export function TripSheet(p: {
 
 export type TripTotals = { fish: number; weighed: number; bagLb: number };
 
-export function EndTrip(p: { paused: boolean; seconds: number; fish: number; savedOnPhone: boolean; busy: boolean; onEnd: () => void; onKeep: () => void }) {
+export function EndTrip(p: { paused: boolean; seconds: number; fish: number; savedOnPhone: boolean; busy: boolean; onEnd: () => void; onDelete: () => void; onKeep: () => void }) {
+  const [deleting, setDeleting] = useState(false);
   const h = Math.floor(p.seconds / 3600), m = Math.floor((p.seconds % 3600) / 60);
+  if (deleting) {
+    return (
+      <FishSheetFrame title="Delete this trip?" onClose={() => setDeleting(false)}>
+        <p className="c2-fsheet__note">Its time and track are deleted for good.{p.fish > 0 ? ` Your ${p.fish === 1 ? "catch stays" : `${p.fish} catches stay`} in your journal.` : ""} Spots you saved stay too.</p>
+        <button className="c2-btn c2-fend__btn" disabled={p.busy} onClick={p.onDelete}>{p.busy ? "Deleting…" : "Delete trip"}</button>
+        <button className="c2-btn c2-fsoft" disabled={p.busy} onClick={() => setDeleting(false)}>Back</button>
+      </FishSheetFrame>
+    );
+  }
   return (
     <FishSheetFrame title="End this trip?" onClose={p.onKeep}
       sub={[p.paused ? "Paused" : null, h ? `${h}h ${m}m` : `${m}m`, `${p.fish} ${p.fish === 1 ? "catch" : "catches"}`].filter(Boolean).join(" · ")}>
       <p className="c2-fsheet__note">Your catches and recorded track stay in your journal. Recording stops.</p>
       {p.savedOnPhone && <p className="c2-fsheet__meta">Saved on this phone first. It syncs when you're back online.</p>}
-      <button className="c2-btn c2-fend__btn" disabled={p.busy} onClick={p.onEnd}>{p.busy ? "Saving…" : "End and save trip"}</button>
+      <button className="c2-btn c2-ins__primary" disabled={p.busy} onClick={p.onEnd}>{p.busy ? "Saving…" : "End and save trip"}</button>
       <button className="c2-btn c2-fsoft" disabled={p.busy} onClick={p.onKeep}>{p.paused ? "Stay paused" : "Keep fishing"}</button>
+      <button className="c2-btn c2-fend__btn" disabled={p.busy} onClick={() => setDeleting(true)}>End and delete trip…</button>
     </FishSheetFrame>
   );
 }
