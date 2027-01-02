@@ -130,3 +130,35 @@ export const Sliders = ({ size = 24, color = "currentColor", style }: P) => (
 export const Flag = ({ size = 22, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M5.5 21V4M5.5 5c3-1.8 5.5 1.6 8.5.4 1.6-.6 3-.9 4.5-.4v8.6c-1.5-.5-2.9-.2-4.5.4-3 1.2-5.5-2.2-8.5-.4" /></svg>
 );
+
+/* Insights (Jan 1 2027, ChatGPT boards O1–O5, P1–P6) */
+export const Trophy = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M7 4h10v6a5 5 0 01-10 0zM7 6H3.5v1.5A3.5 3.5 0 007 11M17 6h3.5v1.5A3.5 3.5 0 0117 11M12 15v3M8 20.5h8M9.5 20.5c0-1.6 1-2.5 2.5-2.5s2.5.9 2.5 2.5" /></svg>
+);
+export const Calendar = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" /></svg>
+);
+export const CalendarCheck = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17M9 15l2 2 4-4" /></svg>
+);
+export const CalendarSearch = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M20.5 11V7.5A2.5 2.5 0 0018 5H6a2.5 2.5 0 00-2.5 2.5V18A2.5 2.5 0 006 20.5h5M8 3v4M16 3v4M3.5 10h17" /><circle cx="16.5" cy="16.5" r="3" /><path d="M18.8 18.8L21 21" /></svg>
+);
+export const ImageOff = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 3l18 18M8 4h9.5A2.5 2.5 0 0120 6.5V16M4 6.5v11A2.5 2.5 0 006.5 20h11M4 16l4-4 7 7" /></svg>
+);
+export const Waves = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 7.5c3-2 6 2 9 0s6 2 9 0M3 12.5c3-2 6 2 9 0s6 2 9 0M3 17.5c3-2 6 2 9 0s6 2 9 0" /></svg>
+);
+export const Award = ({ size = 26, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="9" r="5.5" /><path d="M8.5 13.5L7 21l5-2.5L17 21l-1.5-7.5" /></svg>
+);
+export const Thermometer = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M14.5 13.8V5.5a2.5 2.5 0 00-5 0v8.3a4.5 4.5 0 105 0zM12 9v8" /></svg>
+);
+export const Lock = ({ size = 28, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" /><path d="M8 10.5V7.5a4 4 0 018 0v3M12 15v1.5" /></svg>
+);
+export const Bars = ({ size = 28, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M4 3.5v15A1.5 1.5 0 005.5 20H21M9 16v-3M13.5 16V7M18 16v-6" /></svg>
+);

@@ -57,26 +57,31 @@ export function Row({ icon, label, value, onClick }: { icon: ReactNode; label: s
 }
 
 /** Rows of "name  count · share" with a bar, optionally with the lure picture. */
-export function ShareBars({ rows, selected, onSelect, lures }: {
+/** The "11 other lures" row: opens the rest instead of selecting. */
+export const MORE = "__more";
+
+export function ShareBars({ rows, selected, onSelect, lures, of, onMore }: {
   rows: { key: string; label: string; count: number; share?: number; lure?: string | null }[];
   selected?: string | null; onSelect?: (key: string | null) => void; lures?: boolean;
+  /** Draw each bar as its share of this many fish, with "31 fish" beside it (Patterns, board P4). */
+  of?: number; onMore?: () => void;
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
+  const max = of || Math.max(1, ...rows.map((r) => r.count));
   return (
-    <div className="c2-ins__bars">
+    <div className={`c2-ins__bars${of ? " is-share" : ""}${selected ? " has-pick" : ""}`}>
       {rows.map((r) => {
         const on = selected === r.key;
         const body = (
           <>
             {lures && <span className="c2-ins__barthumb">{r.lure ? <LureImage id={r.lure} size="small" /> : null}</span>}
             <span className="c2-ins__barbody">
-              <span className="c2-ins__barlabel"><span>{r.label}</span><strong>{r.count}{r.share != null ? ` · ${pct(r.share)}` : ""}</strong></span>
+              <span className="c2-ins__barlabel"><span>{r.label}</span><strong>{r.count}{of ? " fish" : r.share != null ? ` · ${pct(r.share)}` : ""}{of && r.count > 0 ? <Chevron size={16} color="var(--muted)" /> : null}</strong></span>
               <span className="c2-ins__bartrack">{r.count > 0 && <i style={{ width: `${(r.count / max) * 100}%` }} />}</span>
             </span>
           </>
         );
         return onSelect && r.count > 0 ? (
-          <button key={r.key} className={`c2-ins__bar${lures ? " has-thumb" : ""}${on ? " is-on" : ""}`} aria-pressed={on} onClick={() => onSelect(on ? null : r.key)}>{body}</button>
+          <button key={r.key} className={`c2-ins__bar${lures ? " has-thumb" : ""}${on ? " is-on" : ""}`} aria-pressed={r.key === MORE ? undefined : on} onClick={() => (r.key === MORE ? onMore?.() : onSelect(on ? null : r.key))}>{body}</button>
         ) : (
           <div key={r.key} className={`c2-ins__bar${lures ? " has-thumb" : ""}`}>{body}</div>
         );

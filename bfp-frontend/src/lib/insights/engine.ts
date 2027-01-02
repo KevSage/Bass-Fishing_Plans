@@ -35,7 +35,8 @@ export const MIN_GROUP = 5;
 export const MIN_GROUP_OUTINGS = 3;
 
 const lakeOf = (e: CatchEntry) => (e.lakeKey || e.lakeName || "").trim().toLowerCase();
-const dayKey = (e: CatchEntry) => `day:${lakeOf(e)}:${localDateKey(e.caughtAt)}`;
+/** A day is one local date, however many lakes you fished on it. */
+const dayKey = (e: CatchEntry) => `day:${localDateKey(e.caughtAt)}`;
 
 /** Trips when every catch came from a Fish session, else days. */
 export function outingUnit(entries: CatchEntry[]): Unit {

@@ -20,7 +20,7 @@ import { MIN_GROUP, MIN_GROUP_OUTINGS, MIN_VIEW, MIN_VIEW_OUTINGS, groups, share
 import { SEASON_NAMES } from "@/lib/insights/journey";
 import { busiestOuting, otherLakes, similarDays, withoutOutings } from "@/lib/insights/similar";
 import { clockText } from "@/lib/insights/trips";
-import { Camera, Chevron } from "@/design/icons";
+import { CalendarCheck, Camera, Chevron } from "@/design/icons";
 
 const SKIES = ["Cloudy", "Clear", "Rain", "Storms", "Fog / Haze", "Snow"];
 const dayLong = (k: string) => dateOf(k).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -30,9 +30,10 @@ const AIR = [null, [30, 49], [50, 59], [60, 69], [70, 79], [80, 100]] as ([numbe
 const WIND = [null, [0, 4], [5, 9], [10, 14], [15, 40]] as ([number, number] | null)[];
 const band = (b: [number, number] | null | undefined, u: string) => (b ? `${b[0]}–${b[1]} ${u}` : "Any");
 
-/** "5 of these 7 came on Dec 5." · View trip · Exclude that trip (or the excluded bar with Undo). */
-export function OneDayCheck({ ctx, group }: { ctx: Ctx; group: CatchEntry[] }) {
-  if (ctx.excluded) {
+/** Whether one good trip is behind a pattern: "3 of those 31 came on Mar 1.", with View and Exclude.
+ *  With a trip already excluded it shows the Undo bar, unless the page has its own (`banner`). */
+export function OneDayCheck({ ctx, group, banner }: { ctx: Ctx; group: CatchEntry[]; banner?: boolean }) {
+  if (ctx.excluded && !banner) {
     return (
       <div className="c2-oneday is-off">
         <div className="c2-row-between"><strong>{ctx.excluded.label} excluded</strong><button onClick={ctx.restore}>Undo</button></div>
@@ -45,15 +46,18 @@ export function OneDayCheck({ ctx, group }: { ctx: Ctx; group: CatchEntry[] }) {
   const trip = ctx.tripOf(b.catches[0]);
   const day = dayShort(localDateKey(b.catches[0].caughtAt));
   const sameDay = trip && trip.start_local ? ` (${clockText(trip.start_local)})` : "";
-  const label = `${day} trip`;
   return (
-    <div className="c2-oneday">
-      <div className="c2-lib__eyebrow">One-day check</div>
-      <strong>{b.count === b.of ? `All ${b.of} came on ${day}${sameDay}.` : `${b.count} of these ${b.of} came on ${day}${sameDay}.`}{b.tie ? " Another trip ties." : ""}</strong>
-      <div className="c2-row-between">
-        {trip ? <button onClick={() => ctx.push({ kind: "trip", id: trip.id })}>View trip <Chevron size={15} /></button> : <span />}
-        {b.count < b.of && <button onClick={() => ctx.exclude(b.key, label)}>Exclude that trip</button>}
-      </div>
+    <div className="c2-ov__card c2-pt__fact">
+      <div className="c2-pt__facthead"><CalendarCheck />One-day check</div>
+      <strong>{b.count === b.of ? `All ${b.of} came on ${day}${sameDay}.` : `${b.count} of those ${b.of} came on ${day}${sameDay}.`}</strong>
+      <p>{b.ties ? `${b.ties === 1 ? "Another trip" : `${b.ties} other trips`} matched it.` : b.count === b.of ? "One trip is behind all of them." : "That was the most from any one trip."}</p>
+      {(trip || b.count < b.of || ctx.excluded) && (
+        <div className="c2-pt__acts is-ruled">
+          {trip ? <button onClick={() => ctx.push({ kind: "trip", id: trip.id })}>View trip <Chevron size={15} /></button> : <span />}
+          {ctx.excluded ? <button onClick={ctx.restore}>Restore {ctx.excluded.label.replace(/ trip$/, "")}</button>
+            : b.count < b.of && <button onClick={() => ctx.exclude(b.key, `${day} trip`)}>Exclude this trip</button>}
+        </div>
+      )}
     </div>
   );
 }

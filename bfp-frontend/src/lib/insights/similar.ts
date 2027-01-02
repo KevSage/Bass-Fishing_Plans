@@ -90,7 +90,7 @@ export function otherLakes(entries: CatchEntry[], q: SimilarInput, outingOf: Out
     .sort((a, b) => b.result.matches.length - a.result.matches.length);
 }
 
-export type Busiest = { key: string; count: number; of: number; catches: CatchEntry[]; tie: boolean };
+export type Busiest = { key: string; count: number; of: number; catches: CatchEntry[]; tie: boolean; /** Other outings with the same count. */ ties: number };
 
 /** The outing that contributed the most catches to a group (null for a group from a single catch). */
 export function busiestOuting(group: CatchEntry[], outingOf: OutingOf = dayOuting): Busiest | null {
@@ -100,7 +100,8 @@ export function busiestOuting(group: CatchEntry[], outingOf: OutingOf = dayOutin
   const sorted = [...m.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   const [key, catches] = sorted[0];
   if (catches.length < 2) return null;
-  return { key, count: catches.length, of: group.length, catches, tie: sorted.length > 1 && sorted[1][1].length === catches.length };
+  const ties = sorted.filter((x) => x[1].length === catches.length).length - 1;
+  return { key, count: catches.length, of: group.length, catches, tie: ties > 0, ties };
 }
 
 /** Drop the excluded outings from a view. */

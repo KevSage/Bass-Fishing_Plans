@@ -14,10 +14,10 @@ const c = (o: Partial<CatchEntry> & { day: string; hour?: number }): CatchEntry 
 } as CatchEntry);
 
 describe("outings: trips from Fish sessions, otherwise days", () => {
-  it("counts days by lake and calendar day when catches have no session", () => {
+  it("counts calendar days, however many lakes, when catches have no session", () => {
     const es = [c({ day: "2026-03-01" }), c({ day: "2026-03-01", hour: 15 }), c({ day: "2026-03-02" }), c({ day: "2026-03-02", lakeName: "Lake Oconee" })];
     expect(outingUnit(es)).toBe("day");
-    expect(countOutings(es)).toBe(3);
+    expect(countOutings(es)).toBe(2);
   });
 
   it("counts trips only when every catch has a session", () => {
