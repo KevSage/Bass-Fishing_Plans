@@ -270,7 +270,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
       {finding && isPro ? (
         <section>
           <button className="c2-ins__journeycard" onClick={() => openPatterns(finding.dim, finding.group.key)}>
-            {finding.lure && <span className="c2-ins__journeythumb"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
+            {finding.lure && <span className="c2-ins__patternlure"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
             <span className="c2-ins__journeytext">
               <span className="c2-lib__eyebrow">Pattern</span>
               <strong>{finding.headline}</strong>

@@ -1434,6 +1434,10 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-ins__journeythumb { flex: 0 0 64px; height: 64px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; color: var(--lib-accent); background: #0B1722; }
 .c2-ins__journeythumb img, .c2-ins__journeythumb > * { width: 100%; height: 100%; object-fit: cover; }
 .c2-ins__journeythumb svg { width: 26px; height: 26px; }
+/* The whole lure, nose to tail, with the soft edge: never a square crop */
+.c2-ins__patternlure { flex: 0 0 104px; height: 52px; overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 50%, transparent 100%); }
+.c2-ins__patternlure > * { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; display: block; }
 .c2-ins__journeytext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .c2-ins__journeytext .c2-lib__eyebrow { margin: 0; }
 .c2-ins__journeytext strong { font-size: var(--fs-headline); font-weight: var(--fw-semi); }
