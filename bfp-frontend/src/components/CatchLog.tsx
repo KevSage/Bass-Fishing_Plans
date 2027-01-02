@@ -1,3 +1,4 @@
+import { lbOz } from "@/lib/weight";
 import { catchContext, getSessionState, recordCatch } from "@/lib/session/session-service";
 // src/components/CatchLog.tsx
 
@@ -73,12 +74,13 @@ import { VideoHighlight, type PickedPhoto, type PickedVideo } from "@/lib/highli
 import { enqueuePhotos } from "@/lib/highlights/queue";
 import { LureImage, useLureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
+import { WeightInput } from "@/components/WeightInput";
 import { ShareCatch } from "@/features/catches/ShareCatch";
 import type { CardFacts } from "@/lib/catch-card";
 import { ShareVideo, shareableClips } from "@/features/share-video/ShareVideo";
 import { canShareVideo } from "@/lib/highlights/native";
 import { Overlay } from "@/design/Overlay";
-import { Chevron, ChevronDown, Clock, Plus } from "@/design/icons";
+import { AlertMark, Chevron, ChevronDown, Clock, Plus } from "@/design/icons";
 import contoursUrl from "@/assets/lake-contours.svg";
 import { LureChooser, QuickSetup } from "@/features/catches/LureChooser";
 import lureColorsGuide from "@/data/lure-colors-guide.json";
@@ -610,6 +612,8 @@ function readOfflineCatches(): CatchEntry[] {
 }
 
 /** Unsent catches for this account. Throws if storage is full (the caller tells the angler). */
+/** Why the last catch couldn't be kept: "full" only when the phone said it was out of room. */
+let saveProblem: "full" | "other" = "other";
 function writeOfflineCatches(entries: CatchEntry[]) {
   localStorage.setItem(queueKey(OFFLINE_KEY), JSON.stringify(entries));
 }
@@ -1257,8 +1261,9 @@ export function useCatchLog(
             isOpen: options?.disableListView ? false : s.isOpen,
           }));
           return offlineEntry;
-        } catch (storageErr) {
-          setError("Storage full. Cannot save catch.");
+        } catch (storageErr: any) {
+          saveProblem = storageErr?.name === "QuotaExceededError" || storageErr?.code === 22 ? "full" : "other";
+          setError("Couldn't save this catch.");
           return null;
         }
       } finally {
@@ -2072,7 +2077,7 @@ export function CatchDetailView({
         <div className="c2-cdx__dialogback" role="alertdialog" aria-label="Delete this catch?">
           <div className="c2-cdx__dialog">
             <h2>Delete this catch?</h2>
-            <p>The {[weight ? `${weight.toFixed(2)} lb` : null, getSpeciesLabel(entry.species).toLowerCase()].filter(Boolean).join(" ")} from {dayShort} at {time} will be removed from your log and Insights.</p>
+            <p>The {[weight ? lbOz(weight) : null, getSpeciesLabel(entry.species).toLowerCase()].filter(Boolean).join(" ")} from {dayShort} at {time} will be removed from your log and Insights.</p>
             <p className="c2-cdx__dialognote">This cannot be undone.</p>
             <button className="c2-btn c2-cdx__danger" onClick={() => { setAskDelete(false); onDelete?.(); }}>Delete catch</button>
             <button className="c2-btn c2-ins__primary" autoFocus onClick={() => setAskDelete(false)}>Cancel</button>
@@ -2994,7 +2999,7 @@ export function CatchFormView({
       }
       // Await the actual save - this is the key fix!
       const result = await onSave(data);
-      if (!result && !entry?.id) { setNotSaved(true); return; }
+      if (!result && !entry?.id) { setNotSaved(saveProblem); return; }
       queueFormClips();
       console.log('[CatchForm] Save completed:', result ? 'success' : 'offline');
     } catch (e) {
@@ -3028,7 +3033,7 @@ export function CatchFormView({
         saveLastCatchDefaults(lure, color, species);
       }
       const result = await onSave(fallbackData);
-      if (!result && !entry?.id) { setNotSaved(true); return; }
+      if (!result && !entry?.id) { setNotSaved(saveProblem); return; }
       queueFormClips();
     } finally {
       // Always reset saving state
@@ -3037,7 +3042,8 @@ export function CatchFormView({
     }
   };
 
-  const [notSaved, setNotSaved] = useState(false);
+  const [notSaved, setNotSaved] = useState<null | "full" | "other">(null);
+  const [askDiscard, setAskDiscard] = useState(false);
   const canSubmit = lure && activeLake && !isResolving && !isUploading;
   const [showMore, setShowMore] = useState(false);
   const [detailsPage, setDetailsPage] = useState(false);
@@ -3140,7 +3146,7 @@ export function CatchFormView({
       <input ref={fileInputRef} type="file" accept="image/*" {...(source === "camera" ? { capture: "environment" as any } : {})} onChange={handleImageSelect} style={{ display: "none" }} />
       <header className="c2-lib__head">
         <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
-        <button type="button" className="c2-detail__back" onClick={cancelForm}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />{isEditing ? "Cancel" : "Back"}</button>
+        <button type="button" className="c2-detail__back" onClick={() => (notSaved ? setAskDiscard(true) : cancelForm())}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />{isEditing ? "Cancel" : "Back"}</button>
         <div className="c2-lib__kicker">{activeLake && activeLake.id !== "upload-session" ? activeLake.name : lakeName || "Log a catch"}</div>
         <h1 className="c2-lib__title">{isEditing ? "Edit catch" : "Log a catch"}</h1>
       </header>
@@ -3229,12 +3235,11 @@ export function CatchFormView({
           {lure ? (remembered?.lure === lure && <span className="c2-cform__last">Last used</span>) : <span className="c2-acct-row__value">Choose lure</span>}
           <Chevron size={18} color="var(--muted)" />
         </button>
-        <label className="c2-acct-row">
+        <div className="c2-acct-row">
           <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5" /></svg></span>
           <span className="c2-acct-row__label">Weight</span>
-          <input className="c2-cform__num" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ""))} placeholder="Add weight" aria-label="Weight in pounds" />
-          <span className="c2-acct-row__value">lb</span>
-        </label>
+          <WeightInput value={weight} onChange={setWeight} />
+        </div>
         <label className="c2-acct-row">
           <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2.5 8h19v8h-19zM7 8v3.5M11 8v5M15 8v3.5" /></svg></span>
           <span className="c2-acct-row__label">Length</span>
@@ -3287,14 +3292,30 @@ export function CatchFormView({
         <p className="c2-cform__nopin">No location: this catch won't appear on the map.{" "}
           <button type="button" className="c2-cdx__link" onClick={() => { setShowMore(true); setDetailsPage(true); }}>Set on map</button></p>
       )}
-      {notSaved && <p className="c2-cform__failed" role="alert"><strong>Couldn't save this catch</strong>Your phone is out of storage. Free some space, then save again. Nothing here is lost while this stays open.</p>}
+      {notSaved && (
+        <div className="c2-alert is-failed c2-cform__failed" role="alert">
+          <img className="c2-alert__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+          <div className="c2-alert__main"><span className="c2-alert__ico"><AlertMark /></span>
+            <span className="c2-alert__text"><strong>Couldn't save this catch</strong><span>{notSaved === "full" ? "Storage is full. Free up space, then retry." : "Your phone couldn't store it. Try again."}</span></span></div>
+        </div>
+      )}
       <button type="button" className="c2-btn c2-ins__primary c2-cform__save" onClick={handleSubmit} disabled={!canSubmit}>
-        {isUploading ? "Uploading photo…" : isResolving ? "Checking the lake…" : isEditing ? "Save changes" : "Save catch"}
+        {isUploading ? "Uploading photo…" : isResolving ? "Checking the lake…" : isEditing ? "Save changes" : notSaved ? "Retry save" : "Save catch"}
       </button>
       <p className="c2-cform__hint">
-        {!lure ? "Choose a lure to save." : !activeLake ? "Choose where you caught it (More details › Location)." : photoPreview ? "Tap the photo to replace it." : "Photo and weight can be added later."}
+        {notSaved ? "Keep this form open to retain your photo and details." : !lure ? "Choose a lure to save." : !activeLake ? "Choose where you caught it (More details › Location)." : photoPreview ? "Tap the photo to replace it." : "Photo and weight can be added later."}
       </p>
 
+      {askDiscard && (
+        <div className="c2-sheet-backdrop" role="alertdialog" aria-label="Discard this catch?" onClick={() => setAskDiscard(false)}>
+          <div className="c2-cdx__dialog" onClick={(e) => e.stopPropagation()}>
+            <h2>Discard this catch?</h2>
+            <p>It isn't saved yet. Leaving now loses the photo and details.</p>
+            <button type="button" className="c2-btn c2-ins__primary" onClick={() => setAskDiscard(false)}>Keep it open</button>
+            <button type="button" className="c2-btn c2-cdx__danger" onClick={cancelForm}>Discard</button>
+          </div>
+        </div>
+      )}
       {choosingLure && (
         <LureChooser current={lure || remembered?.lure || null} currentColor={color || null} onClose={() => setChoosingLure(false)}
           onPick={(id) => {

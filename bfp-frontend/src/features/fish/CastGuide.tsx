@@ -35,6 +35,9 @@ export function useGuide(target: Waypoint, fix: LiveFix | null, ageMs: number | 
   const headingOk = (compass === "on" || compass === "asking") && heading != null;
   const none = { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk } as const;
   if (g.state === "no_fix") return { ...none, status: denied ? "Location is off for Clarity" : "Waiting for GPS…", short: denied ? "Location off" : "Waiting for GPS" };
+  // A fix this old may be a cast away from where you are now: no distance, range or direction until a
+  // new one (ChatGPT's field check, Jan 1: "In range" was showing beside a 32-second-old fix).
+  if (g.state === "stale" && !fix?.simulated) return { ...none, status: "Waiting for GPS", short: "Waiting for GPS" };
   if (g.state === "unusable") return { ...none, status: `GPS too weak to guide (±${Math.round(g.accM)} m)`, short: "GPS too weak" };
   if (g.state === "far") {
     const mi = g.miles < 10 ? g.miles.toFixed(1) : String(Math.round(g.miles));
@@ -45,7 +48,6 @@ export function useGuide(target: Waypoint, fix: LiveFix | null, ageMs: number | 
   const far = g.yards >= 1000;
   let status: string | null = null;
   if (g.state === "weak" && g.accYd != null) status = `GPS ±${g.accYd} yd`;
-  if (g.state === "stale") status = `Last GPS fix ${g.ageS} s ago`;
   if (fix?.simulated) status = fix.preview ? "Preview spot on the lake, not GPS" : "Test position, not GPS";
   return {
     has: true, yards: far ? (g.yards / 1760).toFixed(1) : String(Math.round(g.yards)), unit: far ? "mi" : "yd",

@@ -5,6 +5,7 @@
 // grouped recap (pins only, never a route or hours), and Plan & catches (fish after the plan opened,
 // sorted by primary, pivot, other or unknown: counts only, no verdict). Pro: comparisons across trips.
 
+import { lbOz, sumWeights } from "@/lib/weight";
 import { bestFive, inches } from "@/lib/bag";
 import { useEffect, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
@@ -19,7 +20,6 @@ import {
 import { Camera, Chevron, ChevronDown, Plus } from "@/design/icons";
 
 const longDay = (d: string) => dateOf(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-const lb = (w: number) => `${Math.round(w * 10) / 10} lb`;
 const MapIcon = () => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></svg>
 );
@@ -48,7 +48,7 @@ export function TripsView({ ctx, trips, error }: { ctx: Ctx; trips: TripSummary[
           <section key={day} className="c2-trips__day">
             <button className="c2-trips__dayhead" onClick={() => setClosed((c) => { const n = new Set(c); n.has(day) ? n.delete(day) : n.add(day); return n; })} aria-expanded={open}>
               <strong>{longDay(day)} {ts.length > 1 && <ChevronDown size={16} style={{ transform: open ? "rotate(180deg)" : undefined }} />}</strong>
-              <span>{[ts.length > 1 ? `${ts.length} trips` : "1 trip", `${fish} fish`, weighed > 0 ? lb(weighed) : null].filter(Boolean).join(" · ")}</span>
+              <span>{[ts.length > 1 ? `${ts.length} trips` : "1 trip", `${fish} fish`, weighed > 0 ? lbOz(weighed) : null].filter(Boolean).join(" · ")}</span>
             </button>
             {(open || ts.length === 1) && (
               <div className={ts.length > 1 ? "c2-trips__group" : ""}>
@@ -102,7 +102,7 @@ function CatchRows({ ctx, rows, tags }: { ctx: Ctx; rows: (TripCatch & { n: numb
             <span className="c2-trips__cthumb">{c.photo_url ? <img src={c.photo_url} alt="" loading="lazy" /> : <Camera size={20} />}</span>
             <span className="c2-trips__text"><strong>{c.lure ? lureDisplayName(c.lure) : "No lure logged"}</strong>
               <span>{[catchClock(c), tag && tag !== "before" ? ({ primary: "Primary", pivot: "Pivot", other: "Other lure", unknown: "Unknown lure", no_plan_snapshot: "Plan unavailable" } as Record<string, string>)[tag] : tag === "before" ? "Before the plan opened" : null].filter(Boolean).join(" · ")}</span></span>
-            <span className="c2-trips__fish">{c.weight ? lb(c.weight) : "No weight"}</span>
+            <span className="c2-trips__fish">{c.weight ? lbOz(c.weight) : "No weight"}</span>
             {e && <Chevron size={18} color="var(--muted)" />}
           </button>
         );
@@ -149,7 +149,7 @@ export function TripRecap({ ctx, id }: { ctx: Ctx; id: string }) {
         <Strip items={[
           { value: String(rows.length), label: rows.length === 1 ? "Catch" : "Catches" },
           { value: bestFive(rows, "weight") ?? bestFive(rows, "length") ?? "No sizes", label: ws.length > 5 ? "Best five" : "Bag" },
-          { value: biggest ? lb(biggest) : "–", label: "Biggest" },
+          { value: biggest ? lbOz(biggest) : "–", label: "Biggest" },
         ]} />
         <CatchRows ctx={ctx} rows={rows} />
       </>
@@ -240,14 +240,14 @@ export function PlanCatches({ ctx, id }: { ctx: Ctx; id: string }) {
         { value: String(use.other), label: "Other" }, { value: String(use.unknown), label: "Unknown" },
       ]} />
       <p className="c2-fsheet__meta">Based on the lure logged after the plan opened. Time on each lure is unknown.{use.before ? ` ${use.before} caught before the plan opened ${use.before === 1 ? "isn't" : "aren't"} counted.` : ""}{use.no_plan_snapshot ? ` ${use.no_plan_snapshot} couldn't be compared: that plan wasn't found.` : ""}</p>
-      <SectionHead title={`${counted.length} ${species} bass`} link={ws.length ? `${lb(ws.reduce((a, b) => a + b, 0))} · ${ws.length} weighed` : undefined} onLink={ws.length ? () => {} : undefined} />
+      <SectionHead title={`${counted.length} ${species} bass`} link={ws.length ? `${lbOz(sumWeights(ws))} · ${ws.length} weighed` : undefined} onLink={ws.length ? () => {} : undefined} />
       <CatchRows ctx={ctx} rows={rows} tags={use.by_catch} />
       <p className="c2-fsheet__meta">{[["primary", "Primary"], ["pivot", "Pivot"], ["other", "Other"], ["unknown", "Unknown"]].filter(([k]) => (use as any)[k]).map(([k, l]) => `${(use as any)[k]} ${l}`).join(" · ")}</p>
       <button className="c2-fsheet__row" onClick={() => ctx.push({ kind: "comparisons" })}>
         <span className="c2-acct-row__icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden><path d="M5 20V11M10 20V5M15 20v-8M20 20v-5" /></svg></span>
         <span className="c2-fsheet__rowtext"><strong>Compare across trips</strong></span>{!ctx.isPro && <span className="c2-fsheet__value">Pro</span>}<Chevron size={18} color="var(--muted)" />
       </button>
-      {(trip.biggest || longest.length > 0) && <p className="c2-fsheet__meta">{[trip.biggest ? `Biggest ${lb(trip.biggest.weight)}` : null, longest.length ? `Longest ${inches(Math.max(...longest))}` : null].filter(Boolean).join(" · ")}</p>}
+      {(trip.biggest || longest.length > 0) && <p className="c2-fsheet__meta">{[trip.biggest ? `Biggest ${lbOz(trip.biggest.weight)}` : null, longest.length ? `Longest ${inches(Math.max(...longest))}` : null].filter(Boolean).join(" · ")}</p>}
     </>
   );
 }

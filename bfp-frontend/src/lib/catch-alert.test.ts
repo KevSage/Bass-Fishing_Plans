@@ -9,19 +9,19 @@ const now = { day: "2027-01-01" };
 
 describe("what a saved fish says", () => {
   it("its size, as it was measured", () => {
-    expect(catchAlert(c({ weight: 2.5 }), [], byLb)).toMatchObject({ kind: "saved", title: "Catch saved · 2.50 lb" });
+    expect(catchAlert(c({ weight: 2.5 }), [], byLb)).toMatchObject({ kind: "saved", title: "Catch saved · 2 lb 8 oz" });
     expect(catchAlert(c({ length: 18.25 }), [], byLb).title).toBe("Catch saved · 18¼ in");
     expect(catchAlert(c({}), [], byLb).title).toBe("Catch saved");
   });
   it("without signal it's on the phone, and a record is still a record", () => {
-    expect(catchAlert(c({ weight: 2.5, isOffline: true }), [], byLb)).toMatchObject({ kind: "local", title: "Saved on this phone · 2.50 lb" });
+    expect(catchAlert(c({ weight: 2.5, isOffline: true }), [], byLb)).toMatchObject({ kind: "local", title: "Saved on this phone · 2 lb 8 oz" });
     expect(catchAlert(c({ length: 21, isOffline: true }), [c({ length: 20 })], byLb)).toMatchObject({ kind: "record", sub: "Saved on this phone" });
   });
   it("a record needs something to beat, and a tie beats nothing", () => {
     expect(recordLine(c({ length: 20 }), [], byLen)).toBeNull();
     expect(recordLine(c({ length: 20 }), [c({ length: 20 })], byLen)).toBeNull();
     expect(recordLine(c({ length: 21.25 }), [c({ length: 20 })], byLen)).toBe("Your longest yet · 21¼ in");
-    expect(recordLine(c({ weight: 5.2 }), [c({ weight: 4 })], byLen)).toBe("Your heaviest yet · 5.20 lb");
+    expect(recordLine(c({ weight: 5.2 }), [c({ weight: 4 })], byLen)).toBe("Your heaviest yet · 5 lb 3 oz");
   });
   it("says which kind when a bigger fish of another kind stands", () => {
     expect(recordLine(c({ length: 17, species: "spotted" }), [c({ length: 16, species: "spotted" }), c({ length: 21 })], byLen)).toMatch(/^Your longest spotted.* yet · 17 in$/);

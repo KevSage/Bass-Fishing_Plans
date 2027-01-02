@@ -14,7 +14,7 @@ describe("lengths", () => {
   });
   it("reads as an angler says it", () => {
     expect([18, 18.25, 18.5, 18.75, 18.3].map(inches)).toEqual(["18 in", "18¼ in", "18½ in", "18¾ in", "18.3 in"]);
-    expect(sizeText({ weight: 4.5, length: 20 })).toBe("4.50 lb");
+    expect(sizeText({ weight: 4.5, length: 20 })).toBe("4 lb 8 oz");
     expect(sizeText({ weight: 4.5, length: 20 }, "length")).toBe("20 in");
     expect(sizeText({ length: 20 })).toBe("20 in");
     expect(sizeText({ weight: 0 })).toBeNull();
@@ -35,7 +35,7 @@ describe("bag", () => {
   it("leaves out fish under the minimum, in either unit, but never guesses about one you didn't measure", () => {
     const list = [c({ length: 11.9, weight: 1 }), c({ length: 12, weight: 1.2 }), c({ weight: 2 })];
     expect(bagOf(list, { ...byLen, minIn: 12 })).toMatchObject({ total: 12, short: 1, unsized: 1 });
-    expect(bagOf(list, { ...byLb, minIn: 12 }).total).toBeCloseTo(3.2);
+    expect(bagOf(list, { ...byLb, minIn: 12 }).total).toBe(3.1875);
     expect(bagOf(list, { ...byLb, minIn: 12 }).unmeasured).toBe(1);        // counted, and marked
     expect([bagOf(list, byLb).unmeasured, bagOf(list, { ...byLen, minIn: 12 }).unmeasured]).toEqual([0, 0]);
   });

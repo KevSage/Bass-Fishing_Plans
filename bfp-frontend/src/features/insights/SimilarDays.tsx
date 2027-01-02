@@ -5,10 +5,11 @@
 // rows only, no rankings or suggestions beyond the qualifying finding. Below the pattern
 // thresholds it shows raw catches. Other lakes appear only when the angler asks, grouped by lake.
 
+import { lbOz } from "@/lib/weight";
 import { useMemo, useState } from "react";
 import type { CatchEntry } from "@/components/CatchLog";
 import type { Ctx, SimilarQuery } from "./ctx";
-import { ProNote, ShareBars, SubHead, dateOf, lbShort, lureId, photoOf } from "./parts";
+import { ProNote, ShareBars, SubHead, dateOf, lureId, photoOf } from "./parts";
 import { LureImage } from "@/features/lures/LureImage";
 import { LureSheet } from "@/features/lures/LureSheet";
 import { Overlay } from "@/design/Overlay";
@@ -72,7 +73,7 @@ function CatchList({ ctx, catches }: { ctx: Ctx; catches: CatchEntry[] }) {
             <button key={e.id} className="c2-trips__catch" onClick={() => ctx.openCatch(e)}>
               <span className="c2-trips__cthumb">{photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" /> : <Camera size={20} />}</span>
               <span className="c2-trips__text"><strong>{e.lure ? lureDisplayName(e.lure) : "No lure logged"}</strong></span>
-              <span className="c2-trips__fish">{weightOf(e) != null ? lbShort(weightOf(e)!) : "No weight"}</span>
+              <span className="c2-trips__fish">{weightOf(e) != null ? lbOz(weightOf(e)!) : "No weight"}</span>
               <Chevron size={18} color="var(--muted)" />
             </button>
           ))}

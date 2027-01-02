@@ -7,6 +7,7 @@
 //   - a minimum length (off until you set one) leaves out fish measured under it
 // This is practice under tournament rules, not an event: no check-in, no standings.
 
+import { lbOz, wholeOz } from "@/lib/weight";
 import { useSyncExternalStore } from "react";
 import type { CatchEntry } from "@/components/CatchLog";
 import { localDateKey } from "@/lib/catch-dates";
@@ -32,8 +33,8 @@ export function inches(n: number): string {
   const f = FRACTION[String(part)];
   return f ? `${whole || ""}${f} in` : `${Math.round(n * 100) / 100} in`;
 }
-export const pounds = (n: number) => `${(Math.round(n * 100) / 100).toFixed(2)} lb`;
-/** A catch's size in words, the unit you ask for first: "4.50 lb", "18¼ in", or null. */
+export const pounds = lbOz;
+/** A catch's size in words, the unit you ask for first: "4 lb 8 oz", "18¼ in", or null. */
 export function sizeText(e: Sized, by: BagBy = "weight"): string | null {
   const w = Number(e.weight) > 0 ? pounds(Number(e.weight)) : null;
   const l = lengthOf(e) != null ? inches(lengthOf(e)!) : null;
@@ -43,7 +44,7 @@ export function sizeText(e: Sized, by: BagBy = "weight"): string | null {
 const score = (e: Sized, by: BagBy) => {
   if (by === "length") { const l = lengthOf(e); return l == null ? null : quarterDown(l); }
   const w = Number(e.weight);
-  return Number.isFinite(w) && w > 0 ? w : null;
+  return Number.isFinite(w) && w > 0 ? wholeOz(w) : null;
 };
 export const amount = (n: number, by: BagBy) => (by === "length" ? inches(n) : pounds(n));
 
@@ -75,7 +76,7 @@ export function bagOf<T extends Sized>(list: T[], rules: BagRules): Bag<T> {
     unmeasured: rules.minIn > 0 && rules.by === "weight" ? best.filter((f) => lengthOf(f.entry) == null).length : 0 };
 }
 
-/** "14.25 lb" / "71¼ in" for the best five, or null when nothing was weighed or measured. */
+/** "14 lb 4 oz" / "71¼ in" for the best five, or null when nothing was weighed or measured. */
 export function bestFive(list: Sized[], by: BagBy, count = 5): string | null {
   const b = bagOf(list, { by, count, minIn: 0 });
   return b.fish.length ? amount(b.total, by) : null;

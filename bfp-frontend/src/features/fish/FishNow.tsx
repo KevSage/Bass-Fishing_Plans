@@ -32,7 +32,8 @@ export type NowDepth = {
   note: string | null;            // "Estimated ±3–4 ft", "GPS ±18 m"
   tone: "ok" | "warn" | "muted";
 };
-export type NowState = "ok" | "weak" | "nochart";
+/** lost: no new GPS fix for a while. */
+export type NowState = "ok" | "weak" | "lost" | "nochart";
 export type Reading = { label: string; short: string; value: string; shortValue: string; onTap?: () => void };
 export type Band = { on: boolean; range: string; where: "in" | "shallower" | "deeper" | null };
 
@@ -50,13 +51,13 @@ function useCast(devPro?: boolean) {
 
 /** A lake without a chart (most of them): the next cast leads, and the missing chart is one quiet
  *  line further down (Kevin, Jan 1). Without a plan to show, the title says where you stand. */
-export function NoChartHead({ devPro }: { devPro?: boolean }) {
+export function NoChartHead({ devPro, fished }: { devPro?: boolean; fished?: boolean }) {
   const { cast } = useCast(devPro);
-  if (!cast) return <div className="c2-fnow__state is-plain c2-fd__yieldlow"><strong>Ready to fish</strong><span className="is-quiet">Save spots and log catches as you go</span></div>;
+  if (!cast) return <div className="c2-fnow__state is-plain c2-fd__yieldlow"><strong>Ready to fish</strong><span className="is-quiet">{fished ? "Save a spot or log your catches." : "Save a spot or log your first fish."}</span></div>;
   return (
     <button className="c2-fnow__lead c2-fd__yieldlow" onClick={() => setFishSheet("plan")} aria-label={`Next cast: ${cast.name}${cast.target ? `, ${cast.target}` : ""}. Open the plan`}>
       {LURE_CATALOG[cast.lureId] && <span className="c2-fnow__lure"><LureImage id={cast.lureId} finish={cast.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /></span>}
-      <span><strong>{cast.name}</strong>{cast.target && <span>{cap(cast.target)}</span>}</span>
+      <span><em className="c2-lib__eyebrow">Next cast</em><strong>{cast.name}</strong>{cast.target && <span>{cap(cast.target)}</span>}</span>
       <Chevron size={22} />
     </button>
   );
@@ -64,22 +65,23 @@ export function NoChartHead({ devPro }: { devPro?: boolean }) {
 /** How to work it, under the leading cast; else the row that offers a plan. */
 export function NoChartCast({ devPro }: { devPro?: boolean }) {
   const { cast } = useCast(devPro);
-  if (!cast) return <CastRow devPro={devPro} />;
+  if (!cast) return <CastRow card devPro={devPro} />;
   return cast.how ? <p className="c2-fnow__how c2-fd__yield">{cast.how}</p> : null;
 }
 
 /** The first line. While guiding, the Cast Guide's own line is above it and depth steps back. */
-export function NowHead({ state, depth, guiding, devPro }: { state: NowState; depth: NowDepth; guiding: boolean; devPro?: boolean }) {
+export function NowHead({ state, depth, guiding, devPro, fished }: { state: NowState; depth: NowDepth; guiding: boolean; devPro?: boolean; /** Something is logged on this trip. */ fished?: boolean }) {
   if (guiding) {
     return (
       <div className="c2-fnow__chartrow">
-        <span>{state === "weak" ? "Depth on hold" : state === "nochart" ? "No depth chart here" : depth.unit ? `Chart ${depth.big} ft${depth.source ? ` · ${depth.source}` : ""}` : depth.label}</span>
+        <span>{state === "weak" || state === "lost" ? "Depth on hold" : state === "nochart" ? "No depth chart here" : depth.unit ? `Chart ${depth.big} ft${depth.source ? ` · ${depth.source}` : ""}` : depth.label}</span>
         <button onClick={() => { setMapTools({ focus: false }); void setTarget(null); }}>Stop guide</button>
       </div>
     );
   }
   if (state === "weak") return <div className="c2-fnow__state is-warn"><Signal /><strong>Position uncertain</strong></div>;
-  if (state === "nochart") return <NoChartHead devPro={devPro} />;
+  if (state === "lost") return <div className="c2-fnow__state is-warn"><Signal /><strong>Waiting for GPS</strong></div>;
+  if (state === "nochart") return <NoChartHead devPro={devPro} fished={fished} />;
   if (!depth.unit) return <div className="c2-fnow__state is-plain"><strong>{depth.big === "Dry" ? "Dry at today's lake level" : depth.label}</strong>{depth.source && <span>{depth.source}</span>}</div>;
   const tone = depth.tone === "warn" ? " is-warn" : depth.tone === "muted" ? " is-muted" : "";
   return (
@@ -107,7 +109,7 @@ export function NowBody(p: {
       {p.preview && p.previewHint && (
         <div className="c2-fnow__hint"><Hand /><div><strong>Press and hold to stand there</strong><span>Tap the water to read its depth</span></div></div>
       )}
-      {p.state === "weak" && <p className="c2-fnow__copy">Depth here and Cast Guide are paused.<span>{p.band ? "Tap the map to check a charted point." : "They come back with a better fix."}</span></p>}
+      {(p.state === "weak" || p.state === "lost") && <p className="c2-fnow__copy">Depth here and Cast Guide are paused.<span>{p.band ? "Tap the map to check a charted point." : "They come back with a better fix."}</span></p>}
       {p.state === "nochart" && !p.guiding && p.lead}
       {p.state === "ok" && !p.guiding && (
         <div className="c2-lib__eyebrow c2-fnow__at">{p.preview ? "At the preview spot" : "At your position"}{range && <span> · {range}</span>}</div>
@@ -148,6 +150,12 @@ const Hand = () => (
   </svg>
 );
 
+const PlanIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4a1.5 1.5 0 011.5-1.5h3A1.5 1.5 0 0115 4v1.5H9zM8.5 10.5h.01M11.5 10.5h4M8.5 14h.01M11.5 14h4M8.5 17.5h.01M11.5 17.5h4" />
+  </svg>
+);
+
 /** A saved spot within reach, in the lure row's place. */
 export function NearbyRow({ n, line }: { n: Nearby; line?: boolean }) {
   return (
@@ -160,13 +168,13 @@ export function NearbyRow({ n, line }: { n: Nearby; line?: boolean }) {
 }
 
 /** The next cast: the plan's active lure and first target (Pro). The whole row opens the plan. */
-export function CastRow({ compact, cue, devPro }: { compact?: boolean; cue?: boolean; devPro?: boolean }) {
+export function CastRow({ compact, cue, card, devPro }: { compact?: boolean; cue?: boolean; /** No plan: as a card of its own (13c4). */ card?: boolean; devPro?: boolean }) {
   const { pro, fp } = useCast(devPro);
   if (!pro) return null;
   if (!fp.plan || fp.plan === "error") {
     if (fp.rows && fp.rows.length > 0) return null;     // the plan is still loading
     if (!fp.rows && !fp.error) return null;
-    return <button className={`c2-fnow__cast is-empty${compact ? " is-compact" : ""}`} onClick={() => setFishSheet("plan")}><strong>No plan for this lake</strong><span>Choose plan</span><Chevron size={20} /></button>;
+    return <button className={`c2-fnow__cast is-empty${compact ? " is-compact" : ""}${card ? " is-card" : ""}`} onClick={() => setFishSheet("plan")}>{card && <PlanIcon />}<strong>No plan selected</strong><span>Choose plan</span><Chevron size={20} /></button>;
   }
   const a = activeSetup(fp.plan, fp.setup);
   const icon = iconFor(a.target);

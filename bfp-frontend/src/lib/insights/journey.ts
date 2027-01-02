@@ -12,6 +12,7 @@
 //   - Badges and milestones are recomputed from the catches every time: edits, imports and deletes
 //     are reflected, and nothing earned can be lost by renaming.
 
+import { lbOz } from "@/lib/weight";
 import type { CatchEntry } from "@/components/CatchLog";
 import { localDateKey } from "@/lib/catch-dates";
 import { lureDisplayName } from "@/data/lures";
@@ -27,7 +28,7 @@ export type StoryEntry = { catch: CatchEntry; date: string; milestones: Mileston
 const lakeKey = (e: CatchEntry) => (e.lakeKey || e.lakeName || "").trim().toLowerCase();
 const lureKey = (e: CatchEntry) => (e.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
 const chrono = (a: CatchEntry, b: CatchEntry) => a.caughtAt.localeCompare(b.caughtAt) || a.id.localeCompare(b.id);
-const fmt = (w: number) => `${Math.round(w * 100) / 100} lb`;
+const fmt = lbOz;
 const speciesWord = (k: string) => SPECIES.find((s) => s.key === k)?.label.toLowerCase() ?? "bass";
 
 const WEIGHT_FIRSTS: { lb: number; title: string; badge?: { id: string; title: string; tier: Tier } }[] = [

@@ -6,6 +6,7 @@
 // Each closes back to where it was opened from without changing the session, GPS, the Cast Guide
 // target or the map framing.
 
+import { lbOz } from "@/lib/weight";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Overlay } from "@/design/Overlay";
@@ -202,7 +203,7 @@ export function CheckSheet({ chartFt, canSave, reason, onSave, onClose }: {
 
 export function TripSaved(p: {
   lake: string; seconds: number; distanceMi: number; fish: number; weighed: number; bagLb: number;
-  /** Best five, by weight and by inches: "14.25 lb · 71¼ in". */
+  /** Best five, by weight and by inches: "14 lb 4 oz · 71¼ in". */
   bag?: string | null;
   mapUrl: string | null; hasRoute: boolean; syncing: boolean; onRecap: () => void; onDone: () => void; extra?: ReactNode;
 }) {
@@ -222,7 +223,7 @@ export function TripSaved(p: {
           <div><strong>{p.fish}</strong><span>{p.fish === 1 ? "Catch" : "Catches"}</span></div>
         </div>
         <h2 className="c2-ins__headline" style={{ fontSize: "var(--fs-title2)", marginTop: 12 }}>
-          {p.fish === 0 ? "No fish logged" : `${p.fish} bass${p.weighed ? ` · ${Math.round(p.bagLb * 10) / 10} lb weighed` : ""}`}
+          {p.fish === 0 ? "No fish logged" : `${p.fish} bass${p.weighed ? ` · ${lbOz(p.bagLb)} weighed` : ""}`}
         </h2>
         <p className="c2-fsheet__note">
           {p.fish === 0 ? `Your ${p.hasRoute ? "route and fishing time are" : "fishing time is"} in Journal. Trips with no catches count toward your fishing hours.`

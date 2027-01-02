@@ -3,6 +3,7 @@
 // Shared pieces for the Insights pages (Dec 31 2026, ChatGPT stats boards 01–27): section heads, the
 // numbers strip, count · share bars, the catch wall that ends every stats page, and sub-page headers.
 
+import { lbOz } from "@/lib/weight";
 import { MediaBadge } from "@/features/highlights/CatchMedia";
 import type { ReactNode } from "react";
 import type { CatchEntry } from "@/components/CatchLog";
@@ -25,8 +26,6 @@ export const timeOf = (e: CatchEntry) => {
   const h = Number(m[1]);
   return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 };
-export const lb = (w: number | null | undefined, digits = 1) => (w == null ? "–" : w.toFixed(digits));
-export const lbShort = (w: number) => `${Math.round(w * 100) / 100} lb`;
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function SectionHead({ title, link, onLink }: { title: string; link?: string; onLink?: () => void }) {
@@ -40,7 +39,7 @@ export function SectionHead({ title, link, onLink }: { title: string; link?: str
 
 export function Strip({ items }: { items: { value: string; label: string }[] }) {
   return (
-    <div className="c2-ins__numbers" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
+    <div className="c2-ins__numbers" style={{ gridTemplateColumns: `repeat(${items.length}, auto)`, justifyContent: "space-between" }}>
       {items.map((i) => <div key={i.label}><strong>{i.value}</strong><span>{i.label}</span></div>)}
     </div>
   );
@@ -105,9 +104,9 @@ export function CatchWall({ catches, title, limit = 6, onOpen, onJournal, action
               <button key={e.id} className={`c2-ins__tile${p ? "" : " is-text"}`} onClick={() => onOpen(e)} aria-label={`${shortDate(e)} catch`}>
                 <MediaBadge videos={e.videoCount} photos={(e.extraPhotos || 0) + (e.photoUrl || e.imageData ? 1 : 0)} />
                 {p ? (
-                  <><img src={p} alt="" loading="lazy" /><span className="c2-ins__tilemeta"><span>{shortDate(e)}</span>{w != null && <strong>{lbShort(w)}</strong>}</span></>
+                  <><img src={p} alt="" loading="lazy" /><span className="c2-ins__tilemeta"><span>{shortDate(e)}</span>{w != null && <strong>{lbOz(w)}</strong>}</span></>
                 ) : (
-                  <><Camera size={22} /><strong>{w != null ? lbShort(w) : shortDate(e)}</strong><span>{w != null ? shortDate(e) : "No photo"}</span></>
+                  <><Camera size={22} /><strong>{w != null ? lbOz(w) : shortDate(e)}</strong><span>{w != null ? shortDate(e) : "No photo"}</span></>
                 )}
               </button>
             );

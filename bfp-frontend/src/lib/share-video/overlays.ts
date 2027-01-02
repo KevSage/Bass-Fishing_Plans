@@ -10,6 +10,7 @@
 //   lure       Lure reveal: weight, species, the wet-stone lure and its label (first seconds)
 //   closing    the optional 1.5 s closing card: centred "Clarity." and bassclarity.com
 
+import { weightParts, type WeightPart } from "@/lib/weight";
 import contoursUrl from "@/assets/lake-contours.svg";
 import {
   detailLine, headline, layerTimings, outputSize, pictureRect, type LayerName, type LayerTiming, type Rect,
@@ -82,6 +83,17 @@ function drawSignature(out: Size): HTMLCanvasElement {
   return c;
 }
 
+/** "6 lb 13 oz" with small units. Returns its width; draws when given a place. */
+function sizeLine(ctx: CanvasRenderingContext2D, parts: WeightPart[], big: string, small: string, gap: number, at?: { x: number; y: number }): number {
+  let w = 0;
+  parts.forEach((p, i) => {
+    if (i) w += gap * 2;
+    ctx.font = big; if (at) ctx.fillText(p.n, at.x + w, at.y); w += ctx.measureText(p.n).width + gap;
+    ctx.font = small; if (at) ctx.fillText(p.u, at.x + w, at.y); w += ctx.measureText(p.u).width;
+  });
+  return w;
+}
+
 async function drawOpener(out: Size, f: ShareFacts, style: ShareStyle, lakeOn: boolean): Promise<HTMLCanvasElement> {
   const [c, ctx] = canvas(out);
   const base = Math.min(out.w, out.h);
@@ -101,10 +113,9 @@ async function drawOpener(out: Size, f: ShareFacts, style: ShareStyle, lakeOn: b
   ctx.font = `500 ${lakeSize}px ${FONT}`;
   const lakeRows = lake ? wrap(ctx, lake, maxW, 1) : [];
   // Block height, bottom anchored at 75% (vertical and feed) or 84% (landscape)
-  const rows: { text: string; font: string; color: string; h: number; unit?: string }[] = [];
+  const rows: { text: string; font: string; color: string; h: number; parts?: WeightPart[] }[] = [];
   if (head) {
-    const m = head.match(/^([\d.]+) lb$/);
-    rows.push({ text: m ? m[1] : head, unit: m ? "lb" : undefined, font: `800 ${headSize}px ${FONT}`, color: "#fff", h: headSize * 1.08 });
+    rows.push({ text: head, parts: f.weight ? weightParts(f.weight) : undefined, font: `800 ${headSize}px ${FONT}`, color: "#fff", h: headSize * 1.08 });
   }
   for (const r of lineRows) rows.push({ text: r, font: `600 ${lineSize}px ${FONT}`, color: "#fff", h: lineSize * 1.3 });
   for (const r of lakeRows) rows.push({ text: r, font: `${details ? 500 : 600} ${details ? lakeSize : lineSize}px ${FONT}`, color: details ? ACCENT : "#fff", h: (details ? lakeSize : lineSize) * 1.35 });
@@ -115,7 +126,7 @@ async function drawOpener(out: Size, f: ShareFacts, style: ShareStyle, lakeOn: b
 
   // Scrim + subdued contours behind the block
   let widest = 0;
-  for (const r of rows) { ctx.font = r.font; widest = Math.max(widest, ctx.measureText(r.text).width + (r.unit ? unitSize * 1.6 : 0)); }
+  for (const r of rows) { ctx.font = r.font; widest = Math.max(widest, r.parts ? sizeLine(ctx, r.parts, r.font, `700 ${unitSize}px ${FONT}`, unitSize * 0.3) : ctx.measureText(r.text).width); }
   const scrimW = Math.min(out.w - x, widest + pad * 2 + out.w * 0.16);
   const sg = ctx.createLinearGradient(x, 0, x + scrimW, 0);
   sg.addColorStop(0, "rgba(8,15,24,0.62)"); sg.addColorStop(0.6, "rgba(8,15,24,0.38)"); sg.addColorStop(1, "rgba(8,15,24,0)");
@@ -140,12 +151,8 @@ async function drawOpener(out: Size, f: ShareFacts, style: ShareStyle, lakeOn: b
   for (const r of rows) {
     y += r.h;
     ctx.font = r.font; ctx.fillStyle = r.color;
-    ctx.fillText(r.text, tx, y - r.h * 0.2);
-    if (r.unit) {
-      const w = ctx.measureText(r.text).width;
-      ctx.font = `700 ${unitSize}px ${FONT}`;
-      ctx.fillText(r.unit, tx + w + unitSize * 0.3, y - r.h * 0.2);
-    }
+    if (r.parts) sizeLine(ctx, r.parts, r.font, `700 ${unitSize}px ${FONT}`, unitSize * 0.3, { x: tx, y: y - r.h * 0.2 });
+    else ctx.fillText(r.text, tx, y - r.h * 0.2);
   }
   return c;
 }
@@ -176,11 +183,11 @@ async function drawLure(out: Size, pic: Rect, f: ShareFacts, lakeOn: boolean): P
   const head = headline(f);
   if (head) {
     const weightShown = f.weight != null && f.weight > 0;
-    const m = head.match(/^([\d.]+) lb$/);
-    ctx.font = `800 ${out.w * 0.058}px ${FONT}`; ctx.fillStyle = "#fff";
-    ctx.fillText(m ? m[1] : head, x, y);
-    let w = ctx.measureText(m ? m[1] : head).width;
-    if (m) { ctx.font = `700 ${out.w * 0.03}px ${FONT}`; ctx.fillText("lb", x + w + out.w * 0.01, y); w += out.w * 0.01 + ctx.measureText("lb").width; }
+    const big = `800 ${out.w * 0.058}px ${FONT}`;
+    ctx.font = big; ctx.fillStyle = "#fff";
+    let w = 0;
+    if (weightShown) w = sizeLine(ctx, weightParts(f.weight!), big, `700 ${out.w * 0.03}px ${FONT}`, out.w * 0.01, { x, y });
+    else { ctx.fillText(head, x, y); w = ctx.measureText(head).width; }
     if (weightShown && f.species) {
       ctx.font = `500 ${out.w * 0.036}px ${FONT}`; ctx.fillStyle = MUTED;
       ctx.fillText(f.species, x + w + out.w * 0.035, y);

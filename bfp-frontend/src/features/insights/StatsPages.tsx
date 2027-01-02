@@ -3,11 +3,12 @@
 // Your numbers, Lakes, one lake, Records and Best day (Dec 31 2026, ChatGPT stats boards 05–09).
 // History is free; a lake's lure shares are analysis (Pro). Every page ends with its catch wall.
 
-import { useMemo, useState } from "react";
+import { lbOz, lbOzTotal, weightParts } from "@/lib/weight";
+import { Fragment, useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
 import {
   CatchWall, LakeMap, ProNote, Row, SectionHead, ShareBars, Strip, SubHead,
-  dateOf, lb, lbShort, longDate, lureId, photoOf, timeOf,
+  dateOf, longDate, lureId, photoOf, timeOf,
 } from "./parts";
 import { LureImage } from "@/features/lures/LureImage";
 import { lureDisplayName } from "@/data/lures";
@@ -28,12 +29,12 @@ export function NumbersPage({ ctx }: { ctx: Ctx }) {
     <>
       <SubHead back="Insights" onBack={ctx.back} kicker="Your fishing log" title="Your numbers" scope={ctx.scopeBar} />
       <div className="c2-ins__bignum"><strong>{t.fish}</strong><span>{t.fish === 1 ? "catch" : "catches"}</span></div>
-      <p className="c2-ins__bigline">{t.weighed ? `${lb(t.totalLb)} lb across ${t.weighed} weighed ${t.weighed === 1 ? "fish" : "fish"}.` : "No weights logged yet."}</p>
+      <p className="c2-ins__bigline">{t.weighed ? `${lbOz(t.totalLb)} across ${t.weighed} weighed ${t.weighed === 1 ? "fish" : "fish"}.` : "No weights logged yet."}</p>
       <Strip items={[
         { value: String(t.lakes), label: t.lakes === 1 ? "Lake" : "Lakes" },
         { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
         { value: String(t.lures), label: t.lures === 1 ? "Lure" : "Lures" },
-        { value: t.avgLb != null ? t.avgLb.toFixed(2) : "–", label: "Avg lb" },
+        { value: t.avgLb != null ? lbOz(t.avgLb) : "–", label: "Average" },
       ]} />
       <div className="c2-acct-group">
         <Row icon={<BarsIcon />} label="Weight distribution" value={ctx.isPro ? `${t.weighed} weighed` : "Pro"} onClick={() => ctx.openPatterns("weight")} />
@@ -76,7 +77,7 @@ export function LakePage({ ctx }: { ctx: Ctx }) {
       <Strip items={[
         { value: String(t.fish), label: "Fish" },
         { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
-        { value: t.weighed ? lb(t.totalLb) : "–", label: "Total lb" },
+        { value: t.weighed ? lbOzTotal(t.totalLb) : "–", label: "Total" },
       ]} />
       {ctx.isPro ? (lures.length > 0 && (
         <>
@@ -112,7 +113,7 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
             {photoOf(lead.catch) && <img src={photoOf(lead.catch)!} alt="" />}
             <span className="c2-ins__pbtext">
               <span className="c2-lib__eyebrow">{lead.label} bass · {label(lead.species)}</span>
-              <strong>{lbShort(weightOf(lead.catch)!)}</strong>
+              <strong>{lbOz(weightOf(lead.catch)!)}</strong>
               <span>{longDate(lead.catch)}{timeOf(lead.catch) ? ` · ${timeOf(lead.catch)}` : ""}</span>
               <span className="c2-ins__pblake">{lead.catch.lakeName}</span>
             </span>
@@ -134,7 +135,7 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
               <strong>{r.label} bass</strong>
               <span>{r.catch ? `${label(r.species)} · ${longDate(r.catch)}` : r.caught ? `${r.caught} caught · no weights logged yet` : "No catches logged yet"}</span>
             </span>
-            {r.catch && <span className="c2-ins__recw">{lbShort(weightOf(r.catch)!)}</span>}
+            {r.catch && <span className="c2-ins__recw">{lbOz(weightOf(r.catch)!)}</span>}
             {r.catch && <Chevron size={18} color="var(--muted)" />}
           </button>
         ))}
@@ -175,7 +176,7 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
       {day && (
         <button className="c2-ins__daycard" onClick={() => ctx.push({ kind: "bestday" })}>
           <Star size={26} color="var(--lib-accent)" />
-          <span><span className="c2-lib__eyebrow">Best day</span><strong>{lb(day.totalLb)} lb · {day.catches.length} fish</strong>
+          <span><span className="c2-lib__eyebrow">Best day</span><strong>{lbOz(day.totalLb)} · {day.catches.length} fish</strong>
             <span>{dateOf(day.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></span>
           <Chevron size={18} color="var(--muted)" />
         </button>
@@ -195,11 +196,11 @@ export function BestDayPage({ ctx }: { ctx: Ctx }) {
     <>
       <SubHead back="Records" onBack={ctx.back} kicker="Your fishing log" title="Best day" scope={ctx.scopeBar} />
       <div className="c2-lib__eyebrow" style={{ marginTop: 18 }}>{dateOf(day.date).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}{day.lakes.length ? ` · ${day.lakes.join(", ")}` : ""}</div>
-      <div className="c2-ins__bignum"><strong>{lb(day.totalLb)}</strong><span>lb</span></div>
+      <div className="c2-ins__bignum">{weightParts(day.totalLb).map((x) => <Fragment key={x.u}><strong>{x.n}</strong><span>{x.u}</span></Fragment>)}</div>
       <Strip items={[
         { value: String(day.catches.length), label: "Fish" },
         { value: String(day.weighed), label: "Weighed" },
-        { value: day.avgLb != null ? `${day.avgLb.toFixed(2)} lb` : "–", label: "Average" },
+        { value: day.avgLb != null ? lbOz(day.avgLb) : "–", label: "Average" },
       ]} />
       <SectionHead title="Lures that day" />
       {picked ? (

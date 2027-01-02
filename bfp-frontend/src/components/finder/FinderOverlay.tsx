@@ -11,6 +11,7 @@
 // Layering: everything here sits below the toolbar (z-index 1000) and the
 // weather/catch modals; no new stacking contexts on shared containers.
 
+import { sumWeights } from "@/lib/weight";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import mapboxgl from "mapbox-gl";
@@ -610,7 +611,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     const r = s.reading;
     const personal = !!s.depthLake?.personal;
     const readable = (r.state === "valid" || r.state === "gps_weak") && !weakGps;
-    const state: NowState = weakGps ? "weak" : r.state === "unmapped" || (r.state === "no_data" && !s.depthLake) ? "nochart" : "ok";
+    const state: NowState = weakGps ? "weak" : r.state === "unmapped" || (r.state === "no_data" && !s.depthLake) ? "nochart" : stale && s.status === "active" ? "lost" : "ok";
     const lo = r.lowFt != null ? Math.round(r.lowFt) : null, hi = r.highFt != null ? Math.round(r.highFt) : null;
     const depth: NowDepth = {
       big: readable && r.depthFt != null ? `${personal && r.confidence === CONF.ESTIMATED ? "~" : ""}${Math.round(r.depthFt)}` : r.state === "dry" ? "Dry" : "—",
@@ -643,13 +644,14 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     const status: FishStatus = s.preview ? { text: "Preview", tone: "preview" }
       : s.status === "paused" ? { text: "Paused", tone: "warn" }
       : weakGps ? { text: "Weak GPS", tone: "warn" }
+      : stale && s.status === "active" ? { text: "Waiting for GPS", tone: "warn" }
       : !online ? { text: "Offline", tone: "warn" }
-      : state === "nochart" ? { text: "Live · no chart", tone: "live" }
+      : state === "nochart" ? { text: "Live · No chart", tone: "live" }
       : { text: "Live", tone: "live" };
 
     const totals: TripTotals = (() => {
       const ws = tripCatches.map((e) => Number(e.weight)).filter((x) => x > 0);
-      return { fish: tripCatches.length, weighed: ws.length, bagLb: ws.reduce((a, b) => a + b, 0) };
+      return { fish: tripCatches.length, weighed: ws.length, bagLb: sumWeights(ws) };
     })();
 
     const fishPrompt = prompt && <div className="c2-fprompt">{prompt}</div>;
@@ -709,7 +711,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
           onLocate={() => void locateMe(map).then((t) => t && raiseAlert({ id: "locate", kind: "blocked", title: t }))}
           onFit={() => { const t = fitLake(map); if (t) raiseAlert({ id: "fit", kind: "blocked", title: t }); }} />
         <FishDrawer guiding={guiding} onCatch={openRef}
-          head={<NowHead state={state} depth={depth} guiding={guiding} devPro={devPro} />}
+          head={<NowHead state={state} depth={depth} guiding={guiding} devPro={devPro} fished={tripCatches.length > 0} />}
           peek={guiding ? null : nearby ? <NearbyRow n={nearby} /> : state === "nochart" ? null : <CastRow compact devPro={devPro} />}
           body={(expanded) => (
             <NowBody expanded={expanded} state={state} guiding={guiding} preview={s.preview} previewHint={previewHint}

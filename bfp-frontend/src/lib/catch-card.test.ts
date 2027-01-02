@@ -6,14 +6,14 @@ const f: CardFacts = { weight: 6.8, length: null, species: "Largemouth bass", re
 
 describe("catch card words", () => {
   it("reads as approved", () => {
-    expect(cardText(f, true)).toEqual({ big: "6.80", unit: "lb", species: "Largemouth bass", day: "Aug 30", lake: "Hard Labor Creek Reservoir", conditions: [
+    expect(cardText(f, true)).toEqual({ size: [{ n: "6", u: "lb" }, { n: "13", u: "oz" }], species: "Largemouth bass", day: "Aug 30", lake: "Hard Labor Creek Reservoir", conditions: [
       { kind: "air", label: "Air", value: "68°F" }, { kind: "wind", label: "Wind", value: "NNE 5 mph" }, { kind: "pressure", label: "Pressure", value: "30.03 inHg" }, { kind: "sky", label: "Sky", value: "Clear" }] });
   });
   it("keeps the lake off unless it's on", () => expect(cardText(f, false).lake).toBeNull());
   it("leads with weight, then length, then the fish", () => {
-    expect(cardText({ ...f, length: 20.25 }, false)).toMatchObject({ big: "6.80", unit: "lb", species: "Largemouth bass · 20¼ in" });
-    expect(cardText({ ...f, weight: null, length: 18.25 }, false)).toMatchObject({ big: "18¼", unit: "in", species: "Largemouth bass" });
-    expect(cardText({ ...f, weight: null }, false)).toMatchObject({ big: "Largemouth bass", unit: null, species: null });
+    expect(cardText({ ...f, length: 20.25 }, false)).toMatchObject({ size: [{ n: "6", u: "lb" }, { n: "13", u: "oz" }], species: "Largemouth bass · 20¼ in" });
+    expect(cardText({ ...f, weight: null, length: 18.25 }, false)).toMatchObject({ size: [{ n: "18¼", u: "in" }], species: "Largemouth bass" });
+    expect(cardText({ ...f, weight: null }, false)).toMatchObject({ size: [{ n: "Largemouth bass", u: "" }], species: null });
   });
   it("keeps a real zero and leaves out what's missing", () => {
     expect(cardText({ ...f, air: 0, windDir: null, wind: 0, pressureIn: null, sky: null }, false).conditions.map((c) => c.value)).toEqual(["0°F", "0 mph"]);

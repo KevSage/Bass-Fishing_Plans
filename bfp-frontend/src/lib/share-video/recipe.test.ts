@@ -56,7 +56,7 @@ describe("share video recipe", () => {
   });
 
   it("leaves out missing facts and never shows 0 lb", () => {
-    expect(headline(facts)).toBe("3.50 lb");
+    expect(headline(facts)).toBe("3 lb 8 oz");
     expect(detailLine(facts)).toBe("Largemouth · Jerkbait");
     const noWeight = { ...facts, weight: 0 };
     expect(headline(noWeight)).toBe("Largemouth");
@@ -66,8 +66,8 @@ describe("share video recipe", () => {
   });
 
   it("writes the caption from approved facts only", () => {
-    expect(caption(facts, { lure: true, lake: false })).toBe("3.50 lb largemouth on a Pro blue jerkbait.");
-    expect(caption(facts, { lure: false, lake: true })).toBe("3.50 lb largemouth at Bull Sluice Lake.");
+    expect(caption(facts, { lure: true, lake: false })).toBe("3 lb 8 oz largemouth on a Pro blue jerkbait.");
+    expect(caption(facts, { lure: false, lake: true })).toBe("3 lb 8 oz largemouth at Bull Sluice Lake.");
     expect(caption({ ...facts, weight: null, finish: null }, { lure: true, lake: false })).toBe("Largemouth on a jerkbait.");
   });
 

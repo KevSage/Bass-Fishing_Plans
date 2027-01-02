@@ -17,6 +17,7 @@
 // reading are left out of water-temperature groups and counted as excluded. Catch rate uses only
 // completed Fish sessions: their catches over their recorded fishing time (pauses excluded).
 
+import { sumWeights } from "@/lib/weight";
 import type { CatchEntry } from "@/components/CatchLog";
 import { localDateKey } from "@/lib/catch-dates";
 import { lureDisplayName } from "@/data/lures";
@@ -114,8 +115,8 @@ function hourOf(e: CatchEntry): number | null {
 
 /** Weight buckets: the lower bound is in, the upper bound out (exactly 5 lb is "5+ lb"). */
 export const WEIGHT_BANDS = [
-  { lo: 0, hi: 1, label: "0–1 lb" }, { lo: 1, hi: 1.5, label: "1–1.5 lb" }, { lo: 1.5, hi: 2, label: "1.5–2 lb" },
-  { lo: 2, hi: 2.5, label: "2–2.5 lb" }, { lo: 2.5, hi: 3, label: "2.5–3 lb" }, { lo: 3, hi: 4, label: "3–4 lb" },
+  { lo: 0, hi: 1, label: "0–1 lb" }, { lo: 1, hi: 1.5, label: "1–1½ lb" }, { lo: 1.5, hi: 2, label: "1½–2 lb" },
+  { lo: 2, hi: 2.5, label: "2–2½ lb" }, { lo: 2.5, hi: 3, label: "2½–3 lb" }, { lo: 3, hi: 4, label: "3–4 lb" },
   { lo: 4, hi: 5, label: "4–5 lb" }, { lo: 5, hi: Infinity, label: "5+ lb" },
 ];
 export const AIR_BANDS = [
@@ -327,13 +328,6 @@ export function personalBest(entries: CatchEntry[]): CatchEntry | null {
   return entries.filter((e) => Number(e.weight) > 0).sort((a, b) => Number(b.weight) - Number(a.weight))[0] || null;
 }
 
-/** "5 lb 4 oz" from decimal pounds. */
-export function lbOz(w: number): string {
-  let lb = Math.floor(w);
-  let oz = Math.round((w - lb) * 16);
-  if (oz === 16) { lb += 1; oz = 0; }
-  return oz ? `${lb} lb ${oz} oz` : `${lb} lb`;
-}
 
 // ---------------------------------------------------------------- totals, records, lakes (Dec 31 2026, ChatGPT stats boards 01–09)
 
@@ -347,7 +341,7 @@ export function totals(entries: CatchEntry[]): Totals {
   const list = dedupe(entries);
   const unit = outingUnit(list);
   const ws = list.map(weightOf).filter((w): w is number => w != null);
-  const totalLb = ws.reduce((t, w) => t + w, 0);
+  const totalLb = sumWeights(ws);
   return {
     fish: list.length, weighed: ws.length, totalLb, avgLb: ws.length ? totalLb / ws.length : null,
     lakes: new Set(list.map(lakeOf).filter(Boolean)).size, outings: countOutings(list, unit), unit,
@@ -392,7 +386,7 @@ export function bestDay(entries: CatchEntry[]): BestDay | null {
   for (const [date, catches] of [...days.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const ws = catches.map(weightOf).filter((w): w is number => w != null);
     if (!ws.length) continue;
-    const totalLb = ws.reduce((t, w) => t + w, 0);
+    const totalLb = sumWeights(ws);
     if (!best || totalLb > best.totalLb + 1e-9 || (Math.abs(totalLb - best.totalLb) < 1e-9 && catches.length > best.catches.length)) {
       best = { date, catches: catches.sort(chrono), weighed: ws.length, totalLb, avgLb: totalLb / ws.length, lakes: [...new Set(catches.map((c) => c.lakeName).filter(Boolean))] };
     }

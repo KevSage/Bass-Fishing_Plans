@@ -6,6 +6,7 @@
 // also holds the Catches and Tools views, the map styles and the plan. Spots lives with the
 // waypoints (components/waypoints/WaypointsPanel).
 
+import { lbOzDash } from "@/lib/weight";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type mapboxgl from "mapbox-gl";
 import { useSession } from "@/lib/session/useSession";
@@ -89,6 +90,7 @@ function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry
   const s = useSession();
   const mine = s.preview ? [] : catches.filter((e) => e.session?.session_id === s.id).sort((a, b) => b.caughtAt.localeCompare(a.caughtAt));
   const rules = useBagRules();
+  const counting = useMemo(() => new Set(bagOf(mine, rules).fish.map((f) => f.entry.id)), [catches, rules, s.id]);
   const row = (e: CatchEntry) => {
     const id = lureId(e.lure);
     const photo = e.coverSrc || e.photoUrl || e.imageData || e.videoPoster;
@@ -96,8 +98,8 @@ function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry
     return (
       <button key={e.id} className="c2-fsheet__row c2-fcatch" onClick={() => onOpen(e)}>
         <span className="c2-fcatch__pic">{photo ? <img src={photo} alt="" /> : LURE_CATALOG[id] ? <LureImage id={id} finish={e.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /> : <FishIcon size={28} color="var(--muted)" />}</span>
-        <span className="c2-fsheet__rowtext"><strong>{e.lure ? (LURE_CATALOG[id]?.display_name || cap(e.lure)).split(" (")[0] : "Bass"}</strong><span>{clock(e.caughtAt)}{unmeasured ? " · not measured" : ""}</span></span>
-        <strong className="c2-fcatch__wt">{sizeText(e, rules.by) ?? "Add size"}</strong>
+        <span className="c2-fsheet__rowtext"><strong>{e.lure ? (LURE_CATALOG[id]?.display_name || cap(e.lure)).split(" (")[0] : "Bass"}</strong><span>{clock(e.caughtAt)}</span></span>
+        <span className="c2-fcatch__wt"><strong>{sizeText(e, rules.by) ?? "Add size"}</strong>{unmeasured && <span>{counting.has(e.id) ? "Counts · Not measured" : "Not measured"}</span>}</span>
         <Chevron size={20} color="var(--f-accent)" />
       </button>
     );
@@ -144,22 +146,21 @@ function BagCard({ mine, all, tripId }: { mine: CatchEntry[]; all: CatchEntry[];
   const best = useMemo(() => bestBag(all, rules, (e) => e.session?.session_id === tripId), [all, rules, tripId]);
   const word = rules.by === "length" ? "length" : "weight";
   const left = rules.count - bag.fish.length;
-  const next = bag.full ? `The next fish helps if it's over ${amount(bag.toBeat!, rules.by).replace(" ", "\u00a0")}.`
+  const next = bag.full ? `The next fish helps if it's over ${amount(bag.toBeat!, rules.by).replace(/ /g, "\u00a0")}.`
     : mine.length ? `${left} more to fill your bag` : `Your best ${rules.count} fish fill this bag`;
-  const out = [bag.unsized ? `${bag.unsized} without a ${word}` : null, bag.short ? `${bag.short} under ${rules.minIn} in` : null,
-    bag.unmeasured ? `${bag.unmeasured} counted, not measured` : null].filter(Boolean).join(" · ");
+  const out = [bag.unmeasured ? `${bag.unmeasured} not measured (counts)` : null,
+    bag.short ? `${bag.short} under ${rules.minIn} in` : null, bag.unsized ? `${bag.unsized} without a ${word}` : null].filter(Boolean).join(" · ");
   const notes = out || (mine.length > 1 ? `All ${mine.length} catches ${rules.by === "length" ? "measured" : "weighed"}` : null);
   const beat = !!best && bag.fish.length > 1 && bag.total > best.total + 1e-9;
   return (
     <section className="c2-fbag" aria-label="Your bag">
       <div className="c2-fbag__head">
         <strong className={bag.fish.length ? "" : "is-none"}>{bag.fish.length ? amount(bag.total, rules.by) : `No ${word}s yet`}</strong>
-        <span>{mine.length ? `${mine.length} fish` : ""}</span>
-        <button onClick={() => setFishSheet("bag")} aria-label={`Best ${rules.count}${rules.minIn ? `, ${rules.minIn} inch minimum` : ""}. Bag rules`}>Best {rules.count}<Chevron size={18} /></button>
+        <button onClick={() => setFishSheet("bag")} aria-label={`Best ${rules.count}${rules.minIn ? `, ${rules.minIn} inch minimum` : ""}. Bag rules`}>Best {rules.count}{rules.minIn ? ` · ${rules.minIn} in min` : ""}<Chevron size={18} /></button>
       </div>
       <ol className="c2-fbag__slots" style={{ gridTemplateColumns: `repeat(${rules.count}, minmax(0, 1fr))` }}>
         {Array.from({ length: rules.count }, (_, i) => bag.fish[i]).map((f, i) => (
-          <li key={i} className={f ? "" : "is-open"} aria-label={f ? amount(f.size, rules.by) : "Open"}>{f ? amount(f.size, rules.by).replace(/ (lb|in)$/, "") : "—"}</li>
+          <li key={i} className={f ? "" : "is-open"} aria-label={f ? amount(f.size, rules.by) : "Open"}>{f ? rules.by === "length" ? amount(f.size, "length").replace(/ in$/, "") : lbOzDash(f.size) : "—"}</li>
         ))}
       </ol>
       <p>{next}</p>

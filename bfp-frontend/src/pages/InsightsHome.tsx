@@ -9,6 +9,7 @@
 // stack; Back restores the page and scroll. Lake and date filters apply everywhere. History and
 // Journey are free; analysis is Pro (Kevin, Dec 31: "keep Journey free, sell the next decision").
 
+import { lbOz, lbOzTotal } from "@/lib/weight";
 import { inches, lengthOf, longest, sizeText } from "@/lib/bag";
 import { MediaBadge } from "@/features/highlights/CatchMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,7 +26,7 @@ import { lureDisplayName } from "@/data/lures";
 import { LureImage } from "@/features/lures/LureImage";
 import { useFishSessions } from "@/lib/insights/sessions";
 import {
-  DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, lbOz, leadFinding, outingUnit, countOutings, personalBest,
+  DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, leadFinding, outingUnit, countOutings, personalBest,
   readiness, scope, speciesRecords, totals, tripSummary, unitWord, weightOf, type Conditions, type DateRange, type Dim,
 } from "@/lib/insights/engine";
 import { nextMilestone, seasonOf, storyIn } from "@/lib/insights/journey";
@@ -34,7 +35,7 @@ import { tripOfCatch, useTrips } from "@/lib/insights/trips";
 import { PlanCatches, PlanComparisonsPage, TripRecap, TripsView } from "@/features/insights/TripViews";
 import { OneDayCheck, SimilarDaysPage } from "@/features/insights/SimilarDays";
 import type { Ctx, JournalFilter, SimilarQuery, Sub } from "@/features/insights/ctx";
-import { CatchWall, ScopeBar, SectionHead, Strip, lb, lbShort, longDate, lureId as toLureId } from "@/features/insights/parts";
+import { CatchWall, ScopeBar, SectionHead, Strip, longDate, lureId as toLureId } from "@/features/insights/parts";
 import { BestDayPage, LakePage, LakesPage, NumbersPage, RecordsPage } from "@/features/insights/StatsPages";
 import { PatternsView } from "@/features/insights/PatternsView";
 import { MatchConditions } from "@/features/insights/MatchConditions";
@@ -301,7 +302,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
       <SectionHead title="Your numbers" link="All catches" onLink={() => push({ kind: "numbers" })} />
       <Strip items={[
         { value: String(t.fish), label: "Fish" },
-        { value: t.weighed ? lb(t.totalLb) : "–", label: "Total lb" },
+        { value: t.weighed ? lbOzTotal(t.totalLb) : "–", label: "Total" },
         { value: String(t.lakes), label: t.lakes === 1 ? "Lake" : "Lakes" },
         { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
         { value: String(t.lures), label: t.lures === 1 ? "Lure" : "Lures" },
@@ -317,7 +318,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
               <button key={r.species} className="c2-ins__rec" onClick={() => setViewing(r.catch!)}>
                 <span className="c2-ins__recthumb">{photoOf(r.catch!) ? <img src={photoOf(r.catch!)!} alt="" /> : <Star size={22} />}</span>
                 <span className="c2-ins__rectext"><strong>{r.label}</strong><span>{longDate(r.catch!)}</span></span>
-                <span className="c2-ins__recw">{lbShort(weightOf(r.catch!)!)}</span>
+                <span className="c2-ins__recw">{lbOz(weightOf(r.catch!)!)}</span>
                 <Chevron size={18} color="var(--muted)" />
               </button>
             ))}
@@ -325,7 +326,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
               <button className="c2-ins__rec" onClick={() => push({ kind: "bestday" })}>
                 <span className="c2-ins__recthumb is-icon"><Star size={22} /></span>
                 <span className="c2-ins__rectext"><strong>Best day</strong></span>
-                <span className="c2-ins__recw is-soft">{lb(day.totalLb)} lb · {day.catches.length} fish</span>
+                <span className="c2-ins__recw is-soft">{lbOz(day.totalLb)} · {day.catches.length} fish</span>
                 <Chevron size={18} color="var(--muted)" />
               </button>
             )}

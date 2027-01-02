@@ -33,7 +33,7 @@ export function ClipEditor({ picked, context, photoTime, onCancel, onDone, initi
   picked: PickedVideo;
   /** Re-editing: start from the clip's current trim, cover and sound. */
   initial?: { trim: Trim; cover: number; audio: boolean } | null;
-  context?: string | null;          // "Largemouth · 3.2 lb · Dec 20"
+  context?: string | null;          // "Largemouth · 3 lb 3 oz · Dec 20"
   photoTime?: string | null;        // ISO time the catch photo was taken
   onCancel: () => void;
   onDone: (clip: EditedClip) => void;

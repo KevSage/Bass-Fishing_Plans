@@ -10,6 +10,7 @@
 
 import contoursSvg from "@/assets/lake-contours.svg?raw";
 import { inches } from "@/lib/bag";
+import { weightParts } from "@/lib/weight";
 
 export type CardFormat = "story" | "feed" | "square";
 export const CARD_FORMATS: { id: CardFormat; label: string; w: number; h: number; type: number; gap: number; bottom: number }[] = [
@@ -30,19 +31,18 @@ export type CardFacts = {
   air: number | null; windDir: string | null; wind: number | null; pressureIn: number | null; sky: string | null;
 };
 export type Condition = { kind: "air" | "wind" | "pressure" | "sky"; label: string; value: string };
-export type CardText = { big: string; unit: string | null; species: string | null; day: string; lake: string | null; conditions: Condition[] };
+export type CardText = { /** The headline: [6 lb][13 oz], [21½ in], or the fish itself when it was neither weighed nor measured. */ size: { n: string; u: string }[]; species: string | null; day: string; lake: string | null; conditions: Condition[] };
 
 /** The words on the card. Missing values are left out; a real zero stays. */
 export function cardText(f: CardFacts, showLake: boolean): CardText {
   const len = f.length ? inches(f.length).replace(/ in$/, "") : null;
-  const big = f.weight ? f.weight.toFixed(2) : len ?? f.species;
   const conditions: Condition[] = [];
   if (f.air != null) conditions.push({ kind: "air", label: "Air", value: `${Math.round(f.air)}°F` });
   if (f.wind != null) conditions.push({ kind: "wind", label: "Wind", value: [f.windDir, `${Math.round(f.wind)} mph`].filter(Boolean).join(" ") });
   if (f.pressureIn != null) conditions.push({ kind: "pressure", label: "Pressure", value: `${f.pressureIn.toFixed(2)} inHg` });
   if (f.sky) conditions.push({ kind: "sky", label: "Sky", value: f.sky[0].toUpperCase() + f.sky.slice(1) });
   return {
-    big, unit: f.weight ? "lb" : len ? "in" : null,
+    size: f.weight ? weightParts(f.weight) : len ? [{ n: len, u: "in" }] : [{ n: f.species, u: "" }],
     species: f.weight || len ? [f.species, f.weight && len ? `${len} in` : null].filter(Boolean).join(" · ") : null,
     day: f.day, lake: showLake ? f.lake : null, conditions,
   };
@@ -155,12 +155,23 @@ export function drawCard(c: HTMLCanvasElement, format: CardFormat, f: CardFacts,
   const inner = W - SIDE * 2;
 
   // ---- measure the words first: the photo gets whatever height is left
-  const unitGap = 16 * T;
+  const unitGap = 12 * T, pairGap = 28 * T;
   let recPx = 40 * T, recW = 0;
   if (f.record) { font(ctx, 700, recPx); recW = recPx * 1.3 + ctx.measureText(f.record).width + 34; }
-  const unitW = (px: number) => { if (!t.unit) return 0; font(ctx, 800, px * 0.56); return unitGap + ctx.measureText(t.unit).width; };
-  let bigPx = (t.unit ? 132 : 84) * T;
-  for (; bigPx > 60; bigPx -= 2) { const u = unitW(bigPx); font(ctx, 800, bigPx); if (ctx.measureText(t.big).width + u <= inner - recW) break; }
+  const sized = !!t.size[0].u;
+  /** The headline's width at this size; draws it too when given a baseline. */
+  const headline = (px: number, base?: number) => {
+    let x = 0;
+    t.size.forEach((q, i) => {
+      if (i) x += pairGap;
+      font(ctx, 800, px); if (base != null) ctx.fillText(q.n, SIDE - px * 0.04 + x, base); x += ctx.measureText(q.n).width;
+      if (!q.u) return;
+      font(ctx, 800, px * 0.5); x += unitGap; if (base != null) ctx.fillText(q.u, SIDE - px * 0.04 + x, base); x += ctx.measureText(q.u).width;
+    });
+    return x;
+  };
+  let bigPx = (sized ? 132 : 84) * T;
+  while (bigPx > 60 && headline(bigPx) > inner - recW) bigPx -= 2;
   const spPx = 50 * T, whenPx = 38 * T;
   font(ctx, 500, whenPx);
   const measure = (x: string) => ctx.measureText(x).width;
@@ -216,10 +227,7 @@ export function drawCard(c: HTMLCanvasElement, format: CardFormat, f: CardFacts,
 
   // ---- size, record, species, day and lake
   let y = top + heights.big;
-  font(ctx, 800, bigPx); ctx.fillStyle = "#fff";
-  ctx.fillText(t.big, SIDE - bigPx * 0.04, y);
-  const bw = ctx.measureText(t.big).width;
-  if (t.unit) { font(ctx, 800, bigPx * 0.56); ctx.fillText(t.unit, SIDE + bw + unitGap - bigPx * 0.04, y); }
+  ctx.fillStyle = "#fff"; headline(bigPx, y);
   if (f.record) {
     font(ctx, 700, recPx); ctx.fillStyle = GOLD;
     const rw = ctx.measureText(f.record).width, ry = y - (heights.big - recPx * CAP) / 2;

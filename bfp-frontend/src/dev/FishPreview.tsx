@@ -20,7 +20,7 @@ const LAKE = q.get("charted") === "hlc" ? { name: "Hard Labor Creek Reservoir", 
   : q.has("charted") ? { name: "Randy Poynter Lake", lat: 33.7456, lng: -83.9393 }
   : { name: "Hard Labor Creek Lake", lat: 33.6496, lng: -83.5892 };   // the state park's lake: no chart
 
-const SIZES: [number | undefined, number | undefined][] = [[2.5, 16.3], [3.25, 18.25], [undefined, 14.5], [4.5, 20], [1.25, 11.75], [2, 15], [3, 17.75]];
+const SIZES: [number | undefined, number | undefined][] = [[2.5, undefined], [3.25, 18.25], [undefined, 14.5], [4.5, 20], [1.25, 11.75], [2, 15], [3, 17.75]];
 function sampleFish(trip: string | null): CatchEntry[] {
   const one = (i: number, at: number, session: string, [weight, length]: [number | undefined, number | undefined]) => ({
     id: `${session}-${i}`, lakeId: null, lakeType: "known", lakeName: LAKE.name, lakeLat: LAKE.lat, lakeLng: LAKE.lng, catchLat: null, catchLng: null,

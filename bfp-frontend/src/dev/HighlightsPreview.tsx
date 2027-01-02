@@ -25,7 +25,7 @@ export default function HighlightsPreview() {
     return saved ? <div className="c2" style={{ padding: 20 }}>saved</div> : (
       <ClipEditor picked={{ path: "/dev-sample.mp4", webPath: "/dev-sample.mp4", duration: dur, width: 1920, height: 1080,
         capturedAt: "2026-12-20T15:00:00Z" }}
-        context="Largemouth · 3.2 lb · Chatterbait · Dec 20" photoTime="2026-12-20T15:00:06Z"
+        context="Largemouth · 3 lb 3 oz · Chatterbait · Dec 20" photoTime="2026-12-20T15:00:06Z"
         onCancel={() => setSaved(true)} onDone={() => setSaved(true)} />
     );
   }

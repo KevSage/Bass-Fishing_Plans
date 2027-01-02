@@ -11,6 +11,7 @@
 //                 few came on (Pro: analysis), recent catch photos.
 // Counts describe what was logged, never catch rates or effectiveness.
 
+import { lbOz } from "@/lib/weight";
 import { LureImage } from "@/features/lures/LureImage";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -318,10 +319,10 @@ export function CatchesBlock({ catches, onViewAll, onImport }: { catches: CatchE
         <div className="c2-tiles" data-swipe>
           {photos.map((c) => (
             <button key={c.id} className="c2-tile__img" style={{ aspectRatio: "1 / 1.05", position: "relative" }} onClick={onViewAll}
-              aria-label={`Catch${c.weight ? `, ${c.weight} lb` : ""}${c.caughtAt ? `, ${new Date(c.caughtAt).toLocaleDateString()}` : ""}`}>
+              aria-label={`Catch${c.weight ? `, ${lbOz(Number(c.weight))}` : ""}${c.caughtAt ? `, ${new Date(c.caughtAt).toLocaleDateString()}` : ""}`}>
               <img src={c.imageData || c.photoUrl} alt="" />
               <span className="c2-tile__tag">
-                {c.weight ? `${c.weight} lb · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
+                {c.weight ? `${lbOz(Number(c.weight))} · ` : ""}{c.caughtAt ? new Date(c.caughtAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : ""}
               </span>
             </button>
           ))}
