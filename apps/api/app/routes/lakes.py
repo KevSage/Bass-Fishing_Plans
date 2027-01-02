@@ -451,26 +451,12 @@ async def add_favorite(
 ) -> Dict:
     """
     Add a lake to user's favorites (plan rotation).
-    Free users limited to 1 favorite (home lake).
+    Saved lakes are unlimited on every account (Kevin, Jan 2 2027).
     """
     email = await verify_clerk_session(authorization)
 
     if request.lake_type not in ("known", "custom", "usgs"):
         raise HTTPException(status_code=400, detail="lake_type must be 'known', 'custom' or 'usgs'")
-
-    # Check free tier limit: 1 favorite max for non-Pro users
-    subscriber_store = SubscriberStore()
-    subscriber = subscriber_store.get(email)
-    # Beta (FREE_MODE): everyone saves freely, same as every other member feature
-    is_pro = os.getenv("FREE_MODE", "false").lower() == "true" or bool(subscriber and subscriber.active)
-
-    if not is_pro:
-        current_favorites = user_lake_store.list_by_user(email)
-        if len(current_favorites) >= 1:
-            raise HTTPException(
-                status_code=403,
-                detail="Free users can save 1 lake. Upgrade to Pro for unlimited saved lakes."
-            )
 
     # Verify lake exists
     if request.lake_type == "custom":

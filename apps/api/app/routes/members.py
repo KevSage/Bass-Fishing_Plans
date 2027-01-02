@@ -186,7 +186,9 @@ async def member_status(authorization: Optional[str] = Header(None)) -> Dict:
 
     # Default membership decision from stored flag
     # FREE_MODE: All authenticated users are treated as members with full access
-    is_member = True if FREE_MODE else bool(subscriber and subscriber.active)
+    from app.services.entitlements import is_pro
+    from app.services.free_plan import status_for
+    is_member = True if FREE_MODE else is_pro(email)
     has_subscription = True if FREE_MODE else (subscriber is not None)
 
     # If we have a Stripe subscription id, trust Stripe status (includes trialing)
@@ -229,6 +231,7 @@ async def member_status(authorization: Optional[str] = Header(None)) -> Dict:
         "plan_amount": None,
         # Free tier plan tracking
         "plans_generated": subscriber.plans_generated if subscriber else 0,
+        "free_plan": status_for(email),
     }
     
     # Fetch real Stripe subscription data if user has subscription

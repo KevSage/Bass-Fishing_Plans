@@ -214,7 +214,7 @@ async def mobile_apple_sign_in(request: AppleSignInRequest):
             # This happens if user deleted app data after first sign-in
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Account not found. Please go to Settings > Apple ID > Sign-In & Security > Apps Using Apple ID > Bass Clarity > Stop Using Apple ID, then try signing in again."
+                detail="Account not found. Please go to Settings > Apple ID > Sign-In & Security > Apps Using Apple ID > Clarity (it may be listed as Bass Clarity) > Stop Using Apple ID, then try signing in again."
             )
 
         # 6. Generate our internal JWT
@@ -233,6 +233,8 @@ async def mobile_apple_sign_in(request: AppleSignInRequest):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Apple identity token has expired.")
     except jwt.InvalidTokenError as e:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid Apple identity token: {e}.")
+    except HTTPException:
+        raise                       # our own message (e.g. how to sign in again), not "unexpected error"
     except Exception as e:
         print(f"[mobile_auth] Apple Sign-In error: {e}")
         raise HTTPException(
@@ -503,11 +505,13 @@ async def mobile_member_status(request: MobileStatusRequest, authorization: Opti
     4. entitlement_source="web" → honor active flag (Stripe handles expiry)
     """
     request.email = await authenticated_email(request.email, authorization, "status")
+    from app.services.free_plan import status_for
     # Check FREE_MODE environment variable
     free_mode = os.getenv("FREE_MODE", "false").lower() == "true"
 
     store = SubscriberStore()
     subscriber = store.get(request.email)
+    free_plan = status_for(request.email)   # the one free plan: available, building or used (with its token)
 
     if free_mode:
         # FREE_MODE: All authenticated users get full member access
@@ -525,6 +529,7 @@ async def mobile_member_status(request: MobileStatusRequest, authorization: Opti
             "plan_interval": "month",
             "plan_amount": 10,
             "plans_generated": subscriber.plans_generated if subscriber else 0,
+            "free_plan": free_plan,
             "entitlement_source": "free_mode",
         }
 
@@ -544,6 +549,7 @@ async def mobile_member_status(request: MobileStatusRequest, authorization: Opti
             "plan_interval": "month",
             "plan_amount": 10,
             "plans_generated": 0,
+            "free_plan": free_plan,
             "entitlement_source": None,
         }
 
@@ -579,6 +585,7 @@ async def mobile_member_status(request: MobileStatusRequest, authorization: Opti
         "plan_interval": "month",
         "plan_amount": 10,
         "plans_generated": subscriber.plans_generated,
+        "free_plan": free_plan,
         "subscription_expires_at": subscriber.subscription_expires_at,
         "entitlement_source": entitlement_source,
         "apple_environment": apple_status.get("apple_environment") if entitlement_source == "apple" else None,
@@ -719,31 +726,16 @@ class MobileAddFavoriteRequest(BaseModel):
 async def mobile_add_favorite(request: MobileAddFavoriteRequest, authorization: Optional[str] = Header(None)):
     """
     Add a lake to favorites for mobile app using email instead of JWT.
-    Free users limited to 1 favorite (home lake).
+    Saved lakes are unlimited on every account (Kevin, Jan 2 2027).
     """
     request.email = await authenticated_email(request.email, authorization, "add-favorite")
     from app.services.user_lakes import UserLakeStore
     from app.services.custom_lakes import CustomLakeStore
-    from app.services.subscribers import SubscriberStore
 
     if request.lake_type not in ("known", "custom", "usgs"):
         return {"success": False, "error": "lake_type must be 'known', 'custom' or 'usgs'"}
 
     user_lake_store = UserLakeStore()
-
-    # Check free tier limit: 1 favorite max for non-Pro users
-    subscriber_store = SubscriberStore()
-    subscriber = subscriber_store.get(request.email)
-    # Beta (FREE_MODE): everyone saves freely, same as every other member feature
-    is_pro = os.getenv("FREE_MODE", "false").lower() == "true" or bool(subscriber and subscriber.active)
-
-    if not is_pro:
-        current_favorites = user_lake_store.list_by_user(request.email)
-        if len(current_favorites) >= 1:
-            return {
-                "success": False,
-                "error": "Free users can save 1 lake. Upgrade to Pro for unlimited saved lakes."
-            }
 
     # Verify custom lake exists
     if request.lake_type == "custom":
