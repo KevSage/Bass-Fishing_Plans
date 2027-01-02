@@ -268,14 +268,16 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   ) : (
     <>
       {finding && isPro ? (
-        <section className="c2-ins__finding">
-          <div className="c2-lib__eyebrow">{scoped.length} fish · {outings} {unitWord(unit, outings)}</div>
-          <h2 className="c2-ins__headline">{finding.headline}</h2>
-          {finding.support && <p className="c2-detail__p">{finding.support}</p>}
-          <div className="c2-ins__findrow">
-            {finding.lure && <span className="c2-ins__findlure"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
-            <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={15} /></button>
-          </div>
+        <section>
+          <button className="c2-ins__journeycard" onClick={() => openPatterns(finding.dim, finding.group.key)}>
+            {finding.lure && <span className="c2-ins__journeythumb"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
+            <span className="c2-ins__journeytext">
+              <span className="c2-lib__eyebrow">Pattern</span>
+              <strong>{finding.headline}</strong>
+              {finding.support && <span>{finding.support}</span>}
+            </span>
+            <Chevron size={18} color="var(--muted)" />
+          </button>
           <OneDayCheck ctx={ctx} group={finding.group.catches} />
         </section>
       ) : (

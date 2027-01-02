@@ -252,23 +252,25 @@ export function findingFor(entries: CatchEntry[], dim: Dim, g: Group): Finding {
   const of = `${g.count} of ${n} fish${n < entries.length && dim === "water" ? " with a water reading" : ""}`;
   const lureTop = top(g.catches, "lure");
   const colorTop = top(g.catches, "color");
-  const span = `${g.outings} ${unitWord(unit, g.outings)}`;
+  // Spread over how many outings, so one hot day is never mistaken for a pattern
+  const spread = `They came from ${g.outings} different ${unitWord(unit, g.outings)}.`;
+  const byLure = lureTop && lureTop.count >= 2 ? ` The ${lureTop.label.toLowerCase()} caught ${lureTop.count} of them.` : "";
   let headline: string, support: string | null = null;
   let lure: Finding["lure"] = lureTop ? { key: lureTop.key, label: lureTop.label } : null;
   if (dim === "water") {
     headline = `${of} came in ${g.label} water.`;
-    support = `You caught fish in this range on ${span}.` + (lureTop && lureTop.count >= 2 ? ` The ${lureTop.label.toLowerCase()} accounted for ${lureTop.count} of those ${g.count}.` : "");
+    support = spread + byLure;
   } else if (dim === "lure") {
     headline = `${of} came on ${article(g.label)} ${g.label.toLowerCase()}.`;
-    support = `Those ${g.count} catches span ${span}.` + (colorTop && colorTop.count >= 2 ? ` You used ${colorTop.label.toLowerCase()} for ${colorTop.count} of them.` : "");
+    support = spread + (colorTop && colorTop.count >= 2 ? ` ${colorTop.label} caught ${colorTop.count} of them.` : "");
     lure = { key: g.key, label: g.label, color: colorTop?.label ?? null };
   } else if (dim === "time") {
     const band = TIME_BANDS.find((b) => b.label === g.label);
     headline = `${of} came ${band?.phrase ?? g.label}.`;
-    support = `Across ${span}.` + (lureTop && lureTop.count >= 2 ? ` The ${lureTop.label.toLowerCase()} caught ${lureTop.count} of them.` : "");
+    support = spread + byLure;
   } else {
     headline = `${of} came on ${g.label.toLowerCase()}.`;
-    support = `Across ${span}.` + (lureTop && lureTop.count >= 2 ? ` Mostly on the ${lureTop.label.toLowerCase()} (${lureTop.count}).` : "");
+    support = spread + byLure;
   }
   return { dim, group: g, eligibleCount: n, total: entries.length, unit, headline, support, lure };
 }

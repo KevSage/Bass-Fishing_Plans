@@ -1374,14 +1374,9 @@ button.c2-acct-group.c2-acct-row { margin-top: 12px; padding: 8px 14px; }
 .c2-ins__finding { margin-top: 6px; }
 .c2-ins__finding .c2-lib__eyebrow { margin: 14px 0 6px; }
 .c2-ins__headline { margin: 0 0 8px; font-size: var(--fs-title2); font-weight: var(--fw-bold); letter-spacing: var(--ls-title); line-height: var(--lh-tight); }
-/* On Overview it's one finding among many, so it reads as a fact, not the page's headline (Kevin, Jan 1 2027) */
+/* Overview without a pattern yet. A found one is a card like the one-day check under it: no louder (Kevin, Jan 1 2027) */
 .c2-ins__finding .c2-ins__headline { margin-bottom: 4px; font-size: var(--fs-headline); font-weight: var(--fw-semi); letter-spacing: normal; line-height: var(--lh-head); }
 .c2-ins__finding > .c2-detail__p { font-size: var(--fs-subhead); color: var(--muted); }
-.c2-ins__findrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.c2-ins__findlure { display: block; width: 52%; aspect-ratio: 2 / 1; overflow: hidden;
-  -webkit-mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 50%, transparent 100%); mask-image: radial-gradient(ellipse 70% 68% at 50% 50%, #000 50%, transparent 100%); }
-.c2-ins__findlure > * { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; display: block; }
-.c2-ins__seepatterns { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; min-height: 44px; color: var(--lib-accent); font-size: var(--fs-subhead); font-weight: var(--fw-semi); }
 .c2-ins__strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 4px; }
 .c2-ins__strip button { aspect-ratio: 1; border-radius: 12px; overflow: hidden; }
 .c2-ins__strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
