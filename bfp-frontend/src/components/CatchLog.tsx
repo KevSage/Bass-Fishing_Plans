@@ -96,7 +96,9 @@ import { LocationSearch } from "@/components/LocationSearch";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 // IMPORT FORM DRAFT UTILITIES
 import { saveCatchFormDraft, loadCatchFormDraft, loadCatchFormDraftAsync, clearCatchFormDraft } from "@/lib/form-draft";
-import { bestFive, inches, isBest, lengthOf, sizeText } from "@/lib/bag";
+import { bestFive, getBagRules, inches, isBest, lengthOf, sizeText } from "@/lib/bag";
+import { raiseAlert } from "@/lib/alerts";
+import { catchAlert } from "@/lib/catch-alert";
 // IMPORT NAVIGATION
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -558,6 +560,25 @@ function setGlobalEntries(entries: CatchEntry[] | null) {
   globalEntriesAccount = getAccount();
 }
 
+// Every screen has its own useCatchLog, and the camera saves through another one. A change in any of
+// them reaches them all: a fish logged from Fish mode's camera used to be missing from that trip's
+// Catches, bag and map until the list was fetched again (found Jan 1 2027).
+const entryListeners = new Set<(entries: CatchEntry[]) => void>();
+function shareEntries(entries: CatchEntry[]) {
+  setGlobalEntries(entries);
+  entryListeners.forEach((l) => l(entries));
+}
+/** Saved since a list request went out: its answer can't know about them yet. */
+let justAdded: { entry: CatchEntry; at: number }[] = [];
+function addToAll(entry: CatchEntry, mine: CatchEntry[]): CatchEntry[] {
+  const before = currentGlobalEntries() || mine;
+  const next = [entry, ...before.filter((e) => e.id !== entry.id)];
+  justAdded = [...justAdded.filter((x) => Date.now() - x.at < 120_000), { entry, at: Date.now() }];
+  shareEntries(next);
+  raiseAlert(catchAlert(entry, before, getBagRules()));
+  return next;
+}
+
 /** The in-memory list, only if it belongs to the signed-in account. */
 function currentGlobalEntries(): CatchEntry[] | null {
   return globalEntriesAccount === getAccount() ? globalEntriesCache : null;
@@ -569,6 +590,7 @@ function currentGlobalEntries(): CatchEntry[] | null {
 onAccountChange((next, previous) => {
   globalEntriesCache = null;
   globalEntriesAccount = null;
+  justAdded = [];
   if (!next && previous) removeScoped(API_CACHE_KEY, previous);
 });
 
@@ -713,6 +735,18 @@ export function useCatchLog(
 
   const getOfflineCatches = useCallback((): CatchEntry[] => readOfflineCatches(), []);
 
+  // Another screen saved, changed or removed a catch
+  useEffect(() => {
+    const on = (entries: CatchEntry[]) => {
+      setState((s) => (s.entries === entries ? s : { ...s, entries }));
+      setEntriesVersion((v) => v + 1);
+    };
+    entryListeners.add(on);
+    const now = currentGlobalEntries();      // it may have happened between the first render and now
+    if (now) setState((s) => (s.entries === now ? s : { ...s, entries: now }));
+    return () => { entryListeners.delete(on); };
+  }, []);
+
   const fetchCatches = useCallback(async () => {
     if (state.entries.length === 0) setIsLoading(true);
     setError(null);
@@ -720,6 +754,7 @@ export function useCatchLog(
       let apiEntries: CatchEntry[] = [];
       let fetchedOk = false;           // the server answered (an empty list is a real answer)
       const fetchAccount = getAccount();
+      const askedAt = Date.now();
 
       const isNative = isNativePlatform();
       const hasNativeAuth = !!(nativeAuth.userEmail && nativeAuth.userId);
@@ -773,12 +808,16 @@ export function useCatchLog(
       // (these might be entries that were created but not yet synced)
       const apiIds = new Set(apiEntries.map(e => e.id));
       const offlineIds = new Set(trulyOffline.map(e => e.id));
-      const localOnlyEntries = state.entries.filter(e =>
+      const known = currentGlobalEntries() || state.entries;
+      const localOnlyEntries = known.filter(e =>
         !apiIds.has(e.id) && !offlineIds.has(e.id) && e.id.startsWith('offline-')
+        && !isOnServer(e, apiEntries)      // it has synced: keeping it would show and send it twice
       );
 
       // Preserve demo catches (source: "demo") - these are for App Store screenshots
-      const demoEntries = state.entries.filter(e => e.source === "demo");
+      const demoEntries = known.filter(e => e.source === "demo");
+      // Saved while this request was out
+      const newer = justAdded.filter((x) => x.at >= askedAt && !apiIds.has(x.entry.id) && !x.entry.id.startsWith("offline-")).map((x) => x.entry);
 
       // If we found local-only entries, add them to offline storage
       if (localOnlyEntries.length > 0) {
@@ -795,9 +834,9 @@ export function useCatchLog(
         return;
       }
 
-      const mergedEntries = [...demoEntries, ...localOnlyEntries, ...trulyOffline, ...apiEntries];
+      const mergedEntries = [...newer, ...demoEntries, ...localOnlyEntries, ...trulyOffline, ...apiEntries];
       console.log('[CatchLog] FETCH COMPLETE - apiEntries:', apiEntries.length, 'trulyOffline:', trulyOffline.length, 'localOnly:', localOnlyEntries.length, 'demo:', demoEntries.length, 'merged:', mergedEntries.length);
-      setGlobalEntries(mergedEntries);
+      shareEntries(mergedEntries);
 
       // Only update the offline copy when the server actually answered
       if (fetchedOk) {
@@ -1188,8 +1227,7 @@ export function useCatchLog(
         const savedEntry = { ...newEntry, id: response.catch_id };
         catchSaved(newEntry.clientId, response.catch_id);   // clips attached in the form follow
         if (newEntry.session) recordCatch(response.catch_id); // session event (catch also carries session_id)
-        const newEntries = [savedEntry, ...state.entries];
-        setGlobalEntries(newEntries);
+        const newEntries = addToAll(savedEntry, state.entries);
         setState((s) => ({
           ...s,
           entries: newEntries,
@@ -1208,7 +1246,7 @@ export function useCatchLog(
         try {
           const currentOffline = getOfflineCatches();
           writeOfflineCatches([offlineEntry, ...currentOffline]);
-          const newEntries = [offlineEntry, ...state.entries];
+          const newEntries = addToAll(offlineEntry, state.entries);
           setState((s) => ({
             ...s,
             entries: newEntries,
@@ -1251,7 +1289,7 @@ export function useCatchLog(
       const updatedEntries = currentEntries.map((c) =>
         c.id === id ? { ...c, ...updates } : c,
       );
-      setGlobalEntries(updatedEntries);
+      shareEntries(updatedEntries);
 
       const updatedEntry = updatedEntries.find((c) => c.id === id);
       console.log("[CatchLog] Optimistic update applied:", {
@@ -1330,7 +1368,7 @@ export function useCatchLog(
       // Use globalEntriesCache to avoid stale closure issues
       const currentEntries = currentGlobalEntries() || state.entries;
       const remaining = currentEntries.filter((c) => c.id !== id);
-      setGlobalEntries(remaining);
+      shareEntries(remaining);
       setState((s) => ({
         ...s,
         entries: remaining,
@@ -1536,9 +1574,10 @@ export function CatchLogModal(props: CatchLogModalProps) {
                   return null;
                 } else {
                   const result = await addCatch(data as Omit<CatchEntry, "id" | "createdAt">);
+                  if (!result) return null;            // not saved anywhere: the form stays, and says so
                   if (!selectedEntry?.id) onDraftDone?.();
                   if (disableListView) close();
-                  else if (result) setJustSaved(result);
+                  else setJustSaved(result);
                   return result;
                 }
               }}
@@ -2947,6 +2986,7 @@ export function CatchFormView({
       }
       // Await the actual save - this is the key fix!
       const result = await onSave(data);
+      if (!result && !entry?.id) { setNotSaved(true); return; }
       queueFormClips();
       console.log('[CatchForm] Save completed:', result ? 'success' : 'offline');
     } catch (e) {
@@ -2979,7 +3019,8 @@ export function CatchFormView({
       if (lure || color || species) {
         saveLastCatchDefaults(lure, color, species);
       }
-      await onSave(fallbackData);
+      const result = await onSave(fallbackData);
+      if (!result && !entry?.id) { setNotSaved(true); return; }
       queueFormClips();
     } finally {
       // Always reset saving state
@@ -2988,6 +3029,7 @@ export function CatchFormView({
     }
   };
 
+  const [notSaved, setNotSaved] = useState(false);
   const canSubmit = lure && activeLake && !isResolving && !isUploading;
   const [showMore, setShowMore] = useState(false);
   const [detailsPage, setDetailsPage] = useState(false);
@@ -3237,6 +3279,7 @@ export function CatchFormView({
         <p className="c2-cform__nopin">No location: this catch won't appear on the map.{" "}
           <button type="button" className="c2-cdx__link" onClick={() => { setShowMore(true); setDetailsPage(true); }}>Set on map</button></p>
       )}
+      {notSaved && <p className="c2-cform__failed" role="alert"><strong>Couldn't save this catch</strong>Your phone is out of storage. Free some space, then save again. Nothing here is lost while this stays open.</p>}
       <button type="button" className="c2-btn c2-ins__primary c2-cform__save" onClick={handleSubmit} disabled={!canSubmit}>
         {isUploading ? "Uploading photo…" : isResolving ? "Checking the lake…" : isEditing ? "Save changes" : "Save catch"}
       </button>

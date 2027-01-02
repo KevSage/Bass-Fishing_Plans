@@ -9,6 +9,7 @@
 import { safeTop } from "@/lib/safe-area";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { stops, type Detent, type Stops } from "@/lib/sheet-snap";
+import { AlertRow, useAlertHost } from "@/components/alerts/AlertRow";
 import { useSheetDrag } from "@/lib/use-sheet-drag";
 
 // The tab bar's Fish orb rises ~20 px above the bar: keep the collapsed drawer's content clear of it
@@ -16,7 +17,9 @@ const ORB_CLEARANCE = 22;
 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export function LakeSheet({ detent, onDetent, header, children, label, onVisibleTop }: {
+export function LakeSheet({ detent, onDetent, header, children, label, onVisibleTop, onCatch }: {
+  /** Opens the fish an alert is about. */
+  onCatch?: (ref: string) => void;
   detent: Detent;
   onDetent: (d: Detent) => void;
   header: ReactNode;            // always visible: sets the collapsed height
@@ -30,13 +33,21 @@ export function LakeSheet({ detent, onDetent, header, children, label, onVisible
   const head = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [s, setS] = useState<Stops | null>(null);
+  // First line under the handle (board 24g). The drawer doesn't move for it: the conditions give up their place
+  const alertEl = useRef<HTMLDivElement>(null);
+  const alert = useAlertHost();
+  const up = useRef(false);
+  up.current = !!alert;
+  const sized = useRef(0);      // the height the stops were measured for
 
   // Stops from the container and the header's real height (content and safe areas set them)
   useLayoutEffect(() => {
     const measure = () => {
       const h = box.current?.clientHeight || 0;
-      const hh = head.current?.offsetHeight || 0;
+      if (up.current && sized.current === h) return;
+      const hh = (head.current?.offsetHeight || 0) - (alertEl.current?.offsetHeight || 0);
       if (!h || !hh) return;
+      sized.current = h;
       const st = stops(h, hh + 24 + ORB_CLEARANCE, { top: safeTop() + 8 });   // expanded stops below the status bar
       // Middle: just tall enough to show everything up to the marked element (the fishing
       // actions); the rest of the screen goes to the map.
@@ -81,7 +92,7 @@ export function LakeSheet({ detent, onDetent, header, children, label, onVisible
         ref={sheet}
         role="region"
         aria-label={label}
-        className="c2-sheet2"
+        className={`c2-sheet2${alert ? " has-alert" : ""}`}
         data-detent={detent}
         style={{
           transform: y == null ? "translateY(100%)" : `translateY(${Math.round(y)}px)`,
@@ -95,7 +106,10 @@ export function LakeSheet({ detent, onDetent, header, children, label, onVisible
           aria-label={detent === "expanded" ? "Collapse lake details" : "Show more lake details"}
           aria-expanded={detent !== "collapsed"}
         />
-        <div ref={head} className="c2-sheet2__head">{header}</div>
+        <div ref={head} className="c2-sheet2__head">
+          <div ref={alertEl}>{alert && <AlertRow a={alert} onCatch={onCatch} />}</div>
+          {header}
+        </div>
         <div
           ref={scroller}
           className="c2-sheet2__body"

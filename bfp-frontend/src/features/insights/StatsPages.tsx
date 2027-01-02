@@ -12,7 +12,7 @@ import {
 import { LureImage } from "@/features/lures/LureImage";
 import { lureDisplayName } from "@/data/lures";
 import { bestDay, lakeStats, shares, speciesRecords, totals, unitWord, weightOf } from "@/lib/insights/engine";
-import { amount, bestBag, DEFAULT_RULES, inches, lengthOf, longestRecords } from "@/lib/bag";
+import { amount, bestBag, inches, lengthOf, longestRecords, useBagRules } from "@/lib/bag";
 import { Chevron, Star } from "@/design/icons";
 
 const BarsIcon = () => (
@@ -94,8 +94,9 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
   const recs = speciesRecords(ctx.scoped);
   const allTime = useMemo(() => speciesRecords(ctx.entries), [ctx.entries]);
   const day = bestDay(ctx.scoped);
+  const rules = useBagRules();      // the ones you set in Fish mode
   const long = useMemo(() => longestRecords(ctx.scoped), [ctx.scoped]);
-  const bags = useMemo(() => (["weight", "length"] as const).map((by) => ({ by, b: bestBag(ctx.scoped, { ...DEFAULT_RULES, by }) })).filter((x) => x.b), [ctx.scoped]);
+  const bags = useMemo(() => (["weight", "length"] as const).map((by) => ({ by, b: bestBag(ctx.scoped, { ...rules, by }) })).filter((x) => x.b), [ctx.scoped, rules]);
   const lead = recs.find((r) => r.catch) ?? null;
   const label = (s: string) => {
     const r = recs.find((x) => x.species === s)!;
@@ -155,15 +156,16 @@ export function RecordsPage({ ctx }: { ctx: Ctx }) {
       )}
       {bags.length > 0 && (
         <>
-          <h2 className="c2-detail__h2" style={{ marginTop: 22 }}>Best bag</h2>
-          <p className="c2-fsheet__meta">Your best five from one day on one water. Inches round down to the quarter, as tournaments score them.</p>
+          <div className="c2-row-between" style={{ marginTop: 22, alignItems: "baseline" }}><h2 className="c2-detail__h2" style={{ margin: 0 }}>Best bag</h2><span className="c2-ins__bagrules">Best {rules.count}{rules.minIn ? ` · ${rules.minIn} in min` : ""}</span></div>
+          <p className="c2-fsheet__meta">{({ 3: "Three", 5: "Five", 7: "Seven" } as Record<number, string>)[rules.count]} fish from one day on one lake</p>
           <div className="c2-ins__recs">
             {bags.map(({ by, b }) => (
-              <div key={by} className="c2-ins__rec">
+              <button key={by} className="c2-ins__rec" onClick={() => ctx.openJournal({ label: `${by === "weight" ? "Heaviest" : "Longest"} bag`, ids: b!.fish.map((f) => f.id) })}>
                 <span className="c2-ins__rectext"><strong>{by === "weight" ? "Heaviest" : "Longest"}</strong>
-                  <span>{[dateOf(b!.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), b!.lake, `${b!.fish.length} fish`].filter(Boolean).join(" · ")}</span></span>
+                  <span>{[b!.lake, dateOf(b!.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }), b!.fish.length < rules.count ? `${b!.fish.length} fish` : null].filter(Boolean).join(" · ")}</span></span>
                 <span className="c2-ins__recw">{amount(b!.total, by)}</span>
-              </div>
+                <Chevron size={18} color="var(--muted)" />
+              </button>
             ))}
           </div>
         </>

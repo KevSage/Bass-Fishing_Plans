@@ -54,6 +54,8 @@ export type Bag<T> = {
   /** With a full bag: the next fish has to be bigger than this to help. */
   toBeat: number | null;
   unsized: number;                      // no weight (or length) on the catch
+  /** In the bag by weight with a minimum set, but never measured: counted, and said so (Kevin, Jan 1). */
+  unmeasured: number;
   short: number;                        // measured under the minimum
 };
 
@@ -69,7 +71,8 @@ export function bagOf<T extends Sized>(list: T[], rules: BagRules): Bag<T> {
   fish.sort((a, b) => b.size - a.size);
   const best = fish.slice(0, rules.count);
   const full = best.length >= rules.count;
-  return { fish: best, total: best.reduce((t, f) => t + f.size, 0), full, toBeat: full ? best[best.length - 1].size : null, unsized, short };
+  return { fish: best, total: best.reduce((t, f) => t + f.size, 0), full, toBeat: full ? best[best.length - 1].size : null, unsized, short,
+    unmeasured: rules.minIn > 0 && rules.by === "weight" ? best.filter((f) => lengthOf(f.entry) == null).length : 0 };
 }
 
 /** "14.25 lb" / "71¼ in" for the best five, or null when nothing was weighed or measured. */
@@ -78,13 +81,15 @@ export function bestFive(list: Sized[], by: BagBy, count = 5): string | null {
   return b.fish.length ? amount(b.total, by) : null;
 }
 
+/** One local day on one water: what a bag is made of. */
+export const bagDay = (e: CatchEntry) => `${localDateKey(e.caughtAt)}|${(e.lakeKey || e.lakeName || "").trim().toLowerCase()}`;
 export type BestBag = { total: number; fish: CatchEntry[]; date: string; lake: string | null };
 /** Your best bag: one day on one water, at least two fish. The earlier day wins a tie. */
 export function bestBag(entries: CatchEntry[], rules: BagRules, skip?: (e: CatchEntry) => boolean): BestBag | null {
   const days = new Map<string, CatchEntry[]>();
   for (const e of new Map(entries.map((x) => [x.id, x])).values()) {
     if (skip?.(e)) continue;
-    const k = `${localDateKey(e.caughtAt)}|${(e.lakeKey || e.lakeName || "").trim().toLowerCase()}`;
+    const k = bagDay(e);
     days.set(k, [...(days.get(k) || []), e]);
   }
   let best: BestBag | null = null;

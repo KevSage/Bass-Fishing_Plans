@@ -2878,7 +2878,7 @@ export function Members() {
       )}
 
       {/* FINDER SESSION (instruments / hybrid / map) */}
-      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} catches={catchLog.entries} onCatchLog={() => catchLog.open()} />
+      <FinderOverlay map={mapRef.current} mapReady={mapReady} onOpenOverview={() => setShowWeather(true)} dock={fishDock} catches={catchLog.entries} onOpenCatch={(e) => catchLog.showDetail(e)} onCatchLog={() => catchLog.open()} />
 
       {/* A catch pin: compact media card first, Open catch for the full card (media boards 22–23) */}
       {pinCatch && !catchLog.isOpen && (

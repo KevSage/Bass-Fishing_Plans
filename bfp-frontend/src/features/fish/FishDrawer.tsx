@@ -5,11 +5,14 @@
 // the next cast. Everything else (Spots, a spot, the plan, trip controls…) renders in here through
 // FishSheetFrame, one at a time; its X or a pull down goes back to where it was opened from.
 // Heights follow the content, so the map keeps whatever the drawer doesn't need.
+// An alert takes the first line and never moves the drawer: what's marked c2-fd__yield (the lure row, a
+// nearby spot, the bag's quieter lines) gives up its place until the alert has gone.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Detent, Stops } from "@/lib/sheet-snap";
 import { useSheetDrag } from "@/lib/use-sheet-drag";
 import { useKeyboardInset } from "@/components/waypoints/useKeyboardInset";
+import { AlertRow, useAlertHost } from "@/components/alerts/AlertRow";
 import { setHosts, setMapBottom, setRest, topFrame, useFishUi } from "./fish-ui";
 
 const HANDLE = 22;
@@ -19,7 +22,11 @@ const MIDDLE_MAX = 0.72;     // the middle stop never takes more than this much 
 
 const reduced = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export function FishDrawer({ head, peek, body }: {
+export function FishDrawer({ head, peek, body, guiding = false, onCatch }: {
+  /** The Cast Guide is running: collapsed, an alert and the guide share the height the two lines had. */
+  guiding?: boolean;
+  /** Opens the fish an alert is about. */
+  onCatch?: (ref: string) => void;
   /** Now's first line: always visible. */
   head: ReactNode;
   /** Shown under the head only while collapsed (the lure row), in place of the body. */
@@ -29,6 +36,7 @@ export function FishDrawer({ head, peek, body }: {
 }) {
   const ui = useFishUi();
   const top = topFrame(ui.frames);
+  const alert = useAlertHost();
   const kb = useKeyboardInset();
   const box = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLElement>(null);
@@ -39,6 +47,8 @@ export function FishDrawer({ head, peek, body }: {
   const [frameHost, setFrameHost] = useState<HTMLDivElement | null>(null);
   const [guideHost, setGuideHost] = useState<HTMLDivElement | null>(null);
   const [stops, setStops] = useState<Stops | null>(null);
+  const [headH, setHeadH] = useState(0);
+  const quiet = useRef(new Map<string, Stops>());      // each view's stops with no alert up, by the space there was
   const nowMiddle = useRef<number | null>(null);      // Now's height to the end of the middle rows, and in full
   const nowFull = useRef<number | null>(null);
 
@@ -66,11 +76,16 @@ export function FishDrawer({ head, peek, body }: {
   const expandedNow = !top && !!stops && (drag != null ? drag < (stops.expanded + stops.middle) / 2 : detent === "expanded");
 
   const key = `${top?.id ?? "now"}:${expandedNow}`;
+  const alertUp = alert ? (alert.kind === "failed" ? "stays" : "brief") : null;
   useLayoutEffect(() => {
     const measure = () => {
       const H = box.current?.clientHeight || 0;
       const hh = headEl.current?.offsetHeight || 0;
       if (!H) return;
+      setHeadH(hh);
+      // Same view, same screen: the alert fits into the height there is
+      const size = `${key}:${H}`;
+      const was = alertUp ? quiet.current.get(size) : undefined;
       const at = (visible: number) => Math.round(Math.max(TOP_GAP, H - visible));
       const middleCap = H * MIDDLE_MAX;
       let st: Stops;
@@ -93,6 +108,9 @@ export function FishDrawer({ head, peek, body }: {
           expanded: nowFull.current ? at(HANDLE + hh + nowFull.current + CLEAR) : TOP_GAP,   // no empty space under the last row
         };
       }
+      if (!alertUp) quiet.current.set(size, st);
+      // A failure stays, so it may never push what matters under the dock: room is added only when it's short
+      else if (was) st = alertUp === "brief" ? was : { collapsed: Math.min(was.collapsed, st.collapsed), middle: Math.min(was.middle, st.middle), expanded: Math.min(was.expanded, st.expanded) };
       setStops((p) => (p && p.collapsed === st.collapsed && p.middle === st.middle && p.expanded === st.expanded ? p : st));
     };
     measure();
@@ -100,7 +118,7 @@ export function FishDrawer({ head, peek, body }: {
     for (const el of [box.current, headEl.current, peekEl.current, nowEl.current, frameHost]) if (el) ro?.observe(el);
     window.addEventListener("resize", measure);
     return () => { ro?.disconnect(); window.removeEventListener("resize", measure); };
-  }, [key, frameHost]);
+  }, [key, frameHost, alertUp]);
 
   const rest = stops ? stops[detent] : null;
 
@@ -140,21 +158,22 @@ export function FishDrawer({ head, peek, body }: {
   const next: Detent = detent === "collapsed" ? "middle" : detent === "middle" ? "expanded" : top ? "middle" : "collapsed";
   return (
     <div ref={box} className="c2 c2-fd-box" onScroll={(e) => { if (e.target === box.current) box.current.scrollTop = 0; }} style={kb > 0 ? { bottom: kb } : undefined}>
-      <section ref={sheet} className={`c2-fd${drag != null ? " is-dragging" : ""}`} data-detent={detent} aria-label="Fishing"
+      <section ref={sheet} className={`c2-fd${drag != null ? " is-dragging" : ""}${alert ? " has-alert" : ""}${guiding && !top ? " is-guiding" : ""}`} data-detent={detent} aria-label="Fishing"
         style={{ transform: y == null ? "translateY(100%)" : `translateY(${Math.round(y)}px)`,
           transition: drag != null || reduced() ? "none" : undefined }}>
         <button className="c2-fd__handle" onClick={() => setDetent(next)} onMouseDown={onMouseDown}
           aria-label={detent === "expanded" ? "Collapse" : "Expand"} aria-expanded={detent === "expanded"} />
         <div ref={headEl} className="c2-fd__head">
+          {alert && <AlertRow a={alert} onCatch={onCatch} />}
           <div ref={setGuideHost} className="c2-fd__guide" />
           {!top && head}
         </div>
         <div ref={scroller} className="c2-fd__body"
-          style={{ height: detent === "expanded" && stops ? `calc(100% - ${stops.expanded + HANDLE + (headEl.current?.offsetHeight || 0)}px)` : undefined,
+          style={{ height: detent === "expanded" && stops ? `calc(100% - ${stops.expanded + HANDLE + headH}px)` : undefined,
             overflowY: detent === "expanded" && drag == null ? "auto" : "hidden" }}>
           {!top && (
             <>
-              <div ref={peekEl} className="c2-fd__peek" aria-hidden={open > 0.5}
+              <div ref={peekEl} className="c2-fd__peek c2-fd__yield" aria-hidden={open > 0.5}
                 style={{ opacity: 1 - open, visibility: open >= 1 ? "hidden" : undefined, pointerEvents: open > 0.5 ? "none" : undefined }}>{peek}</div>
               <div ref={nowEl} className="c2-fd__now" aria-hidden={open < 0.5}
                 style={{ opacity: open, visibility: open <= 0 ? "hidden" : undefined }}>{body(expandedNow)}</div>

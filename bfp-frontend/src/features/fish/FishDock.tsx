@@ -12,8 +12,10 @@ import { useSession } from "@/lib/session/useSession";
 import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { bandLabel, setDepthBand, useDepthBand } from "@/lib/depth-band";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
-import { amount, BAG_COUNTS, BAG_MINIMUMS, bagOf, bestBag, setBagRules, sizeText, useBagRules, type BagBy } from "@/lib/bag";
-import { Camera, Chevron, FishIcon, Flag, Frame, Heading, Layers, Pin, Plus, Sliders } from "@/design/icons";
+import { raiseAlert } from "@/lib/alerts";
+import { amount, BAG_COUNTS, BAG_MINIMUMS, bagOf, bestBag, lengthOf, setBagRules, sizeText, useBagRules, type BagBy } from "@/lib/bag";
+import { weightOf } from "@/lib/insights/engine";
+import { Camera, Chevron, FishIcon, Flag, Frame, Heading, Layers, Pin, Plus, Ruler, Sliders } from "@/design/icons";
 import { LureImage } from "@/features/lures/LureImage";
 import { LURE_CATALOG } from "@/data/lures";
 import { cap, lureId } from "@/features/plans/plan-view";
@@ -46,12 +48,6 @@ const TABS: { id: FishTab; label: string; icon: ReactNode }[] = [
 export function FishDock({ map, onCamera, catches, onOpenCatch, onCatchLog, devPro = false }: Props) {
   const ui = useFishUi();
   const s = useSession();
-  const [notice, setNotice] = useState<string | null>(null);
-  const say = (t: string | null) => {
-    if (!t) return;
-    setNotice(t);
-    window.setTimeout(() => setNotice((n) => (n === t ? null : n)), 3500);
-  };
 
   // Mapbox's own zoom/locate buttons hide while Fish mode is up
   useEffect(() => {
@@ -66,18 +62,17 @@ export function FishDock({ map, onCamera, catches, onOpenCatch, onCatchLog, devP
   );
   return (
     <div className="c2 c2-fish">
-      {notice && <div className="c2-fish-notice" role="status">{notice}</div>}
       <nav className="c2-fish-dock" aria-label="Fishing">
         {TABS.slice(0, 2).map(tab)}
         <button className="c2-fish-dock__shutter" aria-label="Camera: log a catch"
-          onClick={() => (s.preview ? say("A preview doesn't record catches. Start a trip to log one.") : onCamera())}>
+          onClick={() => (s.preview ? raiseAlert({ id: "preview", kind: "blocked", title: "Preview can't log catches", sub: "Start a trip to log a fish." }) : onCamera())}>
           <i><Camera size={28} /></i><span>Camera</span>
         </button>
         {TABS.slice(2).map(tab)}
       </nav>
 
       {ui.tab === "catches" && <CatchesView catches={catches} onCamera={onCamera} onOpen={onOpenCatch} onAll={onCatchLog} />}
-      {ui.tab === "tools" && <ToolsView onFit={() => { setFishTab("now"); say(fitLake(map)); }} />}
+      {ui.tab === "tools" && <ToolsView onFit={() => { setFishTab("now"); const t = fitLake(map); if (t) raiseAlert({ id: "fit", kind: "blocked", title: t }); }} />}
       {ui.sheet === "style" && <StyleSheet map={map} />}
       {ui.sheet === "bag" && <BagRulesSheet />}
       {ui.sheet === "plan" && <FishPlanSheet onClose={() => setFishSheet(null)} devPro={devPro} />}
@@ -85,88 +80,117 @@ export function FishDock({ map, onCamera, catches, onOpenCatch, onCatchLog, devP
   );
 }
 
-// ---------------------------------------------------------------- catches (06): this trip only
+// ---------------------------------------------------------------- catches (06, 25a–c): this trip only
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
+/** Middle: the bag and the latest fish. Pulled up: the whole trip and a big Log a catch. */
 function CatchesView({ catches, onCamera, onOpen, onAll }: { catches: CatchEntry[]; onCamera: () => void; onOpen: (e: CatchEntry) => void; onAll: () => void }) {
   const s = useSession();
   const mine = s.preview ? [] : catches.filter((e) => e.session?.session_id === s.id).sort((a, b) => b.caughtAt.localeCompare(a.caughtAt));
-  const { by } = useBagRules();
+  const rules = useBagRules();
+  const row = (e: CatchEntry) => {
+    const id = lureId(e.lure);
+    const photo = e.coverSrc || e.photoUrl || e.imageData || e.videoPoster;
+    const unmeasured = rules.by === "weight" && rules.minIn > 0 && weightOf(e) != null && lengthOf(e) == null;
+    return (
+      <button key={e.id} className="c2-fsheet__row c2-fcatch" onClick={() => onOpen(e)}>
+        <span className="c2-fcatch__pic">{photo ? <img src={photo} alt="" /> : LURE_CATALOG[id] ? <LureImage id={id} finish={e.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /> : <FishIcon size={28} color="var(--muted)" />}</span>
+        <span className="c2-fsheet__rowtext"><strong>{e.lure ? (LURE_CATALOG[id]?.display_name || cap(e.lure)).split(" (")[0] : "Bass"}</strong><span>{clock(e.caughtAt)}{unmeasured ? " · not measured" : ""}</span></span>
+        <strong className="c2-fcatch__wt">{sizeText(e, rules.by) ?? "Add size"}</strong>
+        <Chevron size={20} color="var(--f-accent)" />
+      </button>
+    );
+  };
   return (
     <FishSheetFrame root title="Catches" onClose={() => setFishTab("now")}
-      sub={s.preview ? "Preview · nothing is recorded" : mine.length ? `This trip · ${mine.length} fish` : "This trip"}>
-      {mine.length === 0 && <p className="c2-fsheet__note">{s.preview ? "Start a trip to log catches." : "No fish yet. Your next one goes here, with the time, spot and conditions."}</p>}
-      {!s.preview && <BagCard mine={mine} all={catches} tripId={s.id} />}
-      <div className="c2-fsheet__rows">
-        {mine.map((e) => {
-          const id = lureId(e.lure);
-          const photo = e.coverSrc || e.photoUrl || e.imageData || e.videoPoster;
-          return (
-            <button key={e.id} className="c2-fsheet__row c2-fcatch" onClick={() => onOpen(e)}>
-              <span className="c2-fcatch__pic">{photo ? <img src={photo} alt="" /> : LURE_CATALOG[id] ? <LureImage id={id} finish={e.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /> : <FishIcon size={28} color="var(--muted)" />}</span>
-              <span className="c2-fsheet__rowtext"><strong>{e.lure ? (LURE_CATALOG[id]?.display_name || cap(e.lure)).split(" (")[0] : "Bass"}</strong><span>{clock(e.caughtAt)}</span></span>
-              <strong className="c2-fcatch__wt">{sizeText(e, by) ?? "Add size"}</strong>
-              <Chevron size={20} color="var(--f-accent)" />
-            </button>
-          );
-        })}
+      extra={s.preview ? undefined : (
+        <div className="c2-fseg" role="radiogroup" aria-label="Score by">
+          {(["weight", "length"] as BagBy[]).map((by) => (
+            <button key={by} role="radio" aria-checked={rules.by === by} className={rules.by === by ? "is-on" : ""} onClick={() => setBagRules({ by })}>{by === "weight" ? "Weight" : "Length"}</button>
+          ))}
+        </div>
+      )}>
+      <div data-fd-middle>
+        {s.preview ? <p className="c2-fsheet__note">A preview doesn't record. Start a trip to log catches.</p> : <BagCard mine={mine} all={catches} tripId={s.id} />}
+        {mine.length > 0 && (
+          <>
+            <div className="c2-lib__eyebrow c2-fcatch__all">This trip · {mine.length} fish</div>
+            <div className="c2-fsheet__rows c2-fcatch__rows">{row(mine[0])}</div>
+            <div className="c2-fcatch__links"><button onClick={onCamera}>Log a catch</button><button onClick={onAll}>All catches ›</button></div>
+          </>
+        )}
+        {!s.preview && mine.length === 0 && (
+          <><p className="c2-fsheet__note">No fish yet. Your next one goes here, with the time, spot and conditions.</p>
+            <div className="c2-fcatch__links is-kept"><button onClick={onCamera}>Log a catch</button><button onClick={onAll}>All catches ›</button></div></>
+        )}
       </div>
-      {!s.preview && <button className="c2-btn c2-ins__primary" onClick={onCamera}>Log a catch</button>}
-      <button className="c2-fd__link" onClick={onAll}>Your full catch log</button>
+      {mine.length > 0 && (
+        <div className="c2-fcatch__more">
+          {mine.length > 1 && <div className="c2-fsheet__rows c2-fcatch__rows">{mine.slice(1).map(row)}</div>}
+          <button className="c2-btn c2-ins__primary" onClick={onCamera}>Log a catch</button>
+          <button className="c2-fd__link is-center" onClick={onAll}>All catches ›</button>
+        </div>
+      )}
     </FishSheetFrame>
   );
 }
 
-/** The trip's bag (Kevin, Jan 1): your best five by weight or by inches, and what the next fish has to
- *  beat. Practice under tournament rules; the unit, count and minimum are remembered. */
+/** The trip's bag (Kevin, Jan 1; boards 25a–b): your best five by weight or by inches, and what the next
+ *  fish has to beat. Practice under tournament rules; the unit, count and minimum are remembered. */
 function BagCard({ mine, all, tripId }: { mine: CatchEntry[]; all: CatchEntry[]; tripId: string | null }) {
   const rules = useBagRules();
   const bag = bagOf(mine, rules);
   const best = useMemo(() => bestBag(all, rules, (e) => e.session?.session_id === tripId), [all, rules, tripId]);
   const word = rules.by === "length" ? "length" : "weight";
   const left = rules.count - bag.fish.length;
-  const next = mine.length === 0 ? null
-    : bag.full ? `The next fish helps if it's over ${amount(bag.toBeat!, rules.by)}`
-    : `${left} more to fill your bag`;
-  const notes = [bag.unsized ? `${bag.unsized} without a ${word}` : null, bag.short ? `${bag.short} under ${rules.minIn} in` : null].filter(Boolean).join(" · ");
-  const beat = best && bag.total > best.total + 1e-9;
+  const next = bag.full ? `The next fish helps if it's over ${amount(bag.toBeat!, rules.by).replace(" ", "\u00a0")}.`
+    : mine.length ? `${left} more to fill your bag` : `Your best ${rules.count} fish fill this bag`;
+  const out = [bag.unsized ? `${bag.unsized} without a ${word}` : null, bag.short ? `${bag.short} under ${rules.minIn} in` : null,
+    bag.unmeasured ? `${bag.unmeasured} counted, not measured` : null].filter(Boolean).join(" · ");
+  const notes = out || (mine.length > 1 ? `All ${mine.length} catches ${rules.by === "length" ? "measured" : "weighed"}` : null);
+  const beat = !!best && bag.fish.length > 1 && bag.total > best.total + 1e-9;
   return (
     <section className="c2-fbag" aria-label="Your bag">
-      <div className="c2-seg" role="tablist" aria-label="Score by">
-        {(["weight", "length"] as BagBy[]).map((by) => (
-          <button key={by} role="tab" aria-selected={rules.by === by} className={rules.by === by ? "is-on" : ""} onClick={() => setBagRules({ by })}>{by === "weight" ? "Weight" : "Length"}</button>
-        ))}
-      </div>
       <div className="c2-fbag__head">
         <strong className={bag.fish.length ? "" : "is-none"}>{bag.fish.length ? amount(bag.total, rules.by) : `No ${word}s yet`}</strong>
-        <button onClick={() => setFishSheet("bag")}>Best {rules.count}{rules.minIn ? ` · ${rules.minIn} in min` : ""}<Chevron size={18} /></button>
+        <span>{mine.length ? `${mine.length} fish` : ""}</span>
+        <button onClick={() => setFishSheet("bag")} aria-label={`Best ${rules.count}${rules.minIn ? `, ${rules.minIn} inch minimum` : ""}. Bag rules`}>Best {rules.count}<Chevron size={18} /></button>
       </div>
       <ol className="c2-fbag__slots" style={{ gridTemplateColumns: `repeat(${rules.count}, minmax(0, 1fr))` }}>
         {Array.from({ length: rules.count }, (_, i) => bag.fish[i]).map((f, i) => (
-          <li key={i} className={f ? "" : "is-open"}>{f ? amount(f.size, rules.by).replace(/ (lb|in)$/, "") : "–"}</li>
+          <li key={i} className={f ? "" : "is-open"} aria-label={f ? amount(f.size, rules.by) : "Open"}>{f ? amount(f.size, rules.by).replace(/ (lb|in)$/, "") : "—"}</li>
         ))}
       </ol>
-      {next && <p>{next}</p>}
-      {notes && <p className="is-quiet">{notes}</p>}
-      {best && <p className="is-quiet">{beat ? "Beats your best bag:" : "Your best bag:"} {amount(best.total, rules.by)}{best.lake ? `, ${best.lake}` : ""}</p>}
+      <p>{next}</p>
+      <div className="c2-fd__yield">
+        {best && <p className={beat ? "is-best" : "is-quiet is-strong"}>{beat ? `New best · Previous best was ${amount(best.total, rules.by)}` : `Best bag · ${amount(best.total, rules.by)}${best.lake ? ` at ${best.lake}` : ""}`}</p>}
+        {notes && <p className="is-quiet">{notes}</p>}
+      </div>
     </section>
   );
 }
 
 function BagRulesSheet() {
   const rules = useBagRules();
-  const chips = (label: string, list: number[], on: number, text: (n: number) => string, set: (n: number) => void) => (
+  const pick = (label: string, list: number[], on: number, text: (n: number) => string, set: (n: number) => void) => (
     <>
       <div className="c2-lib__eyebrow">{label}</div>
-      <div className="c2-lib__chips">{list.map((n) => <button key={n} className={`c2-lib__chip${n === on ? " is-on" : ""}`} aria-pressed={n === on} onClick={() => set(n)}>{text(n)}</button>)}</div>
+      <div className="c2-frule" role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${list.length}, minmax(0, 1fr))` }}>
+        {list.map((n) => <button key={n} role="radio" aria-checked={n === on} className={n === on ? "is-on" : ""} onClick={() => set(n)}>{text(n)}</button>)}
+      </div>
     </>
   );
   return (
-    <FishSheetFrame title="Bag rules" sub="Set them to match the event you're practicing for" tab="catches" onClose={() => setFishSheet(null)}>
-      {chips("Fish that count", BAG_COUNTS, rules.count, (n) => `Best ${n}`, (count) => setBagRules({ count }))}
-      {chips("Minimum length", BAG_MINIMUMS, rules.minIn, (n) => (n ? `${n} in` : "None"), (minIn) => setBagRules({ minIn }))}
-      <p className="c2-fsheet__note">Inches round down to the quarter, the way most kayak events score them. Rules differ by event, so check yours.</p>
+    <FishSheetFrame title="Bag rules" sub="Practice scoring for this trip" tab="catches" stop="expanded" onClose={() => setFishSheet(null)}>
+      {pick("Fish that count", BAG_COUNTS, rules.count, (n) => `Best ${n}`, (count) => setBagRules({ count }))}
+      {pick("Minimum length", BAG_MINIMUMS, rules.minIn, (n) => (n ? `${n} in` : "None"), (minIn) => setBagRules({ minIn }))}
+      <div className="c2-fruler">
+        <strong><Ruler size={22} />Round down to ¼ inch</strong>
+        <p>18.4 in scores as 18¼ in.</p>
+        <span>The original measurement stays in your log. Check your event's rules.</span>
+        {rules.minIn > 0 && <span>By weight, a fish you didn't measure still counts. It's marked "not measured".</span>}
+      </div>
       <button className="c2-btn c2-ins__primary" onClick={() => setFishSheet(null)}>Done</button>
     </FishSheetFrame>
   );

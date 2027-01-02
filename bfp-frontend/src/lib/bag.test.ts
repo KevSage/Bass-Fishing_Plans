@@ -36,6 +36,8 @@ describe("bag", () => {
     const list = [c({ length: 11.9, weight: 1 }), c({ length: 12, weight: 1.2 }), c({ weight: 2 })];
     expect(bagOf(list, { ...byLen, minIn: 12 })).toMatchObject({ total: 12, short: 1, unsized: 1 });
     expect(bagOf(list, { ...byLb, minIn: 12 }).total).toBeCloseTo(3.2);
+    expect(bagOf(list, { ...byLb, minIn: 12 }).unmeasured).toBe(1);        // counted, and marked
+    expect([bagOf(list, byLb).unmeasured, bagOf(list, { ...byLen, minIn: 12 }).unmeasured]).toEqual([0, 0]);
   });
   it("best five in words", () => {
     expect(bestFive(len(14, 15.25), "length")).toBe("29¼ in");

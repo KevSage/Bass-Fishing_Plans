@@ -14,7 +14,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import mapboxgl from "mapbox-gl";
-import { bestFive, sizeText } from "@/lib/bag";
+import { raiseAlert } from "@/lib/alerts";
+import { bestFive } from "@/lib/bag";
+import { catchRef } from "@/lib/catch-alert";
 import { addLit } from "@/lib/map-lit";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isNativePlatform } from "@/lib/platform";
@@ -207,11 +209,12 @@ type Props = {
   /** Fish mode: today's catches on this lake (the trip's are picked by session id) and the catch log. */
   catches?: CatchEntry[];
   onCatchLog?: () => void;
+  onOpenCatch?: (e: CatchEntry) => void;
   /** Development preview only (/dev/fish): show the Pro plan signed out. */
   devPro?: boolean;
 };
 
-export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = false, catches = [], onCatchLog, devPro }: Props) {
+export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = false, catches = [], onCatchLog, onOpenCatch, devPro }: Props) {
   const s = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -246,9 +249,7 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
   useEffect(() => { if (dock && s.id) resetFishUi(); }, [dock, s.id]);
   const tapMarker = useRef<mapboxgl.Marker | null>(null);
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
-  const [saved, setSaved] = useState<{ text: string; sub: string; until: number } | null>(null);
   const [ending, setEnding] = useState(false);
-  const seenCatches = useRef<Set<string> | null>(null);
   const tripCatches = useMemo(() => (s.id ? catches.filter((e) => e.session?.session_id === s.id) : []), [catches, s.id]);
 
   // Offline banner: GPS keeps working, the weather shown is the last one fetched
@@ -257,21 +258,6 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     window.addEventListener("online", on); window.addEventListener("offline", off);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
-
-  // "Catch saved" once a new catch from this trip is in the log (written on the phone first)
-  useEffect(() => {
-    const ids = new Set(tripCatches.map((e) => e.id));
-    if (seenCatches.current) {
-      const fresh = tripCatches.find((e) => !seenCatches.current!.has(e.id));
-      if (fresh) {
-        const w = sizeText(fresh);
-        const sp = fresh.species ? fresh.species.charAt(0).toUpperCase() + fresh.species.slice(1) : "Bass";
-        const lure = fresh.lure ? fresh.lure.replace(/\b\w/g, (c) => c.toUpperCase()) : null;
-        setSaved({ text: `Catch saved${w ? ` · ${w}` : ""}`, sub: [sp, lure].filter(Boolean).join(" · "), until: Date.now() + 6000 });
-      }
-    }
-    seenCatches.current = ids;
-  }, [tripCatches]);
 
   const setMode = (m: Mode) => {
     setModeState(m);
@@ -660,7 +646,6 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
       : !online ? { text: "Offline", tone: "warn" }
       : state === "nochart" ? { text: "Live · no chart", tone: "live" }
       : { text: "Live", tone: "live" };
-    const toastText = toast && toast.until > Date.now() ? toast.text : null;
 
     const totals: TripTotals = (() => {
       const ws = tripCatches.map((e) => Number(e.weight)).filter((x) => x > 0);
@@ -716,17 +701,14 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
     }
 
     const guiding = !!target;
+    const openRef = (ref: string) => { const e = catches.find((x) => catchRef(x) === ref || x.id === ref); if (e) onOpenCatch?.(e); else onCatchLog?.(); };
     return (
       <>
         <FishTop lakeName={lakeName} status={status} preview={s.preview} seconds={fishSeconds} following={follow && !weakGps}
           onLeave={() => navigate("/explore")}
-          onLocate={() => void locateMe(map).then((t) => t && setToast({ text: t, until: Date.now() + 3500 }))}
-          onFit={() => { const t = fitLake(map); if (t) setToast({ text: t, until: Date.now() + 3500 }); }} />
-        <div className="c2 c2-fcards" aria-live="polite">
-          {saved && saved.until > Date.now() && <button className="c2-fcard is-ok" onClick={onCatchLog}><strong>{saved.text}</strong>{saved.sub && <span>{saved.sub}</span>}</button>}
-          {toastText && <div className="c2-fcard is-plain"><span>{toastText}</span></div>}
-        </div>
-        <FishDrawer
+          onLocate={() => void locateMe(map).then((t) => t && raiseAlert({ id: "locate", kind: "blocked", title: t }))}
+          onFit={() => { const t = fitLake(map); if (t) raiseAlert({ id: "fit", kind: "blocked", title: t }); }} />
+        <FishDrawer guiding={guiding} onCatch={openRef}
           head={<NowHead state={state} depth={depth} guiding={guiding} devPro={devPro} />}
           peek={guiding ? null : nearby ? <NearbyRow n={nearby} /> : state === "nochart" ? null : <CastRow compact devPro={devPro} />}
           body={(expanded) => (
@@ -796,7 +778,8 @@ export default function FinderOverlay({ map, mapReady, onOpenOverview, dock = fa
                 note: `session:${s.id} state:${r.state}`, client_time: new Date().toISOString(),
               });
               setFishSheet(null);
-              setToast({ text: sent ? "Depth check saved" : `Check saved on this phone (${pendingDepthChecks()} to send)`, until: Date.now() + 3000 });
+              raiseAlert(sent ? { id: "check", kind: "note", title: "Depth check saved" }
+                : { id: "check", kind: "local", title: "Saved on this phone", sub: "Your depth check will sync when you're online." });
             }} />
         )}
       </>

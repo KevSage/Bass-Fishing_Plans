@@ -45,7 +45,7 @@ export async function locateMe(map: mapboxgl.Map | null): Promise<string | null>
     go(pos.latitude, pos.longitude);
     return null;
   } catch {
-    return "Location is off for Clarity.";
+    return "Location is off for Clarity";
   }
 }
 
@@ -56,7 +56,7 @@ export function fitLake(map: mapboxgl.Map | null): string | null {
     outline: s.identity?.outline, chartBbox: s.depthLake?.bbox ?? null,
     trail: s.trail.map((p) => ({ lat: p.lat, lng: p.lng })), fix: s.lastFix,
   });
-  if (!b) return "No shoreline for this water yet.";
+  if (!b) return "No shoreline for this water yet";
   setMapTools({ follow: false });   // otherwise the next fix pulls the map back to you
   const i = mapInsets(map);
   map.fitBounds(b, { padding: { top: i.top + 24, bottom: i.bottom + 24, left: 28, right: 28 }, maxZoom: 16.5, duration: 700 });

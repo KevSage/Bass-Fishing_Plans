@@ -21,7 +21,7 @@ type FrameProps = {
   top?: boolean;
   /** In the Fish drawer: a line under the title, where it opens, a dock tab's own content, the dock
    *  tab to light, and whether it needs an answer (no X, a pull down doesn't dismiss it). */
-  sub?: string; stop?: Detent; root?: boolean; tab?: FishTab; sticky?: boolean;
+  sub?: string; /** Between the title and the X, on the same line. */ extra?: ReactNode; stop?: Detent; root?: boolean; tab?: FishTab; sticky?: boolean;
 };
 
 export function FishSheetFrame(p: FrameProps) {
@@ -45,7 +45,7 @@ export function FishSheetFrame(p: FrameProps) {
   );
 }
 
-function DrawerFrame({ title, sub, label, onClose, children, host, root = false, stop = "middle", tab, sticky = false }: FrameProps & { host: HTMLElement }) {
+function DrawerFrame({ title, sub, extra, label, onClose, children, host, root = false, stop = "middle", tab, sticky = false }: FrameProps & { host: HTMLElement }) {
   const { frames } = useFishUi();
   const [id] = useState(newFrameId);
   const close = useRef(onClose);
@@ -57,9 +57,10 @@ function DrawerFrame({ title, sub, label, onClose, children, host, root = false,
   const shown = topFrame(frames)?.id === id;
   return createPortal(
     <div className="c2-fd__frame" role="dialog" aria-label={label || title} hidden={!shown}>
-      <div className="c2-fd__title">
+      <div className={`c2-fd__title${extra ? " has-extra" : ""}`}>
         <div><h2>{title}</h2>{sub && <span>{sub}</span>}</div>
-        {!sticky && <button onClick={onClose} aria-label="Close"><Close size={22} /></button>}
+        {extra}
+        {!sticky && <button className="c2-fd__x" onClick={onClose} aria-label="Close"><Close size={22} /></button>}
       </div>
       {children}
     </div>,

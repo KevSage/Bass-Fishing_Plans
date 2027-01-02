@@ -14,6 +14,7 @@ import { compressImage } from "@/lib/image-utils";
 import { getCurrentPosition } from "@/lib/platform";
 import { captureDraft, onCaptureRequest } from "@/lib/capture";
 import { VideoHighlight, canAddClips } from "@/lib/highlights/native";
+import { hasAlertHost, raiseAlert } from "@/lib/alerts";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
 
 async function readDataUrl(file: Blob): Promise<string> {
@@ -43,6 +44,8 @@ export default function CaptureHost() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const showForm = catchLog.showForm;
+  // On a map it's the drawer's alert row; elsewhere a note
+  const say = (title: string, sub: string) => (hasAlertHost() ? raiseAlert({ id: "camera", kind: "blocked", title, sub }) : setNotice(`${title}. ${sub}`));
   const { status } = useMemberStatus();
   const videoOk = canAddClips() && !!status?.is_member;
 
@@ -56,7 +59,7 @@ export default function CaptureHost() {
       ]);
       showForm(captureDraft(await readDataUrl(small), at, pos) as any);
     } catch {
-      setNotice("Couldn't read that photo. Try again.");
+      say("Couldn't read that photo", "Try again, or pick another one.");
     } finally {
       setBusy(false);
     }
@@ -89,9 +92,8 @@ export default function CaptureHost() {
       const shot = await capturePhoto("camera");
       if (shot) await openWith(shot.file);
     } catch (e: any) {
-      setNotice(/permission/i.test(e?.message || "")
-        ? "Camera access is off. Turn it on in Settings, or add the catch from a photo in Insights."
-        : "The camera didn't open. Try again.");
+      if (/permission/i.test(e?.message || "")) say("Camera access is off", "Turn it on in Settings, or add the catch from a photo in Insights.");
+      else say("The camera didn't open", "Try again.");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [busy, showForm, videoOk]);

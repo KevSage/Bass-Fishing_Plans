@@ -38,9 +38,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type mapboxgl from "mapbox-gl";
 import {
-  CATEGORIES, TAGS, createWaypoint, deleteWaypoint, setTarget, suggestName, updateWaypoint, useWaypoints,
-  type Category, type Waypoint,
+  CATEGORIES, TAGS, deleteWaypoint, setTarget, suggestName, useWaypoints,
+  type Category, type NewWaypoint, type Waypoint,
 } from "@/lib/waypoints";
+import { raiseAlert } from "@/lib/alerts";
+import { discardSpot, editSpotDraft, keepSpot, useSpotDraft, type SpotDraft } from "@/lib/spot-draft";
+import { FloatingAlert } from "@/components/alerts/AlertRow";
 import { bearingDeg, compassPoint, distanceM, formatDistance } from "@/lib/geo";
 import { isShown, onlyType, showAllTypes, toggleType, useHiddenTypes } from "@/lib/waypoint-filter";
 import { loadRangeYd, saveRangeYd, FAR_M, GPS_UNUSABLE_M } from "@/lib/cast-guide";
@@ -85,6 +88,7 @@ type Sheet =
   | { kind: "list" }
   | { kind: "detail"; id: string }
   | { kind: "edit"; id: string; isNew: boolean }
+  | { kind: "draft" }
   | { kind: "profile" };
 
 type Placing = { mode: "new" } | { mode: "move"; id: string } | { mode: "sim" };
@@ -101,7 +105,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   sheetRef.current = sheet;
   const [placing, setPlacing] = useState<Placing | null>(null);
   const [rangeYd, setRangeYd] = useState(loadRangeYd);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { draft, openN } = useSpotDraft();      // a spot the phone couldn't keep
   const sim = useSimPosition();
   const { waypointsNonce, focus, holdSpot, guideTo, nearbyId } = useMapTools();
   const hiddenTypes = useHiddenTypes();
@@ -204,10 +208,18 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   useEffect(() => {
     if (!holdSpot || !inSession || placing) return;
     setMapTools({ holdSpot: null });
-    void createWaypoint({ lat: holdSpot.lat, lng: holdSpot.lng, source: "manual", name: firstName(holdSpot, waypoints) })
-      .then((w) => { setHl(w.id); setSheet({ kind: "edit", id: w.id, isNew: true }); })
-      .catch(() => setNotice("Couldn't save that spot. Try again."));
+    void saveNew({ lat: holdSpot.lat, lng: holdSpot.lng, source: "manual", name: firstName(holdSpot, waypoints) });
   }, [holdSpot?.n]);
+
+  // It couldn't be saved: the draft opens under the alert, and again when the alert is tapped
+  const opened = useRef(openN);
+  useEffect(() => {
+    if (opened.current === openN) return;
+    opened.current = openN;
+    setPlacing(null);
+    setSheet({ kind: "draft" });
+  }, [openN]);
+  useEffect(() => { if (!draft) setSheet((p) => (p?.kind === "draft" ? null : p)); }, [draft]);
 
   // Tap a dot -> details (+ highlight).
   useEffect(() => {
@@ -226,12 +238,6 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
       map.off("click", onTap);
     };
   }, [map, mapReady, placing]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const t = window.setTimeout(() => setNotice(null), 3500);
-    return () => window.clearTimeout(t);
-  }, [notice]);
 
   const byId = useMemo(() => new Map(waypoints.map((w) => [w.id, w])), [waypoints]);
 
@@ -301,17 +307,25 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
   }, [map, placing]);
 
   // ---- actions
+  const say = (title: string, sub?: string, kind: "blocked" | "note" = "blocked") => raiseAlert({ id: "spots", kind, title, sub });
+  const saveNew = async (w: NewWaypoint) => {
+    const made = await keepSpot({ id: null, w });
+    if (!made) return;
+    setHl(made.id);
+    setSheet({ kind: "edit", id: made.id, isNew: true });
+  };
+  const onMap = inFish ? "Or press and hold the map to save one there." : "Or add it on the map.";
   const addAtMyLocation = async () => {
     if (!fix) {
-      setNotice(denied ? "Location is off for Clarity. Turn it on in Settings, or add on the map." : "Waiting for GPS… or add on the map.");
+      if (denied) say("Location is off for Clarity", `Turn it on in Settings. ${onMap}`);
+      else say("Waiting for GPS", onMap);
       return;
     }
     if (fix.acc != null && fix.acc > GPS_UNUSABLE_M) {
-      setNotice(`GPS is weak (±${Math.round(fix.acc)} m). Add on the map instead.`);
+      say(`GPS is weak, ±${Math.round(fix.acc)} m`, inFish ? "Press and hold the map to save a spot there." : "Add it on the map instead.");
       return;
     }
-    const w = await createWaypoint({ lat: fix.lat, lng: fix.lng, source: fix.simulated ? "manual" : "gps", name: firstName(fix, waypoints) });
-    setSheet({ kind: "edit", id: w.id, isNew: true });
+    await saveNew({ lat: fix.lat, lng: fix.lng, source: fix.simulated ? "manual" : "gps", name: firstName(fix, waypoints) });
   };
 
   const finishPlacing = async () => {
@@ -320,18 +334,16 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
     if (placing.mode === "sim") {
       setSimPosition({ lat: c.lat, lng: c.lng });
       setPlacing(null);
-      setNotice("Test position set. Cast Guide uses it instead of GPS until you switch back or close the app.");
+      say("Test position set", "Cast Guide uses it instead of GPS until you switch back.", "note");
       return;
     }
     if (placing.mode === "new") {
-      const w = await createWaypoint({ lat: c.lat, lng: c.lng, source: "manual", name: firstName(c, waypoints) });
       setPlacing(null);
-      setSheet({ kind: "edit", id: w.id, isNew: true });
+      await saveNew({ lat: c.lat, lng: c.lng, source: "manual", name: firstName(c, waypoints) });
     } else {
-      await updateWaypoint(placing.id, { lat: c.lat, lng: c.lng });
       const id = placing.id;
       setPlacing(null);
-      setSheet({ kind: "detail", id });
+      if (await keepSpot({ id, w: { lat: c.lat, lng: c.lng } })) setSheet({ kind: "detail", id });
     }
   };
 
@@ -411,7 +423,7 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
           <span style={{ ...st.dot, background: SIM_COLOR }} />
           <span>Test position</span>
           <button style={st.simBtn} onClick={() => startPlacing({ mode: "sim" })}>Move</button>
-          <button style={st.simBtn} onClick={() => { setSimPosition(null); setNotice("Back to real GPS"); }}>Use GPS</button>
+          <button style={st.simBtn} onClick={() => { setSimPosition(null); say("Back to real GPS", undefined, "note"); }}>Use GPS</button>
         </div>
       )}
 
@@ -459,21 +471,24 @@ export default function WaypointsPanel({ map, mapReady, inSession, dock = false 
             await deleteWaypoint(sheet.id);
             setHl(null);
             setSheet(null);
-            setNotice("Spot removed");
+            say("Spot removed", undefined, "note");
           }}
           onMove={() => startPlacing({ mode: "move", id: sheet.id })}
           onDelete={async () => {
             await deleteWaypoint(sheet.id);
             setSheet(null);
-            setNotice("Spot deleted");
+            say("Spot deleted", undefined, "note");
           }}
           onSave={async (patch) => {
-            await updateWaypoint(sheet.id, patch);
-            setSheet(sheet.isNew ? null : { kind: "detail", id: sheet.id });
+            if (await keepSpot({ id: sheet.id, w: patch })) setSheet(sheet.isNew ? null : { kind: "detail", id: sheet.id });
           }} />
       )}
 
-      {notice && <div style={{ ...st.toast, bottom: `calc(${ABOVE_DOCK} + 8px)` }}>{notice}</div>}
+      {sheet?.kind === "draft" && draft && (
+        <DraftSheet key={draft.id ?? "new"} d={draft} onClose={() => setSheet(null)} />
+      )}
+
+      {!inFish && <FloatingAlert floor={!sheetOpen} />}
     </>
   );
 }
@@ -684,6 +699,31 @@ function DetailSheet(p: {
       <p className="c2-fsheet__meta">{[catLabel(w.category), ...w.tags, savedLabel(w)].filter(Boolean).join(" · ")}</p>
       {w.rejected && <p className="c2-fsheet__note" style={{ color: "#fca5a5" }}>Not backed up: {w.rejected}. Edit or move it to try again.</p>}
       {range && <RangeSheet target={w} v={v} rangeYd={p.rangeYd} onUse={(yd) => { p.onRange(yd); setRange(false); }} onClose={() => setRange(false)} />}
+    </FishSheetFrame>
+  );
+}
+
+/** The spot that didn't save (board 24e): what you typed is here until Retry, above, works. */
+function DraftSheet({ d, onClose }: { d: SpotDraft; onClose: () => void }) {
+  const [name, setName] = useState(d.w.name || "");
+  const [category, setCategory] = useState<Category | undefined>(d.w.category);
+  const [types, setTypes] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <FishSheetFrame title={d.id ? "Edit spot" : "Save a spot"} onClose={onClose} tab="spots">
+      {d.w.name !== undefined || !d.id ? (
+        <>
+          <div className="c2-lib__eyebrow">Spot name</div>
+          <input className="c2-fspotname" value={name} maxLength={80} aria-label="Spot name" onChange={(e) => { setName(e.target.value); editSpotDraft({ name: e.target.value.trim() || undefined }); }} />
+          <button className="c2-fsheet__row" aria-expanded={types} onClick={() => setTypes((v) => !v)}><span className="c2-frow__ico"><Pin size={22} /></span><span className="c2-fsheet__rowtext"><strong>Type</strong></span><span className="c2-fsheet__value">{category && category !== "other" ? catLabel(category) : "Optional"}</span><Chevron size={18} color="var(--muted)" /></button>
+          {types && <div className="c2-lib__chips">{CATEGORIES.map((c) => (
+            <button key={c.id} className={`c2-lib__chip${category === c.id ? " is-on" : ""}`} onClick={() => { setCategory(c.id); editSpotDraft({ category: c.id }); setTypes(false); }}>{c.label}</button>))}</div>}
+        </>
+      ) : <p className="c2-fsheet__note">The spot hasn't moved yet.</p>}
+      <p className="c2-fsheet__meta">Your phone may be out of storage. This stays here until it saves or you discard it.</p>
+      {confirm ? (
+        <div className="c2-fended__row"><button onClick={() => setConfirm(false)}>Keep it</button><button className="c2-fdanger" onClick={discardSpot}>Discard</button></div>
+      ) : <button className="c2-fd__link is-center" onClick={() => setConfirm(true)}>{d.id ? "Discard changes…" : "Discard draft…"}</button>}
     </FishSheetFrame>
   );
 }
@@ -914,8 +954,4 @@ const st: Record<string, React.CSSProperties> = {
     border: "1px solid rgba(255,176,32,0.4)", borderRadius: 20, padding: "12px 14px", color: "#eef2f7",
   },
   placeHint: { fontSize: 13, color: "rgba(255,255,255,0.75)", textAlign: "center" },
-  toast: {
-    position: "fixed", left: "50%", transform: "translateX(-50%)", zIndex: 45, background: glass, color: "#eef2f7",
-    border: "1px solid rgba(255,255,255,0.12)", borderRadius: 12, padding: "9px 14px", fontSize: 13, maxWidth: "86vw", textAlign: "center",
-  },
 };

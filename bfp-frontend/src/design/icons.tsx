@@ -38,6 +38,22 @@ export const ChevronDown = ({ size = 18, color = "currentColor", style }: P) => 
 export const MapIcon = ({ size = 18, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13" /></svg>
 );
+/** Alerts (boards 24a–j): done, heads-up, failed, kept on the phone. */
+export const CheckCircle = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M8 12.3l2.8 2.8L16.2 9.5" /></svg>
+);
+export const InfoCircle = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.1" /></svg>
+);
+export const AlertMark = ({ size = 24, color = "#F87171", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M12 7.3v5.6M12 16.3v.1" /></svg>
+);
+export const Phone = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><rect x="7" y="2.8" width="10" height="18.4" rx="2.4" /><path d="M11 18.2h2" /></svg>
+);
+export const Ruler = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M15.5 3.2l5.3 5.3L8.5 20.8l-5.3-5.3z" /><path d="M12.6 6.1l2 2M9.9 8.8l1.3 1.3M7.2 11.5l2 2M4.7 14l1.3 1.3" /></svg>
+);
 export const Close = ({ size = 18, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );

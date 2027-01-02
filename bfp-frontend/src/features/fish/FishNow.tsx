@@ -52,9 +52,9 @@ function useCast(devPro?: boolean) {
  *  line further down (Kevin, Jan 1). Without a plan to show, the title says where you stand. */
 export function NoChartHead({ devPro }: { devPro?: boolean }) {
   const { cast } = useCast(devPro);
-  if (!cast) return <div className="c2-fnow__state is-plain"><strong>Ready to fish</strong><span className="is-quiet">Save spots and log catches as you go</span></div>;
+  if (!cast) return <div className="c2-fnow__state is-plain c2-fd__yieldlow"><strong>Ready to fish</strong><span className="is-quiet">Save spots and log catches as you go</span></div>;
   return (
-    <button className="c2-fnow__lead" onClick={() => setFishSheet("plan")} aria-label={`Next cast: ${cast.name}${cast.target ? `, ${cast.target}` : ""}. Open the plan`}>
+    <button className="c2-fnow__lead c2-fd__yieldlow" onClick={() => setFishSheet("plan")} aria-label={`Next cast: ${cast.name}${cast.target ? `, ${cast.target}` : ""}. Open the plan`}>
       {LURE_CATALOG[cast.lureId] && <span className="c2-fnow__lure"><LureImage id={cast.lureId} finish={cast.color} size="small" tagClassName="c2-lure-example c2-fnow__luretag" /></span>}
       <span><strong>{cast.name}</strong>{cast.target && <span>{cap(cast.target)}</span>}</span>
       <Chevron size={22} />
@@ -65,7 +65,7 @@ export function NoChartHead({ devPro }: { devPro?: boolean }) {
 export function NoChartCast({ devPro }: { devPro?: boolean }) {
   const { cast } = useCast(devPro);
   if (!cast) return <CastRow devPro={devPro} />;
-  return cast.how ? <p className="c2-fnow__how">{cast.how}</p> : null;
+  return cast.how ? <p className="c2-fnow__how c2-fd__yield">{cast.how}</p> : null;
 }
 
 /** The first line. While guiding, the Cast Guide's own line is above it and depth steps back. */
@@ -134,7 +134,7 @@ export function NowBody(p: {
       {p.state === "nochart" && !p.guiding && <p className="c2-fsheet__meta c2-fnow__nochart"><MapIcon size={18} />{p.noChartText}</p>}
       {p.offline && <p className="c2-fsheet__meta c2-fnow__offline">{p.offline}</p>}
       <div data-fd-middle>
-        {p.cast}
+        <div className="c2-fd__yield">{p.cast}</div>
         {p.preview && <button className="c2-btn c2-fsoft" onClick={p.onClosePreview}>Close preview</button>}
       </div>
       {p.expanded && p.notes.map((n) => <p key={n} className="c2-fsheet__meta">{n}</p>)}
@@ -151,7 +151,7 @@ const Hand = () => (
 /** A saved spot within reach, in the lure row's place. */
 export function NearbyRow({ n, line }: { n: Nearby; line?: boolean }) {
   return (
-    <div className={`c2-fnow__near${line ? " is-line" : ""}`} role="status">
+    <div className={`c2-fnow__near${line ? " is-line c2-fd__yield" : ""}`} role="status">
       <Pin size={line ? 20 : 26} color="var(--f-accent)" />
       <div><strong>{n.name}</strong><span>{n.yd} yd · {n.reason}</span></div>
       <button onClick={() => setMapTools({ guideTo: { id: n.id, n: Date.now() } })}>Guide me</button>
