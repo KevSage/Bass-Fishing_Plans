@@ -25,7 +25,7 @@ export default function InsightsPreview() {
       return {
         id: `d${i}`, lakeId: null, lakeType: "known", lakeName: lake, lakeKey: lake.toLowerCase(), lakeLat: null, lakeLng: null,
         catchLat: null, catchLng: null, lure: LURES[i % LURES.length], color: COLORS[i % COLORS.length], species: "largemouth" as any,
-        weight: Math.round((1.4 + ((i * 37) % 40) / 10) * 100) / 100,
+        weight: Math.round((1.4 + ((i * 37) % 40) / 10) * 100) / 100, length: i % 2 ? Math.round((12 + ((i * 37) % 40) / 4) * 4) / 4 : undefined,
         caughtAt: `2026-03-${String(day).padStart(2, "0")}T${String(6 + (i % 4) * 3).padStart(2, "0")}:15:00`,
         createdAt: "", source: "camera", photoUrl: PHOTOS[i % PHOTOS.length] || undefined,
         waterTemp: i % 6 === 5 ? undefined : i % 7 < 4 ? 54 + (i % 3) : i % 2 ? 48 : 61,

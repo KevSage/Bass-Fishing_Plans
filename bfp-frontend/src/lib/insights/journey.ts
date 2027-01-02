@@ -12,13 +12,15 @@
 //   - Badges and milestones are recomputed from the catches every time: edits, imports and deletes
 //     are reflected, and nothing earned can be lost by renaming.
 
+import { lbOz } from "@/lib/weight";
 import type { CatchEntry } from "@/components/CatchLog";
 import { localDateKey } from "@/lib/catch-dates";
 import { lureDisplayName } from "@/data/lures";
 import { techniqueOf, TECHNIQUES } from "@/data/lure-options";
+import { inches, lengthOf } from "@/lib/bag";
 import { inRange, speciesOf, weightOf, SPECIES, type DateRange } from "@/lib/insights/engine";
 
-export type MilestoneKind = "pb" | "badge" | "weight" | "species" | "lake" | "technique";
+export type MilestoneKind = "pb" | "length" | "badge" | "weight" | "species" | "lake" | "technique";
 export type Tier = "bronze" | "silver" | "gold" | "platinum" | "obsidian";
 export type Milestone = { id: string; kind: MilestoneKind; title: string; detail: string; tier?: Tier };
 export type StoryEntry = { catch: CatchEntry; date: string; milestones: Milestone[] };
@@ -26,7 +28,7 @@ export type StoryEntry = { catch: CatchEntry; date: string; milestones: Mileston
 const lakeKey = (e: CatchEntry) => (e.lakeKey || e.lakeName || "").trim().toLowerCase();
 const lureKey = (e: CatchEntry) => (e.lure || "").trim().toLowerCase().replace(/[-\s]+/g, "_");
 const chrono = (a: CatchEntry, b: CatchEntry) => a.caughtAt.localeCompare(b.caughtAt) || a.id.localeCompare(b.id);
-const fmt = (w: number) => `${Math.round(w * 100) / 100} lb`;
+const fmt = lbOz;
 const speciesWord = (k: string) => SPECIES.find((s) => s.key === k)?.label.toLowerCase() ?? "bass";
 
 const WEIGHT_FIRSTS: { lb: number; title: string; badge?: { id: string; title: string; tier: Tier } }[] = [
@@ -36,13 +38,13 @@ const WEIGHT_FIRSTS: { lb: number; title: string; badge?: { id: string; title: s
   { lb: 10, title: "Double Digit", badge: { id: "double_digit", title: "Double Digit", tier: "obsidian" } },
 ];
 
-const PRIORITY: MilestoneKind[] = ["pb", "badge", "weight", "species", "lake", "technique"];
+const PRIORITY: MilestoneKind[] = ["pb", "length", "badge", "weight", "species", "lake", "technique"];
 
 /** Every catch that earned something, newest first. */
 export function story(all: CatchEntry[]): StoryEntry[] {
   const list = [...new Map(all.map((e) => [e.id, e])).values()].sort(chrono);
   const out: StoryEntry[] = [];
-  const best: Record<string, number> = {};
+  const best: Record<string, number> = {}, longest: Record<string, number> = {};
   const seenSpecies = new Set<string>(), seenLakes = new Set<string>(), seenTech = new Set<string>(), seenLures = new Set<string>();
   let maxW = 0;
   list.forEach((e, i) => {
@@ -56,6 +58,11 @@ export function story(all: CatchEntry[]): StoryEntry[] {
     if (sp && w != null) {
       if (best[sp] != null && w > best[sp] + 1e-9) ms.push({ id: `pb_${sp}`, kind: "pb", title: "New personal best", detail: `${fmt(w)} ${speciesWord(sp)}` });
       if (best[sp] == null || w > best[sp]) best[sp] = w;
+    }
+    const l = lengthOf(e);
+    if (sp && l != null) {
+      if (longest[sp] != null && l > longest[sp] + 1e-9) ms.push({ id: `long_${sp}`, kind: "length", title: "Your longest yet", detail: `${inches(l)} ${speciesWord(sp)}` });
+      if (longest[sp] == null || l > longest[sp]) longest[sp] = l;
     }
     if (w != null) {
       for (const f of WEIGHT_FIRSTS) {

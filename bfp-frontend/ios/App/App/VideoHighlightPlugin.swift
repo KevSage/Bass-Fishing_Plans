@@ -14,11 +14,13 @@ import ImageIO
 /// clips and posters live in Application Support/highlights until their upload is confirmed,
 /// so an upload interrupted by no signal can resume after the app restarts.
 @objc(VideoHighlightPlugin)
-public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerDelegate {
+public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControllerDelegate,
+    UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     public let identifier = "VideoHighlightPlugin"
     public let jsName = "VideoHighlight"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "pickVideo", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "captureMedia", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pickPhotos", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "thumbnails", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "exportClip", returnType: CAPPluginReturnPromise),
@@ -34,6 +36,7 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
     ]
 
     private var pendingPick: CAPPluginCall?
+    private var pendingCapture: CAPPluginCall?
     private var pendingPhotos: CAPPluginCall?
     private var exporters: [String: ClipExporter] = [:]
     private var sharer: ShareRenderer?
@@ -83,6 +86,77 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
             picker.delegate = self
             self.pendingPick = call
             presenter.present(picker, animated: true)
+        }
+    }
+
+    // MARK: - Camera (the Camera tab)
+
+    /// { video } → { cancelled: true } | { kind: "photo", path, webPath } | { kind: "video", ...pickVideo's fields }.
+    /// The system camera, with Photo and Video modes when `video` is true (Kevin, Jan 1 2027: the Camera
+    /// tab could only take photos). A recorded movie is described like a picked one; capturedAt is now.
+    @objc func captureMedia(_ call: CAPPluginCall) {
+        let video = call.getBool("video") ?? false
+        DispatchQueue.main.async {
+            guard let presenter = self.bridge?.viewController else { call.reject("No view controller available"); return }
+            guard UIImagePickerController.isSourceTypeAvailable(.camera) else { call.reject("No camera on this device"); return }
+            let picker = UIImagePickerController()
+            picker.sourceType = .camera
+            var types = [UTType.image.identifier]
+            if video, (UIImagePickerController.availableMediaTypes(for: .camera) ?? []).contains(UTType.movie.identifier) {
+                types.append(UTType.movie.identifier)
+            }
+            picker.mediaTypes = types
+            picker.videoQuality = .typeHigh
+            picker.videoMaximumDuration = 600
+            picker.delegate = self
+            self.pendingCapture = call
+            presenter.present(picker, animated: true)
+        }
+    }
+
+    public func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+        picker.dismiss(animated: true)
+        pendingCapture?.resolve(["cancelled": true])
+        pendingCapture = nil
+    }
+
+    public func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+        picker.dismiss(animated: true)
+        guard let call = pendingCapture else { return }
+        pendingCapture = nil
+        if let movie = info[.mediaURL] as? URL {
+            clearSources()
+            let ext = movie.pathExtension.isEmpty ? "mov" : movie.pathExtension
+            let dest = Self.sources.appendingPathComponent("src_\(UUID().uuidString).\(ext)")
+            do {
+                try FileManager.default.moveItem(at: movie, to: dest)
+            } catch {
+                call.reject(Self.diskMessage(error))
+                return
+            }
+            describeVideo(dest, call, extra: ["kind": "video"], fallbackDate: Date())
+            return
+        }
+        guard let image = info[.originalImage] as? UIImage, let data = image.jpegData(compressionQuality: 0.9) else {
+            call.reject("The photo couldn't be read.")
+            return
+        }
+        let dest = Self.sources.appendingPathComponent("shot_\(UUID().uuidString).jpg")
+        do {
+            try data.write(to: dest)
+        } catch {
+            call.reject(Self.diskMessage(error))
+            return
+        }
+        var result: [String: Any] = ["kind": "photo", "path": dest.path]
+        result["webPath"] = web(dest)
+        call.resolve(result)
+    }
+
+    /// One edit at a time: earlier picks and timeline frames aren't needed any more.
+    private func clearSources() {
+        if let old = try? FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil) {
+            old.forEach { try? FileManager.default.removeItem(at: $0) }
         }
     }
 
@@ -163,10 +237,7 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
                 call.reject("The video couldn't be loaded: \(error?.localizedDescription ?? "unknown error")")
                 return
             }
-            // One edit at a time: earlier picks and timeline frames aren't needed any more
-            if let old = try? FileManager.default.contentsOfDirectory(at: Self.sources, includingPropertiesForKeys: nil) {
-                old.forEach { try? FileManager.default.removeItem(at: $0) }
-            }
+            self.clearSources()
             let ext = url.pathExtension.isEmpty ? "mov" : url.pathExtension
             let dest = Self.sources.appendingPathComponent("src_\(UUID().uuidString).\(ext)")
             do {
@@ -175,37 +246,46 @@ public class VideoHighlightPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewCont
                 call.reject(Self.diskMessage(error))
                 return
             }
-            Task {
-                do {
-                    let asset = AVURLAsset(url: dest)
-                    let duration = try await asset.load(.duration).seconds
-                    guard let track = try await asset.loadTracks(withMediaType: .video).first else {
-                        try? FileManager.default.removeItem(at: dest)
-                        call.reject("This file has no video.")
-                        return
-                    }
-                    let (natural, transform) = try await track.load(.naturalSize, .preferredTransform)
-                    let size = ClipExporter.displaySize(natural: natural, transform: transform)
-                    var result: [String: Any] = [
-                        "path": dest.path, "duration": duration,
-                        "width": Int(size.width), "height": Int(size.height),
-                    ]
-                    result["webPath"] = self.web(dest)
-                    if let item = try? await asset.load(.creationDate),
-                       let date = try? await item.load(.dateValue) {
-                        result["capturedAt"] = ISO8601DateFormatter().string(from: date)
-                    }
-                    // Where it was filmed (QuickTime ISO 6709, e.g. "+33.7454-083.9423+250.000/"), so a
-                    // catch logged from a video gets its place and that hour's weather like a photo does.
-                    if let loc = await Self.location(of: asset) {
-                        result["latitude"] = loc.lat
-                        result["longitude"] = loc.lng
-                    }
-                    call.resolve(result)
-                } catch {
+            self.describeVideo(dest, call)
+        }
+    }
+
+    /// Resolve `call` with { path, webPath, duration, width, height, capturedAt?, latitude?, longitude? }
+    /// for a video in our sources folder (removed again if it can't be read).
+    private func describeVideo(_ dest: URL, _ call: CAPPluginCall, extra: [String: Any] = [:], fallbackDate: Date? = nil) {
+        Task {
+            do {
+                let asset = AVURLAsset(url: dest)
+                let duration = try await asset.load(.duration).seconds
+                guard let track = try await asset.loadTracks(withMediaType: .video).first else {
                     try? FileManager.default.removeItem(at: dest)
-                    call.reject("This video can't be read (\(error.localizedDescription)).")
+                    call.reject("This file has no video.")
+                    return
                 }
+                let (natural, transform) = try await track.load(.naturalSize, .preferredTransform)
+                let size = ClipExporter.displaySize(natural: natural, transform: transform)
+                var result: [String: Any] = [
+                    "path": dest.path, "duration": duration,
+                    "width": Int(size.width), "height": Int(size.height),
+                ]
+                extra.forEach { result[$0.key] = $0.value }
+                result["webPath"] = self.web(dest)
+                if let item = try? await asset.load(.creationDate),
+                   let date = try? await item.load(.dateValue) {
+                    result["capturedAt"] = ISO8601DateFormatter().string(from: date)
+                } else if let fallbackDate {
+                    result["capturedAt"] = ISO8601DateFormatter().string(from: fallbackDate)
+                }
+                // Where it was filmed (QuickTime ISO 6709, e.g. "+33.7454-083.9423+250.000/"), so a
+                // catch logged from a video gets its place and that hour's weather like a photo does.
+                if let loc = await Self.location(of: asset) {
+                    result["latitude"] = loc.lat
+                    result["longitude"] = loc.lng
+                }
+                call.resolve(result)
+            } catch {
+                try? FileManager.default.removeItem(at: dest)
+                call.reject("This video can't be read (\(error.localizedDescription)).")
             }
         }
     }

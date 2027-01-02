@@ -24,6 +24,8 @@ export function onCaptureRequest(fn: Listener): () => void {
 export type CaptureDraft = {
   caughtAt: string;
   imageData: string;
+  /** A video filmed from the Camera tab: the form opens the trimmer with it (Pro, iOS). */
+  pendingVideo?: import("@/lib/highlights/native").PickedVideo;
   source: "camera";
   catchLat?: number;
   catchLng?: number;

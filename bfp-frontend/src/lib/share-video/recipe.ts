@@ -15,6 +15,8 @@
 // - Lure reveal: landscape clips in the vertical format, and only with approved artwork of the
 //   logged finish. Otherwise the plain catch line is used.
 
+import { lbOz } from "@/lib/weight";
+
 export type ShareFormat = "original" | "vertical" | "feed";
 export type ShareFit = "fit" | "fill";
 export type ShareStyle = "signature" | "line" | "lure";
@@ -156,7 +158,7 @@ export const hasDetails = (f: ShareFacts) => f.weight != null && f.weight > 0 ||
 
 /** The big line: the weight, else the species. Never "0 lb". */
 export function headline(f: ShareFacts): string | null {
-  if (f.weight != null && f.weight > 0) return `${f.weight.toFixed(2)} lb`;
+  if (f.weight != null && f.weight > 0) return lbOz(f.weight);
   return f.species || null;
 }
 
@@ -169,7 +171,7 @@ export function detailLine(f: ShareFacts): string | null {
 /** Caption to paste with the video. Notes, time, coordinates and links are never added. */
 export function caption(f: ShareFacts, o: { lure: boolean; lake: boolean }): string {
   const fish = (f.species || "bass").toLowerCase();
-  const head = f.weight != null && f.weight > 0 ? `${f.weight.toFixed(2)} lb ${fish}` : fish.charAt(0).toUpperCase() + fish.slice(1);
+  const head = f.weight != null && f.weight > 0 ? `${lbOz(f.weight)} ${fish}` : fish.charAt(0).toUpperCase() + fish.slice(1);
   const lure = o.lure && f.lure ? ` on a ${f.finish ? `${f.finish} ` : ""}${f.lure.toLowerCase()}` : "";
   const lake = o.lake && f.lake ? ` at ${f.lake}` : "";
   return `${head}${lure}${lake}.`;

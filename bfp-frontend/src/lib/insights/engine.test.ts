@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CatchEntry } from "@/components/CatchLog";
 import {
-  countOutings, eligible, groupOf, groups, inRange, lbOz, leadFinding, outingUnit, personalBest, qualifies, readiness, scope,
+  countOutings, eligible, groupOf, groups, inRange, leadFinding, outingUnit, personalBest, qualifies, readiness, scope,
   tripSummary,
 } from "./engine";
+import { lbOz } from "@/lib/weight";
 
 let n = 0;
 const c = (o: Partial<CatchEntry> & { day: string; hour?: number }): CatchEntry => ({

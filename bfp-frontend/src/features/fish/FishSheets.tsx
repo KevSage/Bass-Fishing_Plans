@@ -1,34 +1,71 @@
 // src/features/fish/FishSheets.tsx
 //
-// Fish mode sheets (Dec 31 2026, ChatGPT Fish boards 05–09, 21): trip controls, the end-of-trip
-// review, the depth band, a depth check and "Go to". Each opens over the map and closes back to
-// it without changing the session, GPS, the Cast Guide target or the map framing.
+// The sheet frame, and Fish mode's own details: trip controls, ending a trip, the depth band, a
+// depth check (Jan 1 2027, ChatGPT Fish and Waters boards 07, 12a–b; Dec 31 boards 06, 21).
+// While Fish mode's drawer is up, FishSheetFrame renders into it instead of opening a second sheet.
+// Each closes back to where it was opened from without changing the session, GPS, the Cast Guide
+// target or the map framing.
 
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { lbOz } from "@/lib/weight";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Overlay } from "@/design/Overlay";
 import { Chevron, Close, Pin } from "@/design/icons";
+import type { Detent } from "@/lib/sheet-snap";
 import { BAND_LIMITS, setDepthBand, useDepthBand } from "@/lib/depth-band";
 import contoursUrl from "@/assets/lake-contours.svg";
+import { dropFrame, newFrameId, putFrame, topFrame, useFishUi, type FishTab } from "./fish-ui";
 
-export function FishSheetFrame({ title, onClose, children, tall, label, top }: {
+type FrameProps = {
   title: string; onClose: () => void; children: ReactNode; tall?: boolean; label?: string;
   /** Above full-screen views (the Insights catch card, Manage media); still under the trimmer and player. */
   top?: boolean;
-}) {
+  /** In the Fish drawer: a line under the title, where it opens, a dock tab's own content, the dock
+   *  tab to light, and whether it needs an answer (no X, a pull down doesn't dismiss it). */
+  sub?: string; /** Between the title and the X, on the same line. */ extra?: ReactNode; stop?: Detent; root?: boolean; tab?: FishTab; sticky?: boolean;
+};
+
+export function FishSheetFrame(p: FrameProps) {
+  const { frameHost } = useFishUi();
+  if (frameHost && !p.top) return <DrawerFrame {...p} host={frameHost} />;
+  if (p.root) return null;      // a dock tab only exists inside the drawer
   return (
     <Overlay>
-      <div className={`c2 c2-fsheet-backdrop${top ? " is-top" : ""}`} role="dialog" aria-label={label || title} onClick={onClose}>
-        <div className={`c2-fsheet${tall ? " is-tall" : ""}`} onClick={(e) => e.stopPropagation()}>
+      <div className={`c2 c2-fsheet-backdrop${p.top ? " is-top" : ""}`} role="dialog" aria-label={p.label || p.title} onClick={p.onClose}>
+        <div className={`c2-fsheet${p.tall ? " is-tall" : ""}`} onClick={(e) => e.stopPropagation()}>
           <div className="c2-fsheet__handle" aria-hidden />
           <div className="c2-fsheet__head">
-            <h2>{title}</h2>
-            <button className="c2-fsheet__x" onClick={onClose} aria-label="Close"><Close size={22} /></button>
+            <h2>{p.title}</h2>
+            <button className="c2-fsheet__x" onClick={p.onClose} aria-label="Close"><Close size={22} /></button>
           </div>
-          {children}
+          {p.sub && <p className="c2-fsheet__meta">{p.sub}</p>}
+          {p.children}
         </div>
       </div>
     </Overlay>
+  );
+}
+
+function DrawerFrame({ title, sub, extra, label, onClose, children, host, root = false, stop = "middle", tab, sticky = false }: FrameProps & { host: HTMLElement }) {
+  const { frames } = useFishUi();
+  const [id] = useState(newFrameId);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useLayoutEffect(() => {
+    putFrame({ id, close: () => close.current(), root, stop, sticky, tab: tab ?? null });
+  }, [id, root, stop, sticky, tab]);
+  useLayoutEffect(() => () => dropFrame(id), [id]);
+  const shown = topFrame(frames)?.id === id;
+  return createPortal(
+    <div className="c2-fd__frame" role="dialog" aria-label={label || title} hidden={!shown}>
+      <div className={`c2-fd__title${extra ? " has-extra" : ""}`}>
+        <div><h2>{title}</h2>{sub && <span>{sub}</span>}</div>
+        {extra}
+        {!sticky && <button className="c2-fd__x" onClick={onClose} aria-label="Close"><Close size={22} /></button>}
+      </div>
+      {children}
+    </div>,
+    host,
   );
 }
 
@@ -53,12 +90,14 @@ export function TripSheet(p: {
 }) {
   const paused = p.status === "paused";
   return (
-    <FishSheetFrame title="Trip controls" onClose={p.onClose}>
-      <div className="c2-row-between" style={{ alignItems: "flex-end" }}>
+    <FishSheetFrame title={paused ? "Trip paused" : "Trip controls"} onClose={p.onClose}
+      sub={[`${p.fish} ${p.fish === 1 ? "catch" : "catches"}`, p.startedAt ? `started ${clock(p.startedAt)}` : null].filter(Boolean).join(" · ")}>
+      <div className="c2-row-between c2-ftrip__time">
         <BigTime seconds={p.seconds} />
-        <span className={`c2-fchip${paused ? " is-paused" : ""}`}>{paused ? "Paused" : "Fishing"}</span>
+        <strong className={paused ? "is-paused" : ""}>{paused ? "Track paused" : "Recording"}</strong>
       </div>
-      <p className="c2-fsheet__meta">{[p.startedAt ? `Started at ${clock(p.startedAt)}` : null, `${p.fish} ${p.fish === 1 ? "fish" : "fish"} logged`].filter(Boolean).join(" · ")}</p>
+      <button className="c2-btn c2-ins__primary" onClick={() => { (paused ? p.resume : p.pause)(); if (paused) p.onClose(); }}>{paused ? "Resume trip" : "Pause trip"}</button>
+      <button className="c2-btn c2-fend__btn" onClick={p.onEnd}>End trip…</button>
       <div className="c2-fsheet__rows">
         <button className="c2-fsheet__row" role="switch" aria-checked={p.keepAwake} onClick={p.toggleAwake}>
           <span className="c2-fsheet__rowtext"><strong>Keep screen on</strong><span>Uses more battery</span></span>
@@ -70,57 +109,25 @@ export function TripSheet(p: {
           </button>
         )}
       </div>
-      {p.recordingNote && <p className="c2-fsheet__note">Recording pauses if you lock your phone or leave the app.</p>}
-      <button className="c2-btn c2-ins__primary" onClick={() => { (paused ? p.resume : p.pause)(); p.onClose(); }}>{paused ? "Resume trip" : "Pause trip"}</button>
-      <button className="c2-btn c2-ins__secondary c2-fdanger" onClick={p.onEnd}>End trip</button>
+      {p.recordingNote && <p className="c2-fsheet__meta">Recording pauses if you lock your phone or leave the app.</p>}
     </FishSheetFrame>
   );
 }
 
-// ---------------------------------------------------------------- end review (09)
+// ---------------------------------------------------------------- end a trip (12b)
 
-export type TripTotals = { fish: number; weighed: number; bagLb: number; bestLb: number | null; unweighed: number; spotsAdded: number };
+export type TripTotals = { fish: number; weighed: number; bagLb: number };
 
-export function EndReview(p: {
-  lake: string; startedAt: number | null; seconds: number; distanceMi: number; totals: TripTotals; savedOnPhone: boolean;
-  busy: boolean; onReviewCatches: () => void; onSpots: () => void; onEnd: () => void; onKeep: () => void;
-}) {
-  const t = p.totals;
-  const window = p.startedAt ? `Today · ${clock(p.startedAt)}–${clock(Date.now())}` : "Today";
+export function EndTrip(p: { paused: boolean; seconds: number; fish: number; savedOnPhone: boolean; busy: boolean; onEnd: () => void; onKeep: () => void }) {
+  const h = Math.floor(p.seconds / 3600), m = Math.floor((p.seconds % 3600) / 60);
   return (
-    <Overlay>
-      <div className="c2 c2-fend" role="dialog" aria-label="End this trip?">
-        <header className="c2-lib__head">
-          <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
-          <div className="c2-lib__kicker">{p.lake}</div>
-          <h1 className="c2-lib__title">End this trip?</h1>
-        </header>
-        <div className="c2-lib__eyebrow" style={{ marginTop: 18 }}>{window}</div>
-        <BigTime seconds={p.seconds} />
-        <div className="c2-fend__grid">
-          <div><span>Fish logged</span><strong>{t.fish}</strong></div>
-          <div><span>Bag{t.weighed ? ` · ${t.weighed} weighed` : ""}</span><strong>{t.weighed ? `${t.bagLb.toFixed(2)} lb` : "–"}</strong></div>
-          <div><span>Distance</span><strong>{p.distanceMi >= 0.05 ? `${p.distanceMi.toFixed(1)} mi` : "–"}</strong></div>
-          <div><span>Best fish</span><strong>{t.bestLb != null ? `${t.bestLb.toFixed(2)} lb` : "–"}</strong></div>
-        </div>
-        <div className="c2-fsheet__rows">
-          <button className="c2-fsheet__row" onClick={p.onReviewCatches}>
-            <span className="c2-fsheet__rowtext"><strong>Review catches</strong></span>
-            <span className="c2-fsheet__value">{t.fish === 0 ? "None yet" : t.unweighed ? `${t.unweighed} unweighed` : "All weighed"}</span><Chevron size={18} color="var(--muted)" />
-          </button>
-          <button className="c2-fsheet__row" onClick={p.onSpots}>
-            <span className="c2-fsheet__rowtext"><strong>Saved spots</strong></span>
-            <span className="c2-fsheet__value">{t.spotsAdded ? `${t.spotsAdded} added` : "None added"}</span><Chevron size={18} color="var(--muted)" />
-          </button>
-        </div>
-        {t.fish === 0 && <p className="c2-fsheet__note">A trip without a fish still counts: your time on the water goes into fish per hour.</p>}
-        {p.savedOnPhone && (
-          <div className="c2-detail__plan"><div className="c2-detail__planlabel">Saved on this phone</div><p>Your trip and catches will sync when you're back online.</p></div>
-        )}
-        <button className="c2-btn c2-ins__primary" disabled={p.busy} onClick={p.onEnd}>{p.busy ? "Saving…" : "End & save trip"}</button>
-        <button className="c2-btn c2-ins__secondary" disabled={p.busy} onClick={p.onKeep}>Keep fishing</button>
-      </div>
-    </Overlay>
+    <FishSheetFrame title="End this trip?" onClose={p.onKeep}
+      sub={[p.paused ? "Paused" : null, h ? `${h}h ${m}m` : `${m}m`, `${p.fish} ${p.fish === 1 ? "catch" : "catches"}`].filter(Boolean).join(" · ")}>
+      <p className="c2-fsheet__note">Your catches and recorded track stay in your journal. Recording stops.</p>
+      {p.savedOnPhone && <p className="c2-fsheet__meta">Saved on this phone first. It syncs when you're back online.</p>}
+      <button className="c2-btn c2-fend__btn" disabled={p.busy} onClick={p.onEnd}>{p.busy ? "Saving…" : "End and save trip"}</button>
+      <button className="c2-btn c2-fsoft" disabled={p.busy} onClick={p.onKeep}>{p.paused ? "Stay paused" : "Keep fishing"}</button>
+    </FishSheetFrame>
   );
 }
 
@@ -162,7 +169,7 @@ function Stepper({ value, onMinus, onPlus, label }: { value: number; onMinus: ()
 export function CheckSheet({ chartFt, canSave, reason, onSave, onClose }: {
   chartFt: number | null; canSave: boolean; reason: string | null; onSave: (ft: number) => Promise<void>; onClose: () => void;
 }) {
-  const [val, setVal] = useState<string>(chartFt != null ? (Math.round(chartFt * 2) / 2).toFixed(1) : "");
+  const [val, setVal] = useState<string>(chartFt != null ? Math.round(chartFt).toFixed(1) : "");
   const [typing, setTyping] = useState(false);
   const [busy, setBusy] = useState(false);
   const n = parseFloat(val);
@@ -183,7 +190,7 @@ export function CheckSheet({ chartFt, canSave, reason, onSave, onClose }: {
       <p className="c2-fsheet__meta">Feet · Tap the number to type</p>
       <div className="c2-detail__plan">
         <div className="c2-detail__planlabel">Your check · {clock(Date.now())}</div>
-        <p>{chartFt != null ? `The chart shows ${chartFt.toFixed(1)} ft here. ` : ""}Your reading stays separate from the chart.</p>
+        <p>{chartFt != null ? `The chart shows ${Math.round(chartFt)} ft here. ` : ""}Your reading stays separate from the chart.</p>
       </div>
       {reason && <p className="c2-fsheet__note" style={{ color: "var(--amber)" }}>{reason}</p>}
       <button className="c2-btn c2-ins__primary" disabled={!ok || !canSave || busy}
@@ -192,28 +199,12 @@ export function CheckSheet({ chartFt, canSave, reason, onSave, onClose }: {
   );
 }
 
-// ---------------------------------------------------------------- go to (•••)
-
-export function GoToSheet({ preview, onClose }: { preview: boolean; onClose: () => void }) {
-  const navigate = useNavigate();
-  return (
-    <FishSheetFrame title="Go to" onClose={onClose}>
-      <div className="c2-fsheet__rows">
-        {[["Explore", "/explore"], ["Plans", "/plans"], ["Insights", "/insights"], ["Account", "/account"]].map(([label, path]) => (
-          <button key={path} className="c2-fsheet__row" onClick={() => { onClose(); navigate(path); }}>
-            <span className="c2-fsheet__rowtext"><strong>{label}</strong></span><Chevron size={18} color="var(--muted)" />
-          </button>
-        ))}
-      </div>
-      {!preview && <p className="c2-fsheet__note">Your trip keeps recording. Tap Fish to come back.</p>}
-    </FishSheetFrame>
-  );
-}
-
 // ---------------------------------------------------------------- trip saved (recap boards 05–06)
 
 export function TripSaved(p: {
   lake: string; seconds: number; distanceMi: number; fish: number; weighed: number; bagLb: number;
+  /** Best five, by weight and by inches: "14 lb 4 oz · 71¼ in". */
+  bag?: string | null;
   mapUrl: string | null; hasRoute: boolean; syncing: boolean; onRecap: () => void; onDone: () => void; extra?: ReactNode;
 }) {
   return (
@@ -232,12 +223,13 @@ export function TripSaved(p: {
           <div><strong>{p.fish}</strong><span>{p.fish === 1 ? "Catch" : "Catches"}</span></div>
         </div>
         <h2 className="c2-ins__headline" style={{ fontSize: "var(--fs-title2)", marginTop: 12 }}>
-          {p.fish === 0 ? "No fish logged" : `${p.fish} bass${p.weighed ? ` · ${Math.round(p.bagLb * 10) / 10} lb weighed` : ""}`}
+          {p.fish === 0 ? "No fish logged" : `${p.fish} bass${p.weighed ? ` · ${lbOz(p.bagLb)} weighed` : ""}`}
         </h2>
         <p className="c2-fsheet__note">
-          {p.fish === 0 ? `Your ${p.hasRoute ? "route and " : ""}fishing time are in Journal. Trips with no catches count toward your fishing hours.`
+          {p.fish === 0 ? `Your ${p.hasRoute ? "route and fishing time are" : "fishing time is"} in Journal. Trips with no catches count toward your fishing hours.`
             : `${p.weighed ? `${p.weighed === p.fish ? "All" : p.weighed} weighed. ` : ""}Your ${p.hasRoute ? "route, " : ""}catches and plan are in Journal.`}
         </p>
+        {p.bag && <p className="c2-fsheet__note">Best five: <strong>{p.bag}</strong></p>}
         {p.extra}
         <button className="c2-btn c2-ins__primary" onClick={p.onRecap}>View trip recap</button>
         <button className="c2-btn c2-ins__secondary" onClick={p.onDone}>Done</button>

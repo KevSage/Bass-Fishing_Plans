@@ -5,9 +5,10 @@
 // shares. Tapping a bar selects it and filters the catch wall below; tapping again clears it.
 // Descriptive only: without time spent per lure or per condition these are shares of the log.
 
+import { lbOz, lbOzTotal } from "@/lib/weight";
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
-import { CatchWall, ShareBars, Strip, lb, lbShort, pct, photoOf, shortDate } from "./parts";
+import { CatchWall, ShareBars, Strip, pct, photoOf, shortDate } from "./parts";
 import { OneDayCheck } from "./SimilarDays";
 import { Chevron } from "@/design/icons";
 import { LureImage } from "@/features/lures/LureImage";
@@ -133,7 +134,7 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
           {el.slice(0, el.length > 8 ? 6 : 8).map((e) => (
             <button key={e.id} className="c2-trips__catch" onClick={() => ctx.openCatch(e)}>
               <span className="c2-trips__cthumb">{photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" /> : null}</span>
-              <span className="c2-trips__text"><strong>{shortDate(e)}{Number(e.weight) > 0 ? ` · ${lbShort(Number(e.weight))}` : ""}</strong><span>{e.lakeName}</span></span>
+              <span className="c2-trips__text"><strong>{shortDate(e)}{Number(e.weight) > 0 ? ` · ${lbOz(Number(e.weight))}` : ""}</strong><span>{e.lakeName}</span></span>
               <span className="c2-trips__fish" style={{ color: "var(--lib-accent)" }}>{Math.round(Number(e.waterTemp))}°F</span>
               <Chevron size={18} color="var(--muted)" />
             </button>
@@ -154,7 +155,7 @@ export function PatternsView({ ctx, dim, setDim, sel, setSel }: {
         </div>
       )}
       {t && !selected && (
-        <Strip items={[{ value: String(t.fish), label: "Fish" }, { value: t.weighed ? lb(t.totalLb) : "–", label: "Total lb" }, { value: t.avgLb != null ? t.avgLb.toFixed(2) : "–", label: "Avg lb" }]} />
+        <Strip items={[{ value: String(t.fish), label: "Fish" }, { value: t.weighed ? lbOzTotal(t.totalLb) : "–", label: "Total" }, { value: t.avgLb != null ? lbOz(t.avgLb) : "–", label: "Average" }]} />
       )}
 
       {dim === "weight" && selected ? (

@@ -438,16 +438,19 @@ function WaypointSheet({ survey, sec, label, onJump, onClose, onSaved }: {
   const existing = getWaypoints().waypoints.find((w) => w.source_id === sourceId);
   const [name, setName] = useState(`${label || "Scan point"} · ${lakeDate(survey.t0_utc, survey.zone)}`);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const save = async () => {
     if (!hasFix || existing || busy) return;
     setBusy(true);
+    setFailed(false);
     const observed = survey.t0_utc ? new Date(new Date(survey.t0_utc).getTime() + sec * 1000).toISOString() : null;
     const wp = await createWaypoint({
       lat: row![3]!, lng: row![4]!, name, category: "other", source: "import", import_id: survey.scan_id,
       source_id: sourceId, depth_ft: row![1] != null ? Math.round(row![1] * 3.28084 * 10) / 10 : null,
       depth_source: "sonar_scan", observed_at: observed, note: "From your Deeper scan (recorded sonar position).",
       ...(lakeFields(survey.lake_key, survey.lake_name) as any),
-    });
+    }).catch(() => null);
+    if (!wp) { setBusy(false); setFailed(true); return; }
     onSaved(wp.id);
   };
   return (
@@ -457,6 +460,7 @@ function WaypointSheet({ survey, sec, label, onJump, onClose, onSaved }: {
         <p style={{ color: MUTED }}>You already saved a waypoint at this moment: “{existing.name}”.</p>
       ) : hasFix ? (
         <>
+          {failed && <p role="alert" style={{ color: "#F87171", fontWeight: 700 }}>Couldn't save spot. Your phone may be out of storage.</p>}
           <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Waypoint name" maxLength={80}
             style={{ width: "100%", boxSizing: "border-box", minHeight: 46, borderRadius: 10, padding: "0 12px", marginTop: 10,
               background: "rgba(238,242,247,0.06)", border: "1px solid rgba(238,242,247,0.18)", color: "#fff", fontSize: 16 }} />

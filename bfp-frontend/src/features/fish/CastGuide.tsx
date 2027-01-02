@@ -5,6 +5,7 @@
 // heading (12 = where the top of the phone points, held along the bow), rounded to the nearest hour.
 // With no usable heading the clock is dropped and distance stays (when GPS is good); with weak GPS
 // distance, range and bearing are withheld. Distance works offline (lib/cast-guide is pure math).
+// More than a mile from the spot it isn't a cast: the guide says how far away you are instead.
 
 import { useState } from "react";
 import type { Waypoint } from "@/lib/waypoints";
@@ -23,6 +24,7 @@ export type GuideView = {
   compass: string | null;
   inRange: boolean | null; beyondYd: number;
   status: string | null;        // GPS / preview notes
+  short: string;                // one line for the pill when there's no distance
   headingOk: boolean;
 };
 
@@ -31,18 +33,26 @@ export function useGuide(target: Waypoint, fix: LiveFix | null, ageMs: number | 
   const g = guidance(fix, ageMs, target, rangeYd);
   const { status: compass, heading } = useHeading();
   const headingOk = (compass === "on" || compass === "asking") && heading != null;
-  if (g.state === "no_fix") return { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk, status: denied ? "Location is off for Clarity" : "Waiting for GPS…" };
-  if (g.state === "unusable") return { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk, status: `GPS too weak to guide (±${Math.round(g.accM)} m)` };
+  const none = { has: false, yards: null, unit: "yd", clock: null, relDeg: null, compass: null, inRange: null, beyondYd: 0, headingOk } as const;
+  if (g.state === "no_fix") return { ...none, status: denied ? "Location is off for Clarity" : "Waiting for GPS…", short: denied ? "Location off" : "Waiting for GPS" };
+  // A fix this old may be a cast away from where you are now: no distance, range or direction until a
+  // new one (ChatGPT's field check, Jan 1: "In range" was showing beside a 32-second-old fix).
+  if (g.state === "stale" && !fix?.simulated) return { ...none, status: "Waiting for GPS", short: "Waiting for GPS" };
+  if (g.state === "unusable") return { ...none, status: `GPS too weak to guide (±${Math.round(g.accM)} m)`, short: "GPS too weak" };
+  if (g.state === "far") {
+    const mi = g.miles < 10 ? g.miles.toFixed(1) : String(Math.round(g.miles));
+    const from = fix?.preview ? "The preview spot is" : fix?.simulated ? "Your test position is" : "You're";
+    return { ...none, status: `${from} ${mi} mi from this spot (${g.compass}). Cast Guide starts within a mile.`, short: `${mi} mi away` };
+  }
   const c = headingOk ? clockFor(g.bearing, heading!) : null;
   const far = g.yards >= 1000;
   let status: string | null = null;
   if (g.state === "weak" && g.accYd != null) status = `GPS ±${g.accYd} yd`;
-  if (g.state === "stale") status = `Last GPS fix ${g.ageS} s ago`;
   if (fix?.simulated) status = fix.preview ? "Preview spot on the lake, not GPS" : "Test position, not GPS";
   return {
     has: true, yards: far ? (g.yards / 1760).toFixed(1) : String(Math.round(g.yards)), unit: far ? "mi" : "yd",
     clock: c?.clock ?? null, relDeg: c?.relDeg ?? null, compass: `${g.compass} · ${Math.round(g.bearing)}°`,
-    inRange: g.inRange, beyondYd: g.beyondYd, status, headingOk,
+    inRange: g.inRange, beyondYd: g.beyondYd, status, short: "", headingOk,
   };
 }
 
@@ -77,7 +87,7 @@ export function ClockDial({ relDeg, clock, size = 220 }: { relDeg: number | null
   );
 }
 
-/** Compact guide (boards 12, 24): over the dock, the map still moves above it. */
+/** Compact guide outside Fish mode (boards 12, 24): the map still moves above it. */
 export function GuideSheet({ target, v, rangeYd, onFocus, onStop, onClose, onRange }: {
   target: Waypoint; v: GuideView; rangeYd: number; onFocus: () => void; onStop: () => void; onClose: () => void; onRange: () => void;
 }) {
@@ -110,12 +120,53 @@ export function GuideSheet({ target, v, rangeYd, onFocus, onStop, onClose, onRan
   );
 }
 
-/** Minimised guide: a pill under the top bar that reopens it. */
-export function GuidePill({ target, v, onOpen }: { target: Waypoint; v: GuideView; onOpen: () => void }) {
+/** The guide at the top of Fish mode's drawer (Jan 1 2027, boards 04a–d): distance first, then the
+ *  spot, the clock when the phone is lined up with the bow, and the cast range. Over another tab it's
+ *  one compact line that goes back to Now. Stop guide is on the line below (FishNow). */
+export function GuideNow({ target, v, rangeYd, line, onOpen, onFocus, onRange }: {
+  target: Waypoint; v: GuideView; rangeYd: number; line: boolean; onOpen: () => void; onFocus: () => void; onRange: () => void;
+}) {
+  const clock = v.has && v.headingOk && v.clock ? `${v.clock} o'clock` : null;
+  if (line) {
+    return (
+      <button className="c2-fnow__guideline" onClick={onOpen} aria-label={`Cast Guide to ${target.name}. Back to Now`}>
+        {v.has && <strong>{v.yards} {v.unit}</strong>}<span>{target.name}{clock ? ` · ${clock}` : v.has ? "" : ` · ${v.short}`}</span>
+        {v.inRange != null && v.has && <em className={v.inRange ? "is-in" : ""}>{v.inRange ? "In range" : `${v.beyondYd} yd beyond`}</em>}
+      </button>
+    );
+  }
   return (
-    <button className="c2 c2-fguidepill" onClick={onOpen} aria-label={`Cast Guide to ${target.name}`}>
-      <strong>{target.name}</strong><span>{v.has ? `${v.yards} ${v.unit}${v.clock && v.headingOk ? ` · ${v.clock} o'clock` : ""}` : "Waiting for GPS"}</span>
-    </button>
+    <div className="c2-fnow__guide">
+      {v.has && <div className="c2-fnow__big"><strong>{v.yards}</strong><span>{v.unit}</span></div>}
+      <div className="c2-fnow__guidetext">
+        <strong>{target.name}{clock ? ` · ${clock}` : ""}</strong>
+        {v.has && v.inRange != null ? <button className={v.inRange ? "is-in" : "is-out"} onClick={onRange}>{v.inRange ? "In range" : "Out of range"} · {rangeYd} yd cast</button> : <span>{v.has ? null : v.status || v.short}</span>}
+        {v.has && !v.headingOk && v.unit === "yd" && <button className="is-quiet" onClick={() => void startCompass()}>Line up with your bow</button>}
+        {v.has && v.status && <span>{v.status}</span>}
+      </div>
+      {clock && v.relDeg != null && (
+        <button className="c2-fnow__dial" onClick={onFocus} aria-label="Large clock view">
+          <svg viewBox="0 0 48 48" width="52" height="52" aria-hidden>
+            <circle cx="24" cy="24" r="22" fill="#0B1826" stroke="#2A4560" strokeWidth="2" />
+            <path d="M24 2v5" stroke="#5D7A94" strokeWidth="2" />
+            <g transform={`rotate(${Math.round(v.relDeg)} 24 24)`}><path d="M24 24V13" stroke="#F5B83D" strokeWidth="3" strokeLinecap="round" /><path d="M24 7l5 8h-10z" fill="#F5B83D" /></g>
+            <circle cx="24" cy="24" r="3.5" fill="#39BFFF" stroke="#fff" strokeWidth="1.5" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Minimised guide: a pill under the top bar that reopens it; × stops guiding. */
+export function GuidePill({ target, v, onOpen, onStop }: { target: Waypoint; v: GuideView; onOpen: () => void; onStop: () => void }) {
+  return (
+    <div className="c2 c2-fguidepill">
+      <button className="c2-fguidepill__open" onClick={onOpen} aria-label={`Cast Guide to ${target.name}`}>
+        <strong>{target.name}</strong><span>{v.has ? `${v.yards} ${v.unit}${v.clock && v.headingOk ? ` · ${v.clock} o'clock` : ""}` : v.short}</span>
+      </button>
+      <button className="c2-fguidepill__x" onClick={onStop} aria-label="Stop guiding"><Close size={20} /></button>
+    </div>
   );
 }
 

@@ -27,6 +27,7 @@ export type DepthLake = {
   bbox: [number, number, number, number];
   gauge_site: string;
   survey_level_ft: number;
+  level_basis?: "full_pool";  // no gauge on this lake: depths are at full pool (survey_level_ft)
   survey: string;
   citation: string;
   accuracy_ft?: number;
@@ -55,6 +56,10 @@ export type LakeLevel = {
   source: "usgs_gauge" | "survey" | "scan_day";
   stale: boolean;
 };
+
+/** The level's wording when it isn't a gauge reading or a scan. */
+export const noGaugeText = (lake: DepthLake) =>
+  lake.level_basis === "full_pool" ? "Depths at full pool · no level gauge here" : "Lake level unknown · using survey-day level";
 
 /** Water-surface elevation to subtract the bottom from (datum-adjusted when the server provides it). */
 export function surfaceFt(lv: LakeLevel): number {
@@ -346,7 +351,7 @@ export class DepthModel {
    * Estimated cells (personal charts, 8–20 m from a sounding) inside the band
    * are striped, so they read as a band but never as measured.
    */
-  renderImage(band?: { minFt: number; maxFt: number } | null): string {
+  renderImage(band?: { minFt: number; maxFt: number } | null, bandOnly = false): string {
     const canvas = document.createElement("canvas");
     canvas.width = this.W;
     canvas.height = this.H;
@@ -367,7 +372,7 @@ export class DepthModel {
           if (k >= 2) alpha = k >= 3 ? 235 : 215;
           else alpha = ((i % this.W) + Math.floor(i / this.W)) % 4 < 2 ? 200 : 50;   // stripes
         } else {
-          alpha = Math.round(alpha * 0.4);
+          alpha = bandOnly ? 0 : Math.round(alpha * 0.4);   // the band on its own, without the depth map
         }
       }
       px[i * 4] = c[0];

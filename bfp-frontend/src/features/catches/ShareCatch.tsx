@@ -1,199 +1,105 @@
 // src/features/catches/ShareCatch.tsx
 //
-// Share a catch (Dec 31 2026, ChatGPT screen 18 and the two 4:5 exports). Draws a fresh 1080 × 1350
-// image from an allowlist of public values: photo (or the lure on wet stone), weight, species, lure
-// and colour, the day, water temperature and wind, the Clarity mark, and the lake name only when the
-// angler turns it on (off by default). Never captures the details view: no coordinates, map, custom
-// place names, notes, exact time or media URLs. Preview and export are the same drawing.
+// Share a catch (Jan 1 2027, ChatGPT's approved catch card). The whole card on one screen, with the size,
+// the lake switch and Share outside the picture. The card itself is lib/catch-card: what's on screen is
+// the file that's shared. Drag the photo to choose what shows. The lake is off every time this opens.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Overlay } from "@/design/Overlay";
 import { Chevron } from "@/design/icons";
-import contoursUrl from "@/assets/lake-contours.svg";
+import { CARD_FORMATS, drawCard, loadPictures, type CardFacts, type CardFormat, type CardPictures, type Focus, type LurePicture, type Slack } from "@/lib/catch-card";
 
-export type ShareFacts = {
-  photo: string | null;          // the catch photo, else null (the lure picture is used)
-  lurePicture: string | null;    // wet-stone lure image URL (no-photo cards)
-  weight: number | null;         // decimal lb
-  species: string;               // "Largemouth bass"
-  lure: string | null;
-  color: string | null;
-  day: string;                   // "Mar 9"
-  personalBest: boolean;
-  lake: string | null;           // canonical lake name (shown only when allowed)
-  waterF: number | null;         // measured water temperature
-  wind: string | null;           // "NW 6 mph"
-};
+const encode = (c: HTMLCanvasElement) => new Promise<File | null>((r) => {
+  try { c.toBlob((b) => r(b ? new File([b], "clarity-catch.png", { type: "image/png" }) : null), "image/png"); } catch { r(null); }
+});
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+const CENTRE: Focus = { x: 0.5, y: 0.4 };
 
-const W = 1080, H = 1350;
-const INK = "#080F18", ACCENT = "#39BFFF";
-const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif';
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    if (/^https?:/i.test(src)) img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const r = Math.max(w / img.width, h / img.height);
-  const iw = img.width * r, ih = img.height * r;
-  ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
-}
-
-/** Draw the card. Returns the canvas (also used for the on-screen preview). */
-export async function drawCard(f: ShareFacts, showLake: boolean): Promise<HTMLCanvasElement> {
-  const c = document.createElement("canvas");
-  c.width = W; c.height = H;
-  const ctx = c.getContext("2d")!;
-  ctx.fillStyle = INK;
-  ctx.fillRect(0, 0, W, H);
-
-  // Picture: the photo fills the top; the lure sits on its stone when there's no photo
-  const picH = f.photo ? 860 : 760;
-  const src = f.photo || f.lurePicture;
-  const img = src ? await loadImage(src) : null;
-  if (img) {
-    ctx.save();
-    ctx.filter = f.photo ? "brightness(0.92) saturate(0.95)" : "none";
-    cover(ctx, img, 0, f.photo ? 0 : 140, W, picH);
-    ctx.restore();
-  }
-  // Fade the picture into the ink on every edge
-  const top = ctx.createLinearGradient(0, 0, 0, 260);
-  top.addColorStop(0, "rgba(8,15,24,0.75)"); top.addColorStop(1, "rgba(8,15,24,0)");
-  ctx.fillStyle = top; ctx.fillRect(0, 0, W, 260);
-  const bottomStart = (f.photo ? 0 : 140) + picH;
-  const bot = ctx.createLinearGradient(0, bottomStart - 340, 0, bottomStart);
-  bot.addColorStop(0, "rgba(8,15,24,0)"); bot.addColorStop(1, INK);
-  ctx.fillStyle = bot; ctx.fillRect(0, bottomStart - 340, W, 340);
-  ctx.fillStyle = INK; ctx.fillRect(0, bottomStart, W, H - bottomStart);
-  for (const [x0, x1] of [[0, 90], [W, W - 90]] as const) {
-    const g = ctx.createLinearGradient(x0, 0, x1, 0);
-    g.addColorStop(0, "rgba(8,15,24,0.7)"); g.addColorStop(1, "rgba(8,15,24,0)");
-    ctx.fillStyle = g; ctx.fillRect(Math.min(x0, x1), 0, 90, bottomStart);
-  }
-
-  // Shoreline motif, top right
-  const contours = await loadImage(contoursUrl);
-  if (contours) { ctx.save(); ctx.globalAlpha = 0.8; ctx.drawImage(contours, W - 560, -20, 600, 280); ctx.restore(); }
-
-  // Mark
-  ctx.fillStyle = "#fff";
-  ctx.font = `800 66px ${FONT}`;
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText("Clarity", 56, 118);
-  const mw = ctx.measureText("Clarity").width;
-  ctx.fillStyle = ACCENT;
-  ctx.fillText(".", 56 + mw, 118);
-
-  // Text block
-  let y = f.photo ? 835 : 830;
-  ctx.fillStyle = ACCENT;
-  ctx.font = `800 34px ${FONT}`;
-  const eyebrow = [f.personalBest ? "PERSONAL BEST" : null, f.day.toUpperCase()].filter(Boolean).join("  ·  ");
-  (ctx as any).letterSpacing = "4px";
-  ctx.fillText(eyebrow, 56, y);
-  (ctx as any).letterSpacing = "0px";
-  y += 150;
-  ctx.fillStyle = "#fff";
-  ctx.font = `800 150px ${FONT}`;
-  ctx.fillText(f.weight ? `${f.weight.toFixed(2)} lb` : f.species, 52, y);
-  if (f.weight) {
-    y += 85;
-    ctx.font = `700 60px ${FONT}`;
-    ctx.fillText(f.species, 56, y);
-  }
-  y += 85;
-  ctx.fillStyle = "#D9E3EC";
-  ctx.font = `500 44px ${FONT}`;
-  ctx.fillText([f.lure, f.color, showLake ? f.lake : null].filter(Boolean).join(" · "), 56, y);
-
-  // Footer
-  ctx.fillStyle = "rgba(165,181,196,0.3)";
-  ctx.fillRect(56, H - 128, W - 112, 2);
-  ctx.font = `500 38px ${FONT}`;
-  ctx.fillStyle = "#A5B5C4";
-  ctx.fillText([f.waterF != null ? `Water ${Math.round(f.waterF)}°F` : null, f.wind].filter(Boolean).join(" · "), 56, H - 56);
-  ctx.fillStyle = "#fff";
-  ctx.font = `700 40px ${FONT}`;
-  const url = "bassclarity.com";
-  ctx.fillText(url, W - 56 - ctx.measureText(url).width, H - 56);
-  return c;
-}
-
-const toBlob = (c: HTMLCanvasElement) => new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
-
-export function ShareCatch({ facts, onClose }: { facts: ShareFacts; onClose: () => void }) {
+export function ShareCatch({ facts, photos, start = 0, lure, onClose }: {
+  facts: CardFacts; /** The catch's photos, and the one it's showing. */ photos: string[]; start?: number; lure: LurePicture | null; onClose: () => void;
+}) {
+  const [format, setFormat] = useState<CardFormat>("story");
   const [showLake, setShowLake] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"share" | "save" | null>(null);
+  const [at, setAt] = useState(start);
+  const [focus, setFocus] = useState<Focus>(CENTRE);
+  const [pics, setPics] = useState<CardPictures | null>(null);
+  const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const slack = useRef<Slack>({ x: 0, y: 0 });
+  const file = useRef<Promise<File | null> | null>(null);      // made ahead: the share sheet has to open on the tap itself
+  const photo = photos[at] ?? null;
+  const F = CARD_FORMATS.find((x) => x.id === format)!;
 
   useEffect(() => {
     let live = true;
-    void drawCard(facts, showLake).then((c) => {
-      if (!live) return;
-      canvas.current = c;
-      try { setPreview(c.toDataURL("image/jpeg", 0.85)); } catch { setPreview(null); setMsg("This photo can't be drawn into a card right now."); }
-    });
+    void loadPictures(photo, lure).then((p) => { if (live) { setPics(p); setMsg(p.photoMissing ? "Your photo couldn't load, so this card leaves it out. Check your connection and open it again." : null); } });
     return () => { live = false; };
-  }, [facts, showLake]);
+  }, [photo, lure?.src]);
 
-  const file = async () => {
+  useEffect(() => {
     const c = canvas.current;
-    const b = c ? await toBlob(c) : null;
-    return b ? new File([b], "catch.png", { type: "image/png" }) : null;
-  };
-  const share = async () => {
-    setBusy("share"); setMsg(null);
-    try {
-      const f = await file();
-      if (!f) { setMsg("The card couldn't be made."); return; }
-      if (navigator.share && navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }).catch(() => {});
-      else await save(f);
-    } finally { setBusy(null); }
-  };
-  const save = async (given?: File | null) => {
-    setBusy("save"); setMsg(null);
-    try {
-      const f = given ?? (await file());
-      if (!f) { setMsg("The card couldn't be made."); return; }
-      const url = URL.createObjectURL(f);
-      const a = document.createElement("a");
-      a.href = url; a.download = f.name; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } finally { setBusy(null); }
+    if (!c || !pics) return;
+    slack.current = drawCard(c, format, facts, showLake, pics, focus);
+    file.current = null;
+    const t = window.setTimeout(() => { file.current = encode(c); }, 250);
+    return () => window.clearTimeout(t);
+  }, [pics, format, facts, showLake, focus]);
+
+  // Drag the photo inside its frame
+  const from = useRef<{ x: number; y: number; f: Focus } | null>(null);
+  const move = (e: React.PointerEvent) => {
+    const d = from.current, c = canvas.current;
+    if (!d || !c) return;
+    const k = c.width / c.getBoundingClientRect().width, s = slack.current;
+    setFocus({ x: s.x ? clamp(d.f.x - ((e.clientX - d.x) * k) / s.x) : d.f.x, y: s.y ? clamp(d.f.y - ((e.clientY - d.y) * k) / s.y) : d.f.y });
   };
 
+  const share = async () => {
+    const c = canvas.current;
+    if (!c || busy) return;
+    setBusy(true); setMsg(null);
+    try {
+      const f = await (file.current ?? (file.current = encode(c)));
+      if (!f) { file.current = null; setMsg("The card couldn't be made. Try again."); return; }
+      if (navigator.share && navigator.canShare?.({ files: [f] })) {
+        await navigator.share({ files: [f] }).catch((e: any) => { if (e?.name !== "AbortError") setMsg("Sharing didn't open. Try again."); });
+      } else {
+        const url = URL.createObjectURL(f), a = document.createElement("a");
+        a.href = url; a.download = f.name; a.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+    } finally { setBusy(false); }
+  };
+
+  const ready = !!pics;
+  const label = useMemo(() => `${F.label} card, ${F.w} by ${F.h}${photo ? ". Drag to move the photo" : ""}`, [F, photo]);
   return (
     <Overlay>
       <div className="c2 c2-share" role="dialog" aria-label="Share catch">
-        <header className="c2-lib__head">
-          <img className="c2-lib__contours" src={contoursUrl} alt="" aria-hidden draggable={false} />
+        <header className="c2-share__head">
           <button className="c2-detail__back" onClick={onClose}><Chevron size={20} style={{ transform: "rotate(180deg)" }} />Back</button>
-          <div className="c2-lib__kicker">Catch card</div>
-          <h1 className="c2-lib__title">Share catch</h1>
+          <h1>Share catch</h1>
+          {photos.length > 1 ? <button className="c2-share__photo" onClick={() => { setAt((at + 1) % photos.length); setFocus(CENTRE); }}>Photo {at + 1} of {photos.length}</button> : <span />}
         </header>
-        <div className="c2-share__preview">{preview ? <img src={preview} alt="Catch card preview" /> : <span className="c2-share__wait">Drawing your card…</span>}</div>
-        {facts.lake && (
-          <button className="c2-acct-group c2-acct-row c2-share__toggle" role="switch" aria-checked={showLake} onClick={() => setShowLake(!showLake)}>
-            <span className="c2-acct-row__icon">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-            </span>
-            <span className="c2-acct-row__label">Show lake name</span>
-            <span className={`c2-switch${showLake ? " is-on" : ""}`} aria-hidden><span /></span>
-          </button>
-        )}
-        <p className="c2-share__note">Coordinates and maps stay private. Check your photo for landmarks before sharing.</p>
-        {msg && <p className="c2-share__note" style={{ color: "var(--amber)" }}>{msg}</p>}
-        <button className="c2-btn c2-ins__primary" onClick={share} disabled={!preview || busy !== null}>{busy === "share" ? "Preparing…" : "Share card"}</button>
-        <button className="c2-btn c2-ins__secondary" onClick={() => void save()} disabled={!preview || busy !== null}>{busy === "save" ? "Saving…" : "Save image"}</button>
+        <div className="c2-share__stage">
+          <canvas ref={canvas} role="img" aria-label={label} width={F.w} height={F.h} style={{ visibility: ready ? undefined : "hidden", cursor: photo ? "grab" : undefined }}
+            onPointerDown={(e) => { if (!pics?.photo) return; e.currentTarget.setPointerCapture(e.pointerId); from.current = { x: e.clientX, y: e.clientY, f: focus }; }}
+            onPointerMove={move} onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }} />
+          {!ready && <span className="c2-share__wait">Drawing your card…</span>}
+        </div>
+        <div className="c2-share__controls">
+          <div className="c2-seg" role="radiogroup" aria-label="Size">
+            {CARD_FORMATS.map((x) => <button key={x.id} role="radio" aria-checked={x.id === format} className={x.id === format ? "is-on" : ""} onClick={() => setFormat(x.id)}>{x.label}</button>)}
+          </div>
+          {facts.lake && (
+            <button className="c2-share__toggle" role="switch" aria-checked={showLake} onClick={() => setShowLake(!showLake)}>
+              <strong>Show lake name</strong><span className={`c2-switch${showLake ? " is-on" : ""}`} aria-hidden><span /></span>
+            </button>
+          )}
+          <p className={`c2-share__note${msg ? " is-msg" : ""}`} role={msg ? "alert" : undefined}>{msg ?? (photo ? "Drag the photo to move it. Landmarks in it can give away your spot." : "Coordinates and maps are never on the card.")}</p>
+          <button className="c2-btn c2-ins__primary" onClick={() => void share()} disabled={!ready || busy}>{busy ? "Preparing…" : "Share"}</button>
+        </div>
       </div>
     </Overlay>
   );

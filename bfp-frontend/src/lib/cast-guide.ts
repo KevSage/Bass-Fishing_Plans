@@ -12,10 +12,14 @@ export const RANGE_LIMITS_YD = { min: 5, max: 120 };
 export const GPS_WEAK_M = 10;       // show distance, with ± accuracy
 export const GPS_UNUSABLE_M = 30;   // hide distance: worse than a cast length
 export const FIX_STALE_MS = 15_000;
+/** Past this, it isn't a cast: the guide says how far away you are instead of a distance to cast
+ *  (Kevin, Dec 31: at home, Cast Guide showed a 28-mile "cast" to a lake waypoint). */
+export const FAR_M = 1609;          // 1 mile
 
 export type Guidance =
   | { state: "no_fix" }
   | { state: "unusable"; accM: number }
+  | { state: "far"; distanceM: number; miles: number; compass: string }
   | {
       state: "ok" | "weak" | "stale";
       distanceM: number;
@@ -34,6 +38,7 @@ export function guidance(fix: (LatLng & { acc: number | null }) | null, ageMs: n
   const d = distanceM(fix, target);
   const yards = metersToYards(d);
   const b = bearingDeg(fix, target);
+  if (d > FAR_M) return { state: "far", distanceM: d, miles: d / 1609.344, compass: compassPoint(b) };
   const ageS = Math.round((ageMs ?? 0) / 1000);
   return {
     state: (ageMs ?? 0) > FIX_STALE_MS ? "stale" : fix.acc != null && fix.acc > GPS_WEAK_M ? "weak" : "ok",

@@ -5,9 +5,11 @@
 // with the current one live. Range: technique ranks as five steps (1, 10, 50, 100, 500 fish), with
 // what the next rank needs. No XP or levels; no locked badge grid.
 
+import { lbOz } from "@/lib/weight";
+import { inches, lengthOf } from "@/lib/bag";
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
-import { SubHead, longDate, lbShort, lureId, photoOf, shortDate, timeOf } from "./parts";
+import { SubHead, longDate, lureId, photoOf, shortDate, timeOf } from "./parts";
 import { LureImage } from "@/features/lures/LureImage";
 import { lureDisplayName } from "@/data/lures";
 import { chapters, nextMilestone, ranks, storyIn, type Milestone, type StoryEntry } from "@/lib/insights/journey";
@@ -67,7 +69,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
           {photoOf(c) && <img src={photoOf(c)!} alt="" />}
           <span className="c2-ins__pbtext">
             <span className="c2-lib__eyebrow">{sp?.label ?? "Bass"} bass</span>
-            {weightOf(c) != null && <strong>{lbShort(weightOf(c)!)}</strong>}
+            {(weightOf(c) != null || lengthOf(c) != null) && <strong>{weightOf(c) != null ? lbOz(weightOf(c)!) : inches(lengthOf(c)!)}</strong>}
             <span>{longDate(c)}{timeOf(c) ? ` · ${timeOf(c)}` : ""}</span>
             <span className="c2-ins__pblake">{c.lakeName}</span>
           </span>
@@ -126,7 +128,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
               {photoOf(hero.catch) && <img src={photoOf(hero.catch)!} alt="" />}
               <span className="c2-ins__pbtext">
                 <span className="c2-lib__eyebrow">{SPECIES.find((s) => s.key === speciesOf(hero.catch.species))?.label ?? "Bass"} bass</span>
-                {weightOf(hero.catch) != null && <strong>{lbShort(weightOf(hero.catch)!)}</strong>}
+                {(weightOf(hero.catch) != null || lengthOf(hero.catch) != null) && <strong>{weightOf(hero.catch) != null ? lbOz(weightOf(hero.catch)!) : inches(lengthOf(hero.catch)!)}</strong>}
                 <span>{longDate(hero.catch)}{timeOf(hero.catch) ? ` · ${timeOf(hero.catch)}` : ""}</span>
                 <span className="c2-ins__pblake">{hero.catch.lakeName}</span>
               </span>
@@ -175,7 +177,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
             {ch.topLake && <div className="c2-ins__seasonfact"><strong>{ch.topLake.name}</strong><span>Most logged lake this season · {ch.topLake.count} fish{ch.lakes.length > 1 ? ` · ${ch.lakes.length} lakes` : ""}</span></div>}
             {ch.heaviest && (
               <button className="c2-ins__seasonfact is-link" onClick={() => ctx.openCatch(ch.heaviest!)}>
-                <strong>{lbShort(weightOf(ch.heaviest)!)} · {shortDate(ch.heaviest)}</strong><span>Heaviest weighed fish this season</span>
+                <strong>{lbOz(weightOf(ch.heaviest)!)} · {shortDate(ch.heaviest)}</strong><span>Heaviest weighed fish this season</span>
               </button>
             )}
             <button className="c2-btn c2-ins__secondary" onClick={() => ctx.openJournal({ label: ch.label, ids: ch.catches.map((e) => e.id) })}>View {ch.catches.length} {ch.catches.length === 1 ? "catch" : "catches"}</button>
@@ -188,7 +190,7 @@ export function JourneyPage({ ctx }: { ctx: Ctx }) {
               {chs.filter((c) => c.key !== ch.key).map((c) => (
                 <button key={c.key} className="c2-acct-row" onClick={() => { setChapterKey(c.key); window.scrollTo(0, 0); }}>
                   <span className="c2-acct-row__label c2-acct-row__label--stack"><span>{c.label}{c.live ? " · live" : ""}</span><small>{c.name}</small></span>
-                  <span className="c2-acct-row__value">{c.catches.length} fish{c.heaviest ? ` · ${lbShort(weightOf(c.heaviest)!)}` : ""}</span>
+                  <span className="c2-acct-row__value">{c.catches.length} fish{c.heaviest ? ` · ${lbOz(weightOf(c.heaviest)!)}` : ""}</span>
                   <Chevron size={18} color="var(--muted)" />
                 </button>
               ))}

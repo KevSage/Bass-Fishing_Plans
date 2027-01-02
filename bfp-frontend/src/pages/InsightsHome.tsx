@@ -9,6 +9,8 @@
 // stack; Back restores the page and scroll. Lake and date filters apply everywhere. History and
 // Journey are free; analysis is Pro (Kevin, Dec 31: "keep Journey free, sell the next decision").
 
+import { lbOz, lbOzTotal } from "@/lib/weight";
+import { inches, lengthOf, longest, sizeText } from "@/lib/bag";
 import { MediaBadge } from "@/features/highlights/CatchMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -24,7 +26,7 @@ import { lureDisplayName } from "@/data/lures";
 import { LureImage } from "@/features/lures/LureImage";
 import { useFishSessions } from "@/lib/insights/sessions";
 import {
-  DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, lbOz, leadFinding, outingUnit, countOutings, personalBest,
+  DATE_RANGES, NO_CONDITIONS, bestDay, lakeOptions, lakeStats, leadFinding, outingUnit, countOutings, personalBest,
   readiness, scope, speciesRecords, totals, tripSummary, unitWord, weightOf, type Conditions, type DateRange, type Dim,
 } from "@/lib/insights/engine";
 import { nextMilestone, seasonOf, storyIn } from "@/lib/insights/journey";
@@ -33,7 +35,7 @@ import { tripOfCatch, useTrips } from "@/lib/insights/trips";
 import { PlanCatches, PlanComparisonsPage, TripRecap, TripsView } from "@/features/insights/TripViews";
 import { OneDayCheck, SimilarDaysPage } from "@/features/insights/SimilarDays";
 import type { Ctx, JournalFilter, SimilarQuery, Sub } from "@/features/insights/ctx";
-import { CatchWall, ScopeBar, SectionHead, Strip, lb, lbShort, longDate, lureId as toLureId } from "@/features/insights/parts";
+import { CatchWall, ScopeBar, SectionHead, Strip, longDate, lureId as toLureId } from "@/features/insights/parts";
 import { BestDayPage, LakePage, LakesPage, NumbersPage, RecordsPage } from "@/features/insights/StatsPages";
 import { PatternsView } from "@/features/insights/PatternsView";
 import { MatchConditions } from "@/features/insights/MatchConditions";
@@ -155,6 +157,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
   const finding = useMemo(() => (ready.ok ? leadFinding(analysis) : null), [analysis, ready.ok]);
   const tripInfo = useMemo(() => tripSummary(sessions, entries, lake, range), [sessions, entries, lake, range]);
   const pb = personalBest(scoped);
+  const long = useMemo(() => longest(scoped), [scoped]);
   const lakeName = lake ? lakes.find((l) => l.key === lake)?.name || "Lake" : "All lakes";
   const rangeLabel = DATE_RANGES.find((r) => r.id === range)!.label;
   const logCatch = () => catchLog.showForm();
@@ -271,7 +274,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           {finding.support && <p className="c2-detail__p">{finding.support}</p>}
           <div className="c2-ins__findrow">
             {finding.lure && <span className="c2-ins__findlure"><LureImage id={finding.lure.key} finish={finding.lure.color} size="small" /></span>}
-            <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={18} /></button>
+            <button className="c2-ins__seepatterns" onClick={() => openPatterns(finding.dim, finding.group.key)}>See patterns <Chevron size={15} /></button>
           </div>
           <OneDayCheck ctx={ctx} group={finding.group.catches} />
         </section>
@@ -299,7 +302,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
       <SectionHead title="Your numbers" link="All catches" onLink={() => push({ kind: "numbers" })} />
       <Strip items={[
         { value: String(t.fish), label: "Fish" },
-        { value: t.weighed ? lb(t.totalLb) : "–", label: "Total lb" },
+        { value: t.weighed ? lbOzTotal(t.totalLb) : "–", label: "Total" },
         { value: String(t.lakes), label: t.lakes === 1 ? "Lake" : "Lakes" },
         { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
         { value: String(t.lures), label: t.lures === 1 ? "Lure" : "Lures" },
@@ -315,7 +318,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
               <button key={r.species} className="c2-ins__rec" onClick={() => setViewing(r.catch!)}>
                 <span className="c2-ins__recthumb">{photoOf(r.catch!) ? <img src={photoOf(r.catch!)!} alt="" /> : <Star size={22} />}</span>
                 <span className="c2-ins__rectext"><strong>{r.label}</strong><span>{longDate(r.catch!)}</span></span>
-                <span className="c2-ins__recw">{lbShort(weightOf(r.catch!)!)}</span>
+                <span className="c2-ins__recw">{lbOz(weightOf(r.catch!)!)}</span>
                 <Chevron size={18} color="var(--muted)" />
               </button>
             ))}
@@ -323,7 +326,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
               <button className="c2-ins__rec" onClick={() => push({ kind: "bestday" })}>
                 <span className="c2-ins__recthumb is-icon"><Star size={22} /></span>
                 <span className="c2-ins__rectext"><strong>Best day</strong></span>
-                <span className="c2-ins__recw is-soft">{lb(day.totalLb)} lb · {day.catches.length} fish</span>
+                <span className="c2-ins__recw is-soft">{lbOz(day.totalLb)} · {day.catches.length} fish</span>
                 <Chevron size={18} color="var(--muted)" />
               </button>
             )}
@@ -412,7 +415,14 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
           </span>
         </button>
       )}
-      {jPb && <button className="c2-ins__expand" onClick={() => push({ kind: "records" })}>All records</button>}
+      {!jFilter && long && (
+        <button className="c2-ins__rec" onClick={() => setViewing(long)}>
+          <span className="c2-ins__rectext"><strong>Longest</strong><span>{speciesLabel(long.species)} · {shortDate(long)} · {long.lakeName}</span></span>
+          <span className="c2-ins__recw">{inches(lengthOf(long)!)}</span>
+          <Chevron size={18} color="var(--muted)" />
+        </button>
+      )}
+      {(jPb || (!jFilter && long)) && <button className="c2-ins__expand" onClick={() => push({ kind: "records" })}>All records</button>}
       {months.map(([m, list]) => (
         <section key={m}>
           <h2 className="c2-detail__h2" style={{ marginTop: 20 }}>{m}</h2>
@@ -422,7 +432,7 @@ export function InsightsHome({ dev }: { dev?: { entries: CatchEntry[]; sessions:
                 <MediaBadge videos={e.videoCount} photos={(e.extraPhotos || 0) + (e.photoUrl || e.imageData ? 1 : 0)} />
                 {photoOf(e) ? <img src={photoOf(e)!} alt="" loading="lazy" />
                   : <span className="c2-ins__nophoto">{e.lure ? <LureImage id={toLureId(e.lure)} size="small" /> : null}</span>}
-                <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : speciesLabel(e.species)}</strong>
+                <strong>{Number(e.weight) > 0 ? lbOz(Number(e.weight)) : sizeText(e) ?? speciesLabel(e.species)}</strong>
                 <span>{shortDate(e)}{e.lure ? ` · ${lureDisplayName(e.lure)}` : ""}</span>
               </button>
             ))}

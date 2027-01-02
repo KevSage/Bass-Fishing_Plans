@@ -27,7 +27,7 @@ describe("totals", () => {
 
 describe("weight buckets", () => {
   it("include the lower bound and exclude the upper; exactly 5 lb is 5+", () => {
-    expect(groupOf(c({ day: "2026-03-01", weight: 2.5 }), "weight")!.label).toBe("2.5–3 lb");
+    expect(groupOf(c({ day: "2026-03-01", weight: 2.5 }), "weight")!.label).toBe("2½–3 lb");
     expect(groupOf(c({ day: "2026-03-01", weight: 5 }), "weight")!.label).toBe("5+ lb");
     expect(groupOf(c({ day: "2026-03-01" }), "weight")).toBeNull();
   });

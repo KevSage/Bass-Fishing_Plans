@@ -22,11 +22,14 @@ export type Fix = {
   course: number | null; // degrees (null if unknown)
 };
 
+/** GPS is good and you haven't moved: the last fix still stands. Never part of the track. */
+export type Still = { ts: number; acc: number | null };
+
 export type StartResult = { ok: true; precise: boolean } | { ok: false; error: "denied" | "unavailable" };
 
 export interface LocationSource {
   readonly kind: "native_bg" | "foreground";
-  start(onFix: (f: Fix) => void): Promise<StartResult>;
+  start(onFix: (f: Fix) => void, onStill?: (s: Still) => void): Promise<StartResult>;
   /** Fixes recorded while JS wasn't running (native only; [] otherwise). */
   drain(): Promise<Fix[]>;
   stop(): Promise<Fix[]>;
@@ -41,6 +44,7 @@ interface SessionLocationPlugin {
   status(): Promise<{ authorization: string; precise: boolean; running: boolean; buffered: number }>;
   setKeepAwake(opts: { enabled: boolean }): Promise<void>;
   addListener(event: "fix", fn: (f: NativeFix) => void): Promise<PluginListenerHandle>;
+  addListener(event: "still", fn: (s: { ts: number; acc: number }) => void): Promise<PluginListenerHandle>;
 }
 
 const SessionLocation = registerPlugin<SessionLocationPlugin>("SessionLocation");
@@ -57,16 +61,21 @@ const fromNative = (f: NativeFix): Fix => ({
 class NativeSource implements LocationSource {
   readonly kind = "native_bg" as const;
   private handle: PluginListenerHandle | null = null;
+  private still: PluginListenerHandle | null = null;
 
-  async start(onFix: (f: Fix) => void): Promise<StartResult> {
+  async start(onFix: (f: Fix) => void, onStill?: (s: Still) => void): Promise<StartResult> {
     try {
       this.handle?.remove();
+      this.still?.remove();
+      this.still = onStill ? await SessionLocation.addListener("still", (s) => onStill({ ts: s.ts, acc: s.acc >= 0 ? s.acc : null })) : null;
       this.handle = await SessionLocation.addListener("fix", (f) => onFix(fromNative(f)));
       const r = await SessionLocation.start({ distanceFilter: 3 });
       return { ok: true, precise: r.precise };
     } catch (e: any) {
       this.handle?.remove();
       this.handle = null;
+      this.still?.remove();
+      this.still = null;
       return { ok: false, error: e?.code === "DENIED" ? "denied" : "unavailable" };
     }
   }
@@ -80,6 +89,8 @@ class NativeSource implements LocationSource {
   async stop(): Promise<Fix[]> {
     this.handle?.remove();
     this.handle = null;
+    this.still?.remove();
+    this.still = null;
     try {
       return (await SessionLocation.stop()).fixes.map(fromNative);
     } catch {

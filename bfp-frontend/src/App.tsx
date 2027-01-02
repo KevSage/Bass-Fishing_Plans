@@ -27,6 +27,7 @@ const PlansPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/PlansP
 const CatchFormPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/CatchFormPreview")) : null;
 const CatchLogPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/CatchLogPreview")) : null;
 const InsightsPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/InsightsPreview")) : null;
+const CatchCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/CatchCardPreview")) : null;
 const AccountPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/AccountPreview")) : null;
 const MapCardPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/MapCardPreview")) : null;
 const BuilderPreview = import.meta.env.DEV ? React.lazy(() => import("./dev/BuilderPreview")) : null;
@@ -307,6 +308,9 @@ export default function App() {
         )}
         {CatchLogPreview && (
           <Route path="/dev/catchlog" element={<React.Suspense fallback={null}><CatchLogPreview /></React.Suspense>} />
+        )}
+        {CatchCardPreview && (
+          <Route path="/dev/catchcard" element={<React.Suspense fallback={null}><CatchCardPreview /></React.Suspense>} />
         )}
         {InsightsPreview && (
           <Route path="/dev/insights" element={<React.Suspense fallback={null}><InsightsPreview /></React.Suspense>} />

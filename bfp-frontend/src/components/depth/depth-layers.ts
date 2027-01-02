@@ -9,6 +9,7 @@
 // its shallow and deep edges (see DepthModel.bandLines).
 
 import type mapboxgl from "mapbox-gl";
+import { addLit } from "@/lib/map-lit";
 import type { DepthModel } from "@/lib/depth-maps";
 import type { DepthBand } from "@/lib/depth-band";
 
@@ -32,11 +33,12 @@ export function removeDepthLayers(map: mapboxgl.Map) {
   }
 }
 
-export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: DepthBand | null) {
+/** bandOnly: just the depth band, without the shading and contours (Fish mode's separate switches). */
+export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: DepthBand | null, bandOnly = false) {
   const b = band?.on ? band : null;
-  const url = model.renderImage(b);
+  const url = model.renderImage(b, bandOnly);
   const coords = model.lake.corners as [[number, number], [number, number], [number, number], [number, number]];
-  const lines = model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
+  const lines = bandOnly ? EMPTY : model.contours(model.lake.personal ? 2 : 5);   // small personal charts: 2 ft lines
   const edges = b ? model.bandLines(b.minFt, b.maxFt) : EMPTY;
   try {
     const img = map.getSource(SRC_IMG) as mapboxgl.ImageSource | undefined;
@@ -49,18 +51,18 @@ export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: Dep
     }
     const before = firstSymbolLayer(map);
     map.addSource(SRC_IMG, { type: "image", url, coordinates: coords });
-    map.addLayer({ id: SRC_IMG, type: "raster", source: SRC_IMG,
+    addLit(map, { id: SRC_IMG, type: "raster", source: SRC_IMG,
       paint: { "raster-resampling": "linear", "raster-fade-duration": 0 } }, before);
     map.addSource(SRC_LINES, { type: "geojson", data: lines });
-    map.addLayer({ id: `${SRC_LINES}-minor`, type: "line", source: SRC_LINES, filter: ["!", ["get", "major"]],
+    addLit(map, { id: `${SRC_LINES}-minor`, type: "line", source: SRC_LINES, filter: ["!", ["get", "major"]],
       paint: { "line-color": "rgba(255,255,255,0.55)", "line-width": 0.6 } }, before);
-    map.addLayer({ id: `${SRC_LINES}-major`, type: "line", source: SRC_LINES, filter: ["get", "major"],
+    addLit(map, { id: `${SRC_LINES}-major`, type: "line", source: SRC_LINES, filter: ["get", "major"],
       paint: { "line-color": "rgba(255,255,255,0.85)", "line-width": 1.5 } }, before);
     map.addSource(SRC_BAND, { type: "geojson", data: edges });
-    map.addLayer({ id: `${SRC_BAND}-casing`, type: "line", source: SRC_BAND,
+    addLit(map, { id: `${SRC_BAND}-casing`, type: "line", source: SRC_BAND,
       layout: { "line-join": "round", "line-cap": "round" },
       paint: { "line-color": "rgba(10,14,21,0.75)", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 3.5, 17, 6] } }, before);
-    map.addLayer({ id: `${SRC_BAND}-line`, type: "line", source: SRC_BAND,
+    addLit(map, { id: `${SRC_BAND}-line`, type: "line", source: SRC_BAND,
       layout: { "line-join": "round", "line-cap": "round" },
       paint: {
         "line-color": ["match", ["get", "edge"], "deep", "#ff7a1a", "#ffd166"],
@@ -72,11 +74,12 @@ export function drawDepthLayers(map: mapboxgl.Map, model: DepthModel, band?: Dep
   }
 }
 
-/** With the band on, ordinary contours step back so the band edges read first. */
+/** Lines fade out as the whole lake comes into view, where 5 ft lines would merge into white; the
+ *  shading carries it there. With the band on they step back so the band edges read first. */
 function setContourDim(map: mapboxgl.Map, dim: boolean) {
   try {
-    map.setPaintProperty(`${SRC_LINES}-minor`, "line-opacity", dim ? 0.35 : 1);
-    map.setPaintProperty(`${SRC_LINES}-major`, "line-opacity", dim ? 0.5 : 1);
+    map.setPaintProperty(`${SRC_LINES}-minor`, "line-opacity", ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, dim ? 0.35 : 1]);
+    map.setPaintProperty(`${SRC_LINES}-major`, "line-opacity", ["interpolate", ["linear"], ["zoom"], 11.5, 0.12, 14, dim ? 0.5 : 1]);
   } catch {
     /* style reloading */
   }

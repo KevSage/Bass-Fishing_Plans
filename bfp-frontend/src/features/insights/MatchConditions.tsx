@@ -7,9 +7,10 @@
 // for an active field, with per-field counts and the unique total (never a sum of overlapping sets).
 // Water temperature on a catch is only ever measured (a USGS gauge); there are no estimates.
 
+import { lbOz } from "@/lib/weight";
 import { useMemo, useState } from "react";
 import type { Ctx } from "./ctx";
-import { CatchWall, ProNote, ShareBars, Strip, SubHead, lbShort, photoOf, shortDate } from "./parts";
+import { CatchWall, ProNote, ShareBars, Strip, SubHead, photoOf, shortDate } from "./parts";
 import { OneDayCheck } from "./SimilarDays";
 import {
   NO_CONDITIONS, RANGE_FIELDS, extent, isActive, matchConditions, shares, skyOf, techniqueCounts, totals, weightOf,
@@ -146,8 +147,8 @@ export function MatchConditions({ ctx, cond, setCond }: { ctx: Ctx; cond: Condit
         <>
           <Strip items={[
             { value: String(t.fish), label: "Fish" },
-            { value: t.avgLb != null ? t.avgLb.toFixed(2) : "–", label: "Avg lb" },
-            { value: biggest ? lbShort(biggest) : "–", label: "Biggest" },
+            { value: t.avgLb != null ? lbOz(t.avgLb) : "–", label: "Average" },
+            { value: biggest ? lbOz(biggest) : "–", label: "Biggest" },
             { value: String(t.outings), label: t.unit === "trip" ? "Trips" : "Days" },
           ]} />
           <p className="c2-ins__meta">{t.weighed} of {t.fish} fish weighed</p>
@@ -167,7 +168,7 @@ export function MatchConditions({ ctx, cond, setCond }: { ctx: Ctx; cond: Condit
               <button key={e.id} className="c2-ins__matchrow" onClick={() => ctx.openCatch(e)}>
                 <span className="c2-ins__matchthumb">{photoOf(e) ? <img src={photoOf(e)!} alt="" /> : <Camera size={22} />}</span>
                 <span className="c2-ins__matchtext">
-                  <strong>{weightOf(e) != null ? `${lbShort(weightOf(e)!)} · ` : ""}{shortDate(e)}</strong>
+                  <strong>{weightOf(e) != null ? `${lbOz(weightOf(e)!)} · ` : ""}{shortDate(e)}</strong>
                   <span>{e.lure ? lureDisplayName(e.lure) : "No lure logged"}</span>
                   <span>{[e.waterTemp != null ? `${Math.round(e.waterTemp)}°F water` : e.temp != null ? `${Math.round(e.temp)}°F air` : null,
                     e.windSpeed != null ? `${e.windDir ? `${e.windDir} ` : ""}${Math.round(e.windSpeed)} mph` : null].filter(Boolean).join(" · ")}</span>

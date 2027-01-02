@@ -12,6 +12,7 @@
 // Privacy: lake name is off on every new share and resets when the clip changes; the copy holds only
 // the picture, the overlays and (optionally) the original sound. No coordinates, map, time or notes.
 
+import { lbOz } from "@/lib/weight";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Overlay } from "@/design/Overlay";
@@ -192,7 +193,7 @@ export function ShareVideo({ clips, facts, onClose }: { clips: MediaSlide[]; fac
       <>
         {nav("Catch", "Share video", onClose)}
         <div className="c2-shv__pad">
-          <p className="c2-shv__kicker">{[facts.weight ? `${facts.weight.toFixed(2)} lb` : null, facts.species].filter(Boolean).join(" · ").toUpperCase()}</p>
+          <p className="c2-shv__kicker">{[facts.weight ? lbOz(facts.weight) : null, facts.species].filter(Boolean).join(" · ").toUpperCase()}</p>
           <h2 className="c2-shv__h1">Choose a clip</h2>
           <div className="c2-shv__clips" role="radiogroup" aria-label="Clips">
             {clips.map((c, i) => (

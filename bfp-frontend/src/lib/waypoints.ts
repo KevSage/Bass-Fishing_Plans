@@ -82,21 +82,23 @@ async function readStore(key: string): Promise<string | null> {
   }
 }
 
-async function writeStore(key: string, value: string): Promise<void> {
+/** false: storage is full or unavailable. The in-memory copy still works this run. */
+async function writeStore(key: string, value: string): Promise<boolean> {
   try {
     if (Capacitor.isNativePlatform()) await Preferences.set({ key, value });
     else localStorage.setItem(key, value);
+    return true;
   } catch {
-    /* storage full/unavailable: the in-memory copy still works this run */
+    return false;
   }
 }
 
-let saveChain: Promise<void> = Promise.resolve();
-function persist() {
-  if (!account) return;
+let saveChain: Promise<boolean> = Promise.resolve(true);
+function persist(): Promise<boolean> {
+  if (!account) return Promise.resolve(true);
   const key = KEY(account);
   const value = JSON.stringify(blob);
-  saveChain = saveChain.then(() => writeStore(key, value));   // keep writes in order
+  return (saveChain = saveChain.then(() => writeStore(key, value)));   // keep writes in order
 }
 
 async function currentAccount(): Promise<string> {
@@ -193,6 +195,8 @@ function markPending(id: string) {
   if (!blob.pending.includes(id)) blob.pending.push(id);
 }
 
+/** Throws when the phone couldn't keep it, and leaves nothing behind: a spot that's only in memory
+ *  would be gone the next time the app opens. */
 export async function createWaypoint(w: NewWaypoint): Promise<Waypoint> {
   await ensureLoaded();
   const now = stamp();
@@ -219,12 +223,17 @@ export async function createWaypoint(w: NewWaypoint): Promise<Waypoint> {
   };
   blob.items[wp.id] = wp;
   markPending(wp.id);
-  persist();
+  if (!(await persist())) {
+    delete blob.items[wp.id];
+    blob.pending = blob.pending.filter((x) => x !== wp.id);
+    throw new Error("storage");
+  }
   emit();
   scheduleSync();
   return wp;
 }
 
+/** Throws when the phone couldn't keep the change; the spot stays as it was. */
 export async function updateWaypoint(id: string, patch: Partial<NewWaypoint>): Promise<void> {
   await ensureLoaded();
   const cur = blob.items[id];
@@ -234,7 +243,10 @@ export async function updateWaypoint(id: string, patch: Partial<NewWaypoint>): P
   if (patch.depth_ft !== undefined && patch.depth_source === undefined) next.depth_source = patch.depth_ft != null ? "manual" : null;
   blob.items[id] = next;
   markPending(id);
-  persist();
+  if (!(await persist())) {
+    if (blob.items[id] === next) blob.items[id] = cur;
+    throw new Error("storage");
+  }
   emit();
   scheduleSync();
 }
@@ -264,9 +276,9 @@ function defaultName(cat: Category): string {
 
 /** "Laydown 3": next number for this type (not counting `exceptId`, the point being named). */
 export function suggestName(cat: Category, exceptId?: string): string {
-  const label = CATEGORIES.find((c) => c.id === cat)?.label || "Waypoint";
+  const label = CATEGORIES.find((c) => c.id === cat)?.label || "Spot";
   const n = Object.values(blob.items).filter((w) => !w.deleted && w.category === cat && w.id !== exceptId).length + 1;
-  return cat === "other" ? `Waypoint ${n}` : `${label} ${n}`;
+  return cat === "other" ? `Spot ${n}` : `${label} ${n}`;
 }
 
 // ---------------------------------------------------------------- sync

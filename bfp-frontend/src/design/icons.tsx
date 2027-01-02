@@ -38,6 +38,22 @@ export const ChevronDown = ({ size = 18, color = "currentColor", style }: P) => 
 export const MapIcon = ({ size = 18, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M9 4L3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4zM9 4v13M15 6.5v13" /></svg>
 );
+/** Alerts (boards 24a–j): done, heads-up, failed, kept on the phone. */
+export const CheckCircle = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M8 12.3l2.8 2.8L16.2 9.5" /></svg>
+);
+export const InfoCircle = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.1" /></svg>
+);
+export const AlertMark = ({ size = 24, color = "#F87171", style }: P) => (
+  <svg {...base(size, color, style)}><circle cx="12" cy="12" r="9" /><path d="M12 7.3v5.6M12 16.3v.1" /></svg>
+);
+export const Phone = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><rect x="7" y="2.8" width="10" height="18.4" rx="2.4" /><path d="M11 18.2h2" /></svg>
+);
+export const Ruler = ({ size = 24, color = "var(--f-accent)", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M15.5 3.2l5.3 5.3L8.5 20.8l-5.3-5.3z" /><path d="M12.6 6.1l2 2M9.9 8.8l1.3 1.3M7.2 11.5l2 2M4.7 14l1.3 1.3" /></svg>
+);
 export const Close = ({ size = 18, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M6 6l12 12M18 6L6 18" /></svg>
 );
@@ -100,4 +116,17 @@ export const More = ({ size = 22, color = "currentColor", style }: P) => (
 );
 export const Frame = ({ size = 20, color = "currentColor", style }: P) => (
   <svg {...base(size, color, style)}><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4" /></svg>
+);
+/* Fish mode's own tabs (Jan 1 2027, ChatGPT Fish and Waters boards) */
+export const Heading = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M20.5 3.5L3.5 10.6l7.3 2.6 2.6 7.3z" /></svg>
+);
+export const FishIcon = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3 12c2.5-4 6-5.5 9.5-5.5S18.5 9 21 12c-2.5 3-5 5.5-8.5 5.5S5.5 16 3 12z" /><path d="M21 8.5v7M7.5 11.5h.01" /></svg>
+);
+export const Sliders = ({ size = 24, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M3.5 6.5h9M17 6.5h3.5M3.5 12h3M11 12h9.5M3.5 17.5h10M18 17.5h2.5" /><path d="M14.8 4.3v4.4M8.8 9.8v4.4M15.8 15.3v4.4" /></svg>
+);
+export const Flag = ({ size = 22, color = "currentColor", style }: P) => (
+  <svg {...base(size, color, style)}><path d="M5.5 21V4M5.5 5c3-1.8 5.5 1.6 8.5.4 1.6-.6 3-.9 4.5-.4v8.6c-1.5-.5-2.9-.2-4.5.4-3 1.2-5.5-2.2-8.5-.4" /></svg>
 );

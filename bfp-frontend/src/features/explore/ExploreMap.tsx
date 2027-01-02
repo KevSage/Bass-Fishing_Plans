@@ -29,6 +29,8 @@ import { openFishSheet, setExploreChosen } from "@/lib/session/start-flow";
 import { sessionRunning, useSession } from "@/lib/session/useSession";
 import { useDiscovery } from "@/hooks/useDiscovery";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
+import { raiseAlert, resolveAlert } from "@/lib/alerts";
+import { catchRef } from "@/lib/catch-alert";
 import { CatchLogModal, createCatchMarkers, removeCatchMarkers, useCatchLog } from "@/components/CatchLog";
 import { setFishLayer, useFishLayers } from "@/lib/fish-layers";
 import { getCurrentPosition } from "@/lib/platform";
@@ -52,6 +54,7 @@ import { skyOf } from "@/lib/insights/engine";
 import { seasonOf } from "@/lib/insights/journey";
 import { waypointAt } from "@/components/waypoints/waypoint-layers";
 import { ZoomPill } from "@/features/explore/ZoomPill";
+import { levelText, useLakeDepth } from "@/features/explore/useLakeDepth";
 import { MAP_STYLES, mapStyleIndex, saveMapStyle } from "@/lib/map-style";
 import { markLakeSubpage, takeLakeSubpage } from "@/lib/explore-return";
 
@@ -160,7 +163,7 @@ function onWater(p: { lat: number; lng: number; lake_id?: string | null }, w: Wa
   return Math.sqrt(dx * dx + dy * dy) < 1.5;
 }
 
-export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Detent } = {}) {
+export function ExploreMap({ initialDetent = "collapsed" }: { initialDetent?: Detent } = {}) {
   const navigate = useNavigate();
   const s = useMyWaters();
   const discovery = useDiscovery();
@@ -192,7 +195,6 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const { waypoints } = useWaypoints();
   const [today, setToday] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [styleIdx, setStyleIdx] = useState(mapStyleIndex);
   const sheetTop = useRef<number | null>(null);
   const userMoved = useRef(false);   // the angler panned or zoomed since choosing the lake
@@ -201,6 +203,11 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
   const outlineRef = useRef<number[][] | null>(null);
 
   useEffect(() => { void loadMyWaters(); }, []);
+
+  // Depth chart of the selected water (Layers > Depth); with it on, a tap on the water is a depth
+  const depth = useLakeDepth(mapRef.current, ready, sel?.kind === "water" ? sel.water : null);
+  const depthTap = useRef(depth.tap);
+  depthTap.current = depth.tap;
 
   // ---- selection
   const showOutline = useCallback((outline: number[][] | null) => {
@@ -213,8 +220,9 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
     const key = waterKey(w);
     setSel({ kind: "water", water: w, key });
     setDetent(firstDetent.current);
-    firstDetent.current = "middle";          // every selection opens with both fishing actions showing
-    setNotice(null);
+    // Every selection opens collapsed: name, place and conditions; pull up for Tie this on and the
+    // fishing actions (Kevin, Jan 1 2027: opening at the middle height showed too much).
+    firstDetent.current = "collapsed";
     ss.set(CLEARED_KEY, null);
     remember(w);
     showOutline(w.outline && w.outline.length >= 3 ? w.outline : null);
@@ -285,6 +293,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       if ((e.originalEvent?.target as HTMLElement | null)?.closest?.(".catch-pin-container")) return;
       if (waypointAt(m, e.point)) return;
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      if (depthTap.current(p.lng, p.lat)) return;
       const local = resolveTapLocal(p, savedRef.current, getLakesSync() as CatalogLake[]);
       if (local) {
         select(local, { at: p });
@@ -378,7 +387,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       const pos = await getCurrentPosition({ enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
       mapRef.current?.easeTo({ center: [pos.longitude, pos.latitude], zoom: Math.max(mapRef.current.getZoom(), 12), duration: 800 });
     } catch {
-      setNotice("Location is off. Search for a water or move the map.");
+      raiseAlert({ id: "locate", kind: "blocked", title: "Location is off", sub: "Search for a water or move the map." });
     }
   };
 
@@ -417,9 +426,10 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
 
   const run = async (fn: () => Promise<void>, fail: string) => {
     setBusy(true);
-    setNotice(null);
-    try { await fn(); } catch (e: any) {
-      setNotice(e?.code === "limit" ? "Free accounts can save one water. Upgrade to Pro to save more." : fail);
+    try { await fn(); resolveAlert("water"); } catch (e: any) {
+      setPanel(null);      // the drawer says it, with Retry
+      if (e?.code === "limit") raiseAlert({ id: "water", kind: "blocked", title: "Free accounts can save one water", sub: "Upgrade to Pro to save more." });
+      else raiseAlert({ id: "water", kind: "failed", title: fail, retry: () => void run(fn, fail) });
     } finally { setBusy(false); }
   };
 
@@ -474,7 +484,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           ) : savedRec ? (
             <button className="c2-chip c2-chip--action" onClick={() => setPanel("saved")} aria-label="Saved. Options"><Star filled size={15} /> Saved</button>
           ) : (
-            <button className="c2-chip c2-chip--action" disabled={busy} onClick={() => run(() => saveWater(water), "Couldn't save this water. Try again.")}
+            <button className="c2-chip c2-chip--action" disabled={busy} onClick={() => run(() => saveWater(water), "Couldn't save this water")}
               aria-label="Save to My Lakes"><Star size={15} /> {busy ? "Saving…" : "Save"}</button>
           )}
         </div>
@@ -493,7 +503,6 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         // Rail hidden (sheet up) or no room above it: the account button sits under Activity
         <div className="c2-xmap__accttop"><AccountButton className="c2-xmap__acct c2-glass" /></div>
       )}
-      {notice && (!sel || detent === "collapsed") && <div role="status" className="c2-xmap__notice">{notice}</div>}
 
       {sel && (
         <LakeSheet
@@ -501,6 +510,7 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
           onDetent={setDetent}
           label={water ? `${water.name} details` : "Selected water"}
           onVisibleTop={onVisibleTop}
+          onCatch={(ref) => { const e = catches.find((x) => catchRef(x) === ref || x.id === ref); if (e) catchLog.showDetail(e); }}
           header={
             sel.kind === "water" ? (
               <div className="c2-sheet2__header">
@@ -542,7 +552,6 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
         >
           {water && item && (
             <div className="c2-stack" style={{ paddingTop: 4 }}>
-              {notice && <div role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</div>}
               <TieThisOnBlock data={home.data} onOpen={setLureId} lakeKey={waterKey(water)} />
               <div style={{ display: "flex", gap: 10 }} data-sheet-middle-end>
                 <button className="c2-btn c2-btn--outline" onClick={onPlan}>Build a plan</button>
@@ -588,7 +597,24 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
               <button key={label} role="radio" aria-checked={i === styleIdx} className={i === styleIdx ? "is-on" : ""} onClick={() => pickStyle(i)}>{label}</button>
             ))}
           </div>
-          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: 10 }}
+          {water && depth.chart && (
+            <button className="c2-list-row" role="switch" aria-checked={depth.on} style={{ marginTop: 10 }} onClick={() => depth.setOn(!depth.on)}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Depth</span>
+                <span className="c2-list-row__sub" style={{ display: "block" }}>{depth.chart.survey}</span>
+                {depth.on && <span className="c2-list-row__sub" role="status" style={{ display: "block" }}>
+                  {depth.state === "failed" ? "Couldn't load the depth chart. Check your connection."
+                    : depth.state !== "ready" ? "Loading…" : ["Tap the water for depth", levelText(depth.chart, depth.level)].filter(Boolean).join(" · ")}
+                </span>}</span>
+              <span className={`c2-switch${depth.on ? " is-on" : ""}`} aria-hidden><span /></span>
+            </button>
+          )}
+          {water && depth.checked && !depth.chart && (
+            <div className="c2-list-row" style={{ marginTop: 10 }}>
+              <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Depth</span>
+                <span className="c2-list-row__sub">{depth.known ? `No depth chart for ${water.name} yet` : "Couldn't check for a depth chart. Check your connection."}</span></span>
+            </div>
+          )}
+          <button className="c2-list-row" role="switch" aria-checked={layers.catches} style={{ marginTop: water && depth.checked ? -1 : 10 }}
             onClick={() => setFishLayer("catches", !layers.catches)}>
             <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Catches</span>
               <span className="c2-list-row__sub">Pins for your catches with a location</span></span>
@@ -606,13 +632,12 @@ export function ExploreMap({ initialDetent = "middle" }: { initialDetent?: Deten
       )}
       {panel === "saved" && water && savedRec && (
         <Panel title={water.name} onClose={() => setPanel(null)} compact>
-          {notice && <p role="status" className="c2-caption" style={{ color: "var(--amber)" }}>{notice}</p>}
-          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await setHome(savedRec); setPanel(null); }, "Couldn't change your home water. Try again.")}>
+          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await setHome(savedRec); setPanel(null); }, "Couldn't change your home water")}>
             <Star size={22} />
             <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Make this my home water</span>
               <span className="c2-list-row__sub">Explore opens here</span></span>
           </button>
-          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await unsaveWater(savedRec); setPanel(null); }, "Couldn't remove this water. Try again.")}>
+          <button className="c2-list-row" disabled={busy} onClick={() => run(async () => { await unsaveWater(savedRec); setPanel(null); }, "Couldn't remove this water")}>
             <Close size={22} />
             <span className="c2-list-row__body"><span className="c2-list-row__title" style={{ display: "block" }}>Remove from My Lakes</span>
               <span className="c2-list-row__sub">Your catches, plans and waypoints here stay</span></span>

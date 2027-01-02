@@ -4,6 +4,7 @@
 // duration and upload state, the full-screen player, a catch's Highlights section, and the
 // Lake Home tile (one muted inline clip, Wi-Fi only; poster and tap to play otherwise).
 
+import { lbOz } from "@/lib/weight";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMemberStatus } from "@/hooks/useMemberStatus";
@@ -17,11 +18,11 @@ import { ClipEditor, editableClip, forgetEditable, type EditedClip } from "./Cli
 
 const cap = (s?: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
-/** "Largemouth · 3.2 lb · Dec 20" */
+/** "Largemouth · 3 lb 3 oz · Dec 20" */
 export function catchLine(c?: { species?: string | null; weight?: number | null; lure?: string | null; date?: string | null } | null): string {
   if (!c) return "";
   const day = c.date ? new Date(`${String(c.date).slice(0, 10)}T12:00:00`).toLocaleDateString([], { month: "short", day: "numeric" }) : null;
-  return [cap(c.species), c.weight ? `${c.weight} lb` : null, c.lure ? cap(c.lure) : null, day].filter(Boolean).join(" · ");
+  return [cap(c.species), c.weight ? lbOz(Number(c.weight)) : null, c.lure ? cap(c.lure) : null, day].filter(Boolean).join(" · ");
 }
 
 // ---------------------------------------------------------------- Add video
