@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -179,10 +180,13 @@ class PublicPlanTests(unittest.TestCase):
             self.skipTest(f"app.main not importable here: {e}")
         if main.FREE_MODE:
             self.skipTest("FREE_MODE on in this environment")
-        client = TestClient(main.app)
-        r = client.post("/plan/generate", headers={"X-Admin-Override": "true"},
-                        json={"email": "not-a-member@example.com", "latitude": 33.6, "longitude": -83.7,
-                              "location_name": "Test Lake", "access_type": "boat"})
+        # An account whose one free plan is used: the old header gets it nothing more
+        from types import SimpleNamespace
+        used = SimpleNamespace(begin=lambda e: None, status=lambda e: {"state": "used", "token": "t"})
+        with mock.patch.object(main, "FreePlanStore", lambda: used), mock.patch.object(main, "is_pro", lambda e: False):
+            r = TestClient(main.app).post("/plan/generate", headers={"X-Admin-Override": "true"},
+                                          json={"email": "not-a-member@example.com", "latitude": 33.6, "longitude": -83.7,
+                                                "location_name": "Test Lake", "access_type": "boat"})
         self.assertEqual(r.status_code, 403)
 
 

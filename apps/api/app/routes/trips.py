@@ -98,7 +98,10 @@ async def get_trip(trip_id: str, email: Optional[str] = None, authorization: Opt
 @router.get("/mobile-auth/plan-comparisons")
 async def get_plan_comparisons(email: Optional[str] = None, lake_key: Optional[str] = None, year: Optional[int] = None,
                                authorization: Optional[str] = Header(None)):
-    """Across trips with a plan opened: fish on the primary, the pivot, other lures, or unknown (Pro in the app)."""
+    """Across trips with a plan opened: fish on the primary, the pivot, other lures, or unknown (Pro)."""
     owner = await authenticated_email(email, authorization, "trips")
+    from app.services.entitlements import PRO_REQUIRED, is_pro
+    if not is_pro(owner):
+        raise HTTPException(status_code=403, detail={"code": PRO_REQUIRED, "message": "Plan comparisons are part of Clarity Pro."})
     from app.services.trips import plan_comparisons
     return plan_comparisons(owner, lake_key=lake_key, year=year)

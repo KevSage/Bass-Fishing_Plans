@@ -52,6 +52,7 @@ TABLES: List[Tuple[str, str, str]] = [
     ("depth_checks", "email", "depth_checks.sqlite3"),
     ("plan_links", "email", "plan_links.sqlite3"),
     ("plan_history", "user_email", "plan_history.sqlite3"),
+    ("free_plans", "email", "free_plans.sqlite3"),
     ("daily_usage", "email", "rate_limits.sqlite3"),
     ("device_tokens", "email", "device_tokens.sqlite3"),
     ("notification_logs", "email", "notification_logs.sqlite3"),

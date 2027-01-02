@@ -10,13 +10,15 @@ Signed-in users only (Clarity token or Clerk session).
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 
+from app.services.guest_limit import GuestLimit
 from app.services.session_tokens import authenticated_email
 
 router = APIRouter(tags=["quick-picks"])
+guest_limit = GuestLimit()
 
 
 @router.get("/mobile-auth/quick-picks")
@@ -51,41 +53,32 @@ WEATHER_FIELDS = ("temp_f", "feels_like_f", "sky_condition", "cloud_pct", "wind_
                   "humidity", "sunriseTime", "sunsetTime", "uv_index", "visibility_miles", "precipitation_1h")
 
 
-@router.get("/mobile-auth/lake-home")
-async def lake_home(
-    lat: float = Query(..., ge=-90, le=90),
-    lon: float = Query(..., ge=-180, le=180),
-    access: str = "boat",
-    lake_key: Optional[str] = None,
-    lake_name: Optional[str] = None,
-    email: Optional[str] = None,
-    authorization: Optional[str] = Header(None),
-):
-    """Everything a Lake Home page needs from today's weather, in one request:
-    compact conditions (water temp measured or estimated, with source), the
-    activity outlook (engine/activity.py) and three Quick Picks. No AI call,
-    no plan credit. Free: activity label + short reason. Pro: the factors too."""
-    owner = await authenticated_email(email, authorization, "lake-home")
+def _plain_access(access: str) -> str:
+    """bank or boat. A kayak fishes the boat's water, so it gets the boat's lures."""
     access = access.lower().strip()
-    if access not in ("boat", "bank"):
-        raise HTTPException(status_code=400, detail="access must be boat or bank")
+    if access not in ("boat", "bank", "kayak"):
+        raise HTTPException(status_code=400, detail="access must be boat, bank or kayak")
+    return access
 
+
+async def _lake_today(lat: float, lon: float, access: str, lake_key: Optional[str], lake_name: Optional[str],
+                      pro: bool) -> Dict[str, Any]:
     from datetime import datetime, timezone
     from app.engine.activity import activity_for
     from app.engine.quick_picks import quick_picks
-    from app.services.entitlements import is_pro
     from app.services.weather import get_weather_snapshot
 
+    access = _plain_access(access)
+    rules = "bank" if access == "bank" else "boat"
     try:
         weather = await get_weather_snapshot(lat, lon)
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"Weather unavailable: {e}")
-    act = activity_for(weather, lat, lon, access=access)
-    pro = is_pro(owner) if owner else False
+    act = activity_for(weather, lat, lon, access=rules)
     if not pro:
         act = {k: v for k, v in act.items() if k != "factors"}
         act["factors_locked"] = True
-    picks = quick_picks(weather, lat, lon, access=access, lake_name=lake_name)
+    picks = quick_picks(weather, lat, lon, access=rules, lake_name=lake_name)
     # Conditions Pro: hour by hour (48 h), the 7-day outlook and the gauge's recent readings.
     # Omitted for free accounts (never blurred).
     if pro:
@@ -95,7 +88,7 @@ async def lake_home(
         hourly = {
             "hourly": weather.get("hourly_series") or weather.get("hourly_forecast") or [],
             "daily": daily_outlook(weather.get("daily_forecast") or [], lat, lon,
-                                   int(weather.get("timezone_offset") or 0), access)[:7],
+                                   int(weather.get("timezone_offset") or 0), rules)[:7],
             "water_trend": await get_water_temp_series(src.get("site_id")) if src.get("type") == "usgs" else [],
         }
     else:
@@ -110,6 +103,41 @@ async def lake_home(
         "picks": picks["picks"],
         "conditions": picks["conditions"],
     }
+
+
+@router.get("/mobile-auth/lake-home")
+async def lake_home(
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    access: str = "boat",
+    lake_key: Optional[str] = None,
+    lake_name: Optional[str] = None,
+    email: Optional[str] = None,
+    authorization: Optional[str] = Header(None),
+):
+    """Everything a Lake Home page needs from today's weather, in one request:
+    compact conditions (water temp measured or estimated, with source), the
+    activity outlook (engine/activity.py) and three Quick Picks. No AI call,
+    no plan credit. Free: activity label + short reason. Pro: the factors too."""
+    from app.services.entitlements import is_pro
+
+    owner = await authenticated_email(email, authorization, "lake-home")
+    return await _lake_today(lat, lon, access, lake_key, lake_name, pro=is_pro(owner) if owner else False)
+
+
+@router.get("/guest/lake-home")
+async def guest_lake_home(
+    request: Request,
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    access: str = "boat",
+    lake_key: Optional[str] = Query(None, max_length=120),
+    lake_name: Optional[str] = Query(None, max_length=120),
+):
+    """The same free answer before anyone signs in (first run: lake, conditions, a starting lure).
+    Takes no account and reads none, so a guest can never see an account's data or Pro detail."""
+    guest_limit.check(request)
+    return await _lake_today(lat, lon, access, lake_key, lake_name, pro=False)
 
 
 @router.get("/mobile-auth/plan-strategy")

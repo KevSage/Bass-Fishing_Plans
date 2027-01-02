@@ -1,4 +1,4 @@
-"""Saved-water limit: open during beta (FREE_MODE), one water for free accounts otherwise."""
+"""Saved lakes are unlimited on every account (Kevin, Jan 2 2027), with or without FREE_MODE."""
 
 import os
 import sys
@@ -45,12 +45,10 @@ class FavoriteLimitTests(unittest.TestCase):
         self.assertTrue(self.add("00320229")["success"])
         self.assertTrue(self.add("00336603")["success"])
 
-    def test_free_account_limit_outside_beta(self):
+    def test_free_account_saves_freely_outside_beta(self):
         os.environ["FREE_MODE"] = "false"
-        self.assertTrue(self.add("00320229")["success"])
-        r = self.add("00336603")
-        self.assertFalse(r["success"])
-        self.assertIn("Upgrade", r["error"])
+        for lake in ("00320229", "00336603", "00336604"):
+            self.assertTrue(self.add(lake)["success"])
 
 
 if __name__ == "__main__":

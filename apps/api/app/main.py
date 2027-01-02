@@ -61,6 +61,8 @@ from app.routes.trips import router as trips_router
 from app.routes.my_waters import router as my_waters_router
 from app.routes.sonar import router as sonar_router
 from app.routes.media import router as media_router
+from app.services.entitlements import PRO_REQUIRED, is_pro
+from app.services.free_plan import FreePlanStore
 
 # ----------------------------------------
 # FREE MODE CONFIGURATION
@@ -376,11 +378,6 @@ async def weather_history(lat: float, lon: float, dt: int):
 
 @app.post("/plan/generate")
 async def plan_generate(body: PlanGenerateRequest, request: Request, authorization: Optional[str] = Header(None)):
-    # Map flat fields to Service variables
-    latitude = body.latitude
-    longitude = body.longitude
-    location = body.location_name
-
     # Plans cost money: the caller must be this account (token / Clerk session).
     from app.services.session_tokens import authenticated_email
     email = await authenticated_email(body.email, authorization, "plan/generate")
@@ -394,20 +391,11 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     clarity = (body.clarity or "unknown").lower().strip()
     if clarity not in ("clear", "stained", "muddy", "unknown"):
         raise HTTPException(status_code=400, detail="clarity must be clear, stained, muddy or unknown")
-    # Kayak fishes by boat rules with limited travel (the strategy keeps targets close)
-    engine_access = "boat" if access_type == "kayak" else access_type
-    
-    # FREE_MODE: All authenticated users are treated as members
-    is_member = True if FREE_MODE else subs.is_active(email)
+    # Pro builds any number (daily limit below). Every other account has one free plan.
+    is_member = FREE_MODE or is_pro(email)
 
     # No bypass header: an unauthenticated "X-Admin-Override: true" used to skip
     # both checks below. Admin/test accounts use RATE_LIMIT_BYPASS_EMAILS.
-    if not is_member:
-        raise HTTPException(
-            status_code=403,
-            detail="Subscription required to generate scouting reports."
-        )
-
     # Universal rate limiting (applies to everyone)
     if not rate_limits.is_within_daily_limit(email, limit=DAILY_PLAN_LIMIT):
         # Calculate seconds until midnight for frontend display
@@ -423,6 +411,37 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
                 "seconds_remaining": seconds_remaining
             }
         )
+
+    if is_member:
+        return await _build_plan(body, email, access_type, clarity, free=False)
+
+    # The free plan: claimed before building, released if anything fails, so only a plan the
+    # angler can open ever uses it up.
+    store = FreePlanStore()
+    claim = store.begin(email)
+    if not claim:
+        now_ = store.status(email)
+        if now_["state"] == "building":
+            raise HTTPException(status_code=409, detail={"code": "plan_building", "message": "Your plan is still being built."})
+        raise HTTPException(status_code=403, detail={"code": PRO_REQUIRED, "message": "You've used your free plan. More plans are part of Clarity Pro.",
+                                                     "token": now_["token"]})
+    try:
+        result = await _build_plan(body, email, access_type, clarity, free=True)
+    except BaseException:
+        store.release(email, claim)
+        raise
+    try:
+        store.finish(email, claim, result["token"])
+    except Exception as e:      # the plan is saved: hand it over
+        print(f"[free plan] couldn't record {email}'s plan: {e}")
+    return result
+
+
+async def _build_plan(body: PlanGenerateRequest, email: str, access_type: str, clarity: str, free: bool) -> Dict[str, Any]:
+    """Build and save one plan. A free plan is the complete plan, the same as a Pro one."""
+    latitude, longitude, location = body.latitude, body.longitude, body.location_name
+    # Kayak fishes by boat rules with limited travel (the strategy keeps targets close)
+    engine_access = "boat" if access_type == "kayak" else access_type
 
     try:
         weather = await get_weather_snapshot(latitude, longitude)
@@ -484,7 +503,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
             latitude=latitude,
             longitude=longitude,
             access_type=engine_access,
-            is_member=is_member,
+            is_member=True,
             current_lake_name=body.location_name,
             recent_primary_lures=recent_data["primary"],
             recent_secondary_lures=recent_data["secondary"],
@@ -499,8 +518,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
     if not plan:
         raise HTTPException(status_code=503, detail="Plan generation temporarily unavailable.")
     
-    if is_member:
-        plan = enrich_member_plan(plan, weather, phase)
+    plan = enrich_member_plan(plan, weather, phase)
     
     # ✅ POPULATE CONDITIONS - UPDATED TO INCLUDE NEW FIELDS
     plan["conditions"] = {
@@ -562,7 +580,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
 
     token = plan_links.save_plan(
         email=email,
-        is_member=is_member,
+        is_member=True,
         plan_data=plan,
     )
     
@@ -584,7 +602,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
         user_email=email,
         plan_link_id=token,
         lake_name=body.location_name,
-        plan_type="member" if is_member else "preview",
+        plan_type="free" if free else "member",
         conditions=plan["conditions"],
         lake_key=lake_key,
         planned_start=window.start.isoformat() if window else None,
@@ -597,11 +615,7 @@ async def plan_generate(body: PlanGenerateRequest, request: Request, authorizati
                            "target": _lead_target(plan)}},
     )
     
-    if is_member:
-        rate_limits.increment_daily_count(email)
-    else:
-        # Free tier: increment lifetime plans_generated counter
-        subs.increment_plans_generated(email)
+    rate_limits.increment_daily_count(email)
 
     return {
         "plan_url": plan_url,

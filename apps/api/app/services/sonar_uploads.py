@@ -101,13 +101,8 @@ def detect_format(text: str, requested: Optional[str] = None) -> Optional[Format
 # ---------------------------------------------------------------- access
 def can_upload(email: str) -> bool:
     """Pro (or FREE_MODE during beta). Same rule the plan generator uses."""
-    if os.getenv("FREE_MODE", "false").lower() == "true":
-        return True
-    from app.services.subscribers import SubscriberStore
-    try:
-        return bool(SubscriberStore().is_active(email))
-    except Exception:
-        return False
+    from app.services.entitlements import is_pro
+    return is_pro(email)
 
 
 # ---------------------------------------------------------------- geometry
